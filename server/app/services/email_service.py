@@ -47,7 +47,7 @@ UNSUBSCRIBE_SALT = 'digest-unsubscribe'
 DAY_LABELS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
 LEVEL_LABELS = {'1': 'Pas aimé', '2': 'Aimé', '3': 'Adoré'}
-LEVEL_COLORS = {'1': '#dc2626', '2': '#f59e0b', '3': '#16a34a'}
+LEVEL_COLORS = {'1': '#dc2626', '2': '#4ade80', '3': '#16a34a'}
 PAGE_LABELS = {
     'today': 'Menu du jour',
     'tomorrow': 'Menu de demain',
@@ -59,6 +59,7 @@ TOP_DISHES = 3
 # stops. The templates spell the figure out: emails/*/silent_notice.*
 SILENT_WEEKS = 2
 WATCHED_SITES = 3
+LOW_SHARE = 0.5
 
 
 # ── Sending ──────────────────────────────────────────────────────────────────
@@ -211,10 +212,6 @@ def _number(value) -> str:
     return '0' if not value else f'{round(value):,}'.replace(',', ' ')
 
 
-def _decimal(value, digits: int = 2) -> str:
-    return f'{value:.{digits}f}'.replace('.', ',')
-
-
 def _percent(value) -> str:
     return '0 %' if value is None else f'{value * 100:.0f} %'
 
@@ -227,8 +224,6 @@ def _change(metric: dict, kind: str) -> dict:
     tone = 'up' if delta > 0 else 'down'
     if kind == 'points':
         return {'label': f'{delta * 100:+.0f} pts', 'tone': tone}
-    if kind == 'score':
-        return {'label': f'{delta:+.2f}'.replace('.', ','), 'tone': tone}
     percent = metric.get('delta_pct')
     return {'label': f'{percent:+.0f} %' if percent else '', 'tone': tone}
 
@@ -241,12 +236,12 @@ def _lead_time(hours) -> str:
 
 
 def _metric_blocks(kpis: dict) -> dict:
-    score = kpis['satisfaction'].get('value')
+    share = kpis['satisfaction'].get('value')
     return {
         'satisfaction': {
-            'value': _decimal(score) if score is not None else 'sans avis',
-            'unit': ' / 3' if score is not None else '',
-            'change': _change(kpis['satisfaction'], 'score'),
+            'value': _percent(share).replace(' %', '') if share is not None else 'sans avis',
+            'unit': ' %' if share is not None else '',
+            'change': _change(kpis['satisfaction'], 'points'),
         },
         'traffic': {
             'views': _number(kpis['views'].get('value')),
@@ -260,11 +255,12 @@ def _metric_blocks(kpis: dict) -> dict:
     }
 
 
+def _rating(dish: dict) -> str:
+    return f'{_percent(dish["adjusted"])} ({dish["votes"]} avis)'
+
+
 def _dish_lines(dishes: list[dict], limit: int = TOP_DISHES) -> list[dict]:
-    return [
-        {'name': dish['name'], 'detail': f'{_decimal(dish["score"])} / 3 ({dish["votes"]} avis)'}
-        for dish in dishes[:limit]
-    ]
+    return [{'name': dish['name'], 'detail': _rating(dish)} for dish in dishes[:limit]]
 
 
 def _new_dish_lines(site_ids: list[int], start: date, end: date, scored: dict) -> list[dict]:
@@ -282,10 +278,7 @@ def _new_dish_lines(site_ids: list[int], start: date, end: date, scored: dict) -
     return [
         {
             'name': entry['name'],
-            'detail': (
-                f'{_decimal(entry["rating"]["score"])} / 3 ({entry["rating"]["votes"]} avis)'
-                if entry['rating'] else 'pas encore d’avis'
-            ),
+            'detail': _rating(entry['rating']) if entry['rating'] else 'pas encore d’avis',
         }
         for entry in list(by_name.values())[:TOP_DISHES]
     ]
@@ -296,9 +289,9 @@ def _headline(alerts: list[dict], kpis: dict) -> str:
     urgent = next((alert for alert in alerts if alert['severity'] in ('error', 'warning')), None)
     if urgent:
         return urgent['title'].lower()
-    score = kpis['satisfaction'].get('value')
-    if score is not None:
-        return f'satisfaction {_decimal(score)} / 3'
+    share = kpis['satisfaction'].get('value')
+    if share is not None:
+        return f'{_percent(share)} ont aimé'
     views = kpis['views'].get('value')
     return f'{_number(views)} consultations' if views else 'rien à signaler'
 
@@ -362,8 +355,8 @@ def _site_blocks(data: dict, satisfaction: dict, traffic: dict) -> dict:
 def _org_blocks(data: dict) -> dict:
     sites = data['sites']
     rated = sorted(
-        (site for site in sites if site.get('score') is not None),
-        key=lambda site: site['score'],
+        (site for site in sites if site.get('share') is not None),
+        key=lambda site: site['share'],
         reverse=True,
     )
 
@@ -371,7 +364,7 @@ def _org_blocks(data: dict) -> dict:
         return {
             'name': site['name'],
             'detail': (
-                f'{_decimal(site["score"])} / 3 '
+                f'{_percent(site["share"])} ont aimé '
                 f'({_percent(site["publication_rate"])} publié)'
             ),
         }
@@ -388,9 +381,9 @@ def _org_blocks(data: dict) -> dict:
         if (site['publication_rate'] or 0) < 1
     ][:WATCHED_SITES]
     watch += [
-        f'{site["name"]} : satisfaction {_decimal(site["score"])} / 3'
+        f'{site["name"]} : {_percent(site["share"])} ont aimé'
         for site in rated
-        if site['score'] < 2
+        if site['share'] < LOW_SHARE
     ][:WATCHED_SITES]
 
     total = len(sites) or 1
@@ -460,14 +453,18 @@ def build_digest(
     general, (url, calendar_url) = _dashboard(user, site_ids, '/stats', '/calendar')
     metrics = _metric_blocks(data['kpis'])
 
-    scored = {dish['dish_id']: dish for dish in satisfaction['top_dishes']}
+    scored = {dish['dish_id']: dish for dish in satisfaction['dishes']}
     common = {
         'start': start.strftime('%d/%m'),
         'end': end.strftime('%d/%m'),
         'site_count': len(site_ids),
         'headline': _headline(alerts, data['kpis']),
-        'top_dishes': _dish_lines(satisfaction['top_dishes']),
-        'flop_dishes': _dish_lines(satisfaction['flop_dishes'], limit=1),
+        'top_dishes': _dish_lines(
+            [dish for dish in satisfaction['dishes'] if not dish['to_watch']]
+        ),
+        'flop_dishes': _dish_lines(
+            [dish for dish in satisfaction['dishes'] if dish['to_watch']], limit=1
+        ),
         'new_dishes': _new_dish_lines(site_ids, start, end, scored),
         'alerts': [f'{alert["title"]} : {alert["body"]}' for alert in alerts],
         'url': url,

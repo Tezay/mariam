@@ -20,7 +20,7 @@ export interface RatingLevel {
 
 export const RATING_LEVELS: RatingLevel[] = [
   { value: 1, label: "Je n'ai pas aimé", color: 'hsl(var(--color-error))' },
-  { value: 2, label: "J'ai aimé", color: 'hsl(var(--color-warning))' },
+  { value: 2, label: "J'ai aimé", color: 'hsl(var(--color-success) / 0.55)' },
   { value: 3, label: "J'ai adoré", color: 'hsl(var(--color-success))' },
 ];
 
@@ -74,10 +74,4 @@ export function ratingPreset(id: string | undefined): RatingPreset {
 
 export function ratingLevel(value: number | null | undefined): RatingLevel | undefined {
   return RATING_LEVELS.find((level) => level.value === value);
-}
-
-/** Rounds a mean to the nearest level, for a headline that names a score. */
-export function nearestLevel(score: number | null | undefined): RatingLevel | undefined {
-  if (score === null || score === undefined) return undefined;
-  return ratingLevel(Math.min(3, Math.max(1, Math.round(score))) as RatingValue);
 }

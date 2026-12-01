@@ -25,7 +25,7 @@ import {
   formatRelative,
   plural,
   PLACEHOLDER,
-  screenQrLine,
+  qrLine,
 } from './format';
 
 interface TrafficViewProps {
@@ -87,10 +87,10 @@ export function TrafficView({ sites = [], onSiteClick }: TrafficViewProps) {
 
   const totals = data?.totals;
   const capacityLine = data ? capacityReachedLine(data.capacity_reached) : null;
-  const screenViews = data?.by_page_kind.find((row) => row.page_kind === 'tv')?.views ?? 0;
-  const qrLine = screenQrLine(
-    data?.by_page_kind.find((row) => row.page_kind === 'screen_qr')?.views ?? 0
-  );
+  const kindViews = (kind: string) =>
+    data?.by_page_kind.find((row) => row.page_kind === kind)?.views ?? 0;
+  const screenViews = kindViews('tv');
+  const scans = qrLine(kindViews('screen_qr'), kindViews('poster_qr'));
   const isComparative = (data?.by_site.length ?? 0) > 1;
   const hasTraffic = (totals?.views ?? 0) > 0 || screenViews > 0;
 
@@ -153,10 +153,10 @@ export function TrafficView({ sites = [], onSiteClick }: TrafficViewProps) {
             </p>
           )}
 
-          {qrLine && (
+          {scans && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <QrCode className="h-4 w-4 shrink-0" />
-              {qrLine}
+              {scans}
             </p>
           )}
 

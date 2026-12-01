@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import type { ChartConfig } from '@/components/ui/chart';
-import { formatDayLabel, formatNumber, formatScore } from '@/features/analytics/format';
+import { formatDayLabel, formatNumber, formatPercent } from '@/features/analytics/format';
 import { RatingDistribution } from '@/features/analytics/ui/RatingDistribution';
 import { DishThumb } from './ui/DishThumb';
 
@@ -59,10 +59,13 @@ export function CompareView() {
     const config: ChartConfig = {};
     const byDate = new Map<string, Record<string, string | number>>();
     (dishes ?? []).forEach((dish, index) => {
-      config[`dish_${dish.id}`] = { label: dish.name, color: SERIES_COLORS[index] };
+      config[`dish_${dish.id}`] = {
+        label: `${dish.name}, % ont aimé`,
+        color: SERIES_COLORS[index],
+      };
       for (const point of stats?.get(dish.id)?.satisfaction.series ?? []) {
         const row = byDate.get(point.date) ?? { date: point.date };
-        row[`dish_${dish.id}`] = point.score;
+        row[`dish_${dish.id}`] = Math.round((point.liked / point.votes) * 100);
         byDate.set(point.date, row);
       }
     });
@@ -121,12 +124,15 @@ export function CompareView() {
                     className="h-8 w-1 shrink-0 rounded-full"
                     style={{ backgroundColor: SERIES_COLORS[index] }}
                   />
-                  <DishThumb url={dish.image_url} className="h-10 w-10" />
+                  <DishThumb url={dish.image_url} name={dish.name} className="h-10 w-10" />
                   <p className="min-w-0 flex-1 truncate font-medium text-foreground">{dish.name}</p>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
-                  <Figure label="Note" value={formatScore(entry?.satisfaction.score ?? null)} />
+                  <Figure
+                    label="Ont aimé"
+                    value={formatPercent(entry?.satisfaction.adjusted ?? null)}
+                  />
                   <Figure label="Avis" value={formatNumber(entry?.satisfaction.votes ?? 0)} />
                   <Figure label="Servis sur 1 an" value={formatNumber(entry?.year ?? 0)} />
                 </div>
@@ -145,7 +151,9 @@ export function CompareView() {
 
       {chart.data.length > 1 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">Note au fil des services</h2>
+          <h2 className="text-sm font-semibold text-foreground">
+            Part qui a aimé, au fil des services
+          </h2>
           <div className="rounded-xl border border-border bg-card p-4">
             <ChartContainer config={chart.config} className="h-[220px] w-full">
               <LineChart data={chart.data} margin={{ left: 4, right: 8, top: 8 }}>
@@ -159,8 +167,9 @@ export function CompareView() {
                   tick={{ fontSize: 10 }}
                 />
                 <YAxis
-                  domain={[1, 3]}
-                  ticks={[1, 2, 3]}
+                  domain={[0, 100]}
+                  ticks={[0, 50, 100]}
+                  tickFormatter={(value: number) => `${value} %`}
                   tickLine={false}
                   axisLine={false}
                   tick={{ fontSize: 10 }}

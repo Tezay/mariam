@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { screenQrLine } from '@/features/analytics/format';
+import { qrLine } from '@/features/analytics/format';
 import type { MenuResponse } from '@/pages/public/menu-types';
-import { visitKind } from '@/pages/public/site/visit-kind';
+import { qrSource, visitKind } from '@/pages/public/site/visit-kind';
 import {
   menuDensity,
   nextReloadDelay,
@@ -101,13 +101,22 @@ describe('the screen settings', () => {
 
 describe('visits from the screen', () => {
   it('counts a scan apart from the day it opens', () => {
-    expect(visitKind(true, '2026-11-03', '2026-11-03')).toBe('screen_qr');
-    expect(visitKind(false, '2026-11-03', '2026-11-03')).toBe('today');
-    expect(visitKind(false, '2026-11-04', '2026-11-03')).toBe('tomorrow');
+    const scanned = (query: string) => qrSource(new URLSearchParams(query));
+    expect(visitKind(scanned('utm_source=tv&utm_medium=qr'), '2026-11-03', '2026-11-03')).toBe(
+      'screen_qr'
+    );
+    expect(visitKind(scanned('utm_source=poster&utm_medium=qr'), '2026-11-04', '2026-11-03')).toBe(
+      'poster_qr'
+    );
+    expect(visitKind(null, '2026-11-03', '2026-11-03')).toBe('today');
+    expect(visitKind(null, '2026-11-04', '2026-11-03')).toBe('tomorrow');
   });
 
   it('tells how many came from the QR code, and nothing at zero', () => {
-    expect(screenQrLine(0)).toBeNull();
-    expect(screenQrLine(42)).toBe('Dont 42 par le QR code des écrans TV.');
+    expect(qrLine(0, 0)).toBeNull();
+    expect(qrLine(42, 0)).toBe('Dont 42 par le QR code des écrans TV.');
+    expect(qrLine(42, 3)).toBe(
+      "Dont 42 par le QR code des écrans TV, 3 par le QR code de l'affiche."
+    );
   });
 });

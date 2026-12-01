@@ -3,7 +3,7 @@ import { useOrgRef } from '@/hooks/useOrgRef';
 import { orgApi } from '@/lib/api/org';
 import { type SatisfactionDishRow } from '@/lib/api/analytics';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatNumber, formatScore, plural } from '@/features/analytics/format';
+import { formatNumber, formatPercent, plural } from '@/features/analytics/format';
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -63,12 +63,12 @@ export function DishHighlights({ topDishes }: { topDishes: SatisfactionDishRow[]
       )}
 
       {rated.length > 0 && (
-        <Panel title="Les mieux notés">
+        <Panel title="Les plus aimés">
           {rated.map((dish) => (
             <Row
               key={`${dish.dish_id}`}
               name={dish.name}
-              detail={`${formatScore(dish.score)} · ${formatNumber(dish.votes)} avis`}
+              detail={`${formatPercent(dish.adjusted)} · ${formatNumber(dish.votes)} avis`}
             />
           ))}
         </Panel>

@@ -9,7 +9,6 @@ from sqlalchemy import func
 
 from ..extensions import db
 from ..models import (
-    MIN_SITE_VOTES,
     DishCatalog,
     Menu,
     MenuItem,
@@ -19,8 +18,9 @@ from ..models import (
 )
 from ..utils.time import paris_today
 from .dish_stats import period_cutoff, rating_distribution, rating_series
+from .ratings import dish_reading, liked_count, organization_share, site_shares
 
-SORTS = ('usage', 'sites', 'name', 'photos', 'score')
+SORTS = ('usage', 'sites', 'name', 'photos', 'liked')
 
 
 def normalized_name_sql(col):
@@ -44,13 +44,13 @@ def _usage_counts(org_id: int, cutoff=None) -> dict[int, int]:
     return {dish_id: int(count) for dish_id, count in query.group_by(MenuItem.dish_id).all()}
 
 
-def _vote_totals(org_id: int, cutoff=None) -> dict[int, tuple[int, float]]:
-    """Vote count and rating sum per dish, so group means stay weighted."""
+def _vote_totals(org_id: int, cutoff=None) -> dict[int, tuple[int, int]]:
+    """Votes and positive votes per dish, summed into their group."""
     query = (
         db.session.query(
             menu_vote_dishes.c.dish_id,
             func.count(MenuVote.id),
-            func.sum(MenuVote.rating),
+            liked_count(),
         )
         .join(MenuVote, MenuVote.id == menu_vote_dishes.c.vote_id)
         .filter(MenuVote.organization_id == org_id)
@@ -58,8 +58,8 @@ def _vote_totals(org_id: int, cutoff=None) -> dict[int, tuple[int, float]]:
     if cutoff:
         query = query.filter(MenuVote.date >= cutoff)
     return {
-        dish_id: (int(count), float(total or 0))
-        for dish_id, count, total in query.group_by(menu_vote_dishes.c.dish_id).all()
+        dish_id: (int(count), int(liked))
+        for dish_id, count, liked in query.group_by(menu_vote_dishes.c.dish_id).all()
     }
 
 
@@ -71,12 +71,12 @@ def _sort(pooled: list[dict], sort: str, ascending: bool) -> None:
         pooled.sort(key=lambda row: row['display_name'].lower(), reverse=not ascending)
         return
 
-    if sort == 'score':
+    if sort == 'liked':
         # Unrated dishes go last whichever way the sort points.
         pooled.sort(
             key=lambda row: (
-                row['score'] is None,
-                way * (row['score'] or 0),
+                row['adjusted'] is None,
+                way * (row['adjusted'] or 0),
                 row['display_name'].lower(),
             )
         )
@@ -116,6 +116,7 @@ def pooled_dishes(org_id: int, q: str = '', sort: str = 'usage', order: str | No
     cutoff = period_cutoff(period)
     usage = _usage_counts(org_id, cutoff)
     votes = _vote_totals(org_id, cutoff)
+    baseline = organization_share(org_id, cutoff)
 
     groups: dict[str, dict] = {}
     for normalized, dish_id, name, image_url, site_id, site_slug, site_name in rows:
@@ -124,15 +125,15 @@ def pooled_dishes(org_id: int, q: str = '', sort: str = 'usage', order: str | No
             'image_url': None,
             'usage_count': 0,
             'vote_count': 0,
-            'rating_sum': 0.0,
+            'liked': 0,
             'sites': [],
         })
         group['names'][name] += 1
         group['image_url'] = group['image_url'] or image_url
         group['usage_count'] += usage.get(dish_id, 0)
-        count, rating_sum = votes.get(dish_id, (0, 0.0))
+        count, liked = votes.get(dish_id, (0, 0))
         group['vote_count'] += count
-        group['rating_sum'] += rating_sum
+        group['liked'] += liked
         group['sites'].append({
             'site_id': site_id,
             'site': site_slug,
@@ -144,7 +145,6 @@ def pooled_dishes(org_id: int, q: str = '', sort: str = 'usage', order: str | No
     pooled = []
     for normalized, group in groups.items():
         sites = sorted(group['sites'], key=lambda site: site['site_name'])
-        count = group['vote_count']
         pooled.append({
             'normalized_name': normalized,
             'display_name': group['names'].most_common(1)[0][0],
@@ -152,8 +152,7 @@ def pooled_dishes(org_id: int, q: str = '', sort: str = 'usage', order: str | No
             'site_count': len(sites),
             'photo_count': sum(1 for site in sites if site['has_image']),
             'usage_count': group['usage_count'],
-            'votes': count,
-            'score': round(group['rating_sum'] / count, 2) if count >= MIN_SITE_VOTES else None,
+            **dish_reading(group['vote_count'], group['liked'], baseline),
             'sites': sites,
         })
 
@@ -193,6 +192,7 @@ def dish_group(org_id: int, normalized_name: str) -> dict | None:
     usage = _usage_counts(org_id)
     distribution = rating_distribution(dish_ids)
     series = rating_series(dish_ids, today)
+    shares = site_shares([row[3] for row in rows])
 
     names: Counter = Counter()
     totals = {'1': 0, '2': 0, '3': 0}
@@ -202,8 +202,6 @@ def dish_group(org_id: int, normalized_name: str) -> dict | None:
         counts = distribution.get(dish_id, {'1': 0, '2': 0, '3': 0})
         for rating, count in counts.items():
             totals[rating] += count
-        votes = sum(counts.values())
-        weighted = sum(int(rating) * count for rating, count in counts.items())
         sites.append({
             'site_id': site_id,
             'site': site_slug,
@@ -211,21 +209,16 @@ def dish_group(org_id: int, normalized_name: str) -> dict | None:
             'dish_id': dish_id,
             'has_image': bool(image_url),
             'usage_count': usage.get(dish_id, 0),
-            'votes': votes,
-            'score': round(weighted / votes, 2) if votes >= MIN_SITE_VOTES else None,
+            **dish_reading(sum(counts.values()), counts['2'] + counts['3'], shares.get(site_id)),
         })
 
-    # One curve for the whole group: a site's day is merged with the others',
-    # weighted by how many votes it carries.
     by_day: dict[str, list[int]] = {}
     for dish_id in dish_ids:
         for point in series.get(dish_id, []):
             day = by_day.setdefault(point['date'], [0, 0])
             day[0] += point['votes']
-            day[1] += round(point['score'] * point['votes'])
+            day[1] += point['liked']
 
-    group_votes = sum(totals.values())
-    group_weighted = sum(int(rating) * count for rating, count in totals.items())
     return {
         'normalized_name': normalized_name,
         'display_name': names.most_common(1)[0][0],
@@ -233,15 +226,13 @@ def dish_group(org_id: int, normalized_name: str) -> dict | None:
         'site_count': len(sites),
         'photo_count': sum(1 for site in sites if site['has_image']),
         'usage_count': sum(site['usage_count'] for site in sites),
-        'votes': group_votes,
-        'score': (
-            round(group_weighted / group_votes, 2) if group_votes >= MIN_SITE_VOTES else None
+        **dish_reading(
+            sum(totals.values()), totals['2'] + totals['3'], organization_share(org_id)
         ),
         'distribution': totals,
         'series': [
-            {'date': day, 'votes': votes, 'score': round(total / votes, 2)}
-            for day, (votes, total) in sorted(by_day.items())
-            if votes
+            {'date': day, 'votes': votes, 'liked': liked}
+            for day, (votes, liked) in sorted(by_day.items())
         ],
         'sites': sorted(sites, key=lambda site: site['site_name']),
     }

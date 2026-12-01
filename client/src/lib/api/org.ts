@@ -8,7 +8,7 @@ type Schemas = components['schemas'];
 export type OrgSite = Required<Schemas['OrgSite']>;
 export type OrgCatalogDish = Schemas['OrgDishGroupSummary'];
 export type OrgCatalogPage = Schemas['OrgDishGroupList'];
-export type OrgCatalogSort = 'usage' | 'sites' | 'name' | 'photos' | 'score';
+export type OrgCatalogSort = 'usage' | 'sites' | 'name' | 'photos' | 'liked';
 export type OrgCatalogGroup = Schemas['OrgDishGroup'];
 
 export const orgApi = {

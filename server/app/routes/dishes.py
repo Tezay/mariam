@@ -1,5 +1,6 @@
 import csv
 import io
+from datetime import timedelta
 
 from flask import Response, url_for
 from flask_jwt_extended import jwt_required
@@ -8,7 +9,6 @@ from sqlalchemy.orm import selectinload
 
 from ..extensions import db
 from ..models import (
-    MIN_SITE_VOTES,
     AuditLog,
     DishCatalog,
     Menu,
@@ -40,7 +40,15 @@ from ..schemas.dishes import (
 )
 from ..security import limiter
 from ..services import catalog_csv, text_match
-from ..services.dish_stats import MAX_BATCH, dish_stats, first_served, period_cutoff
+from ..services.dish_stats import (
+    IDLE_PERIODS,
+    MAX_BATCH,
+    dish_stats,
+    first_served,
+    last_served,
+    period_cutoff,
+)
+from ..services.ratings import dish_reading, liked_count, site_shares
 from ..services.storage import storage
 from ..utils.time import paris_today
 from .helpers import audit, editor_required, normalize_dish_name, store_image
@@ -70,14 +78,15 @@ def _usage_over(dish_ids: list[int], cutoff) -> dict[int, int]:
     return {dish_id: int(count) for dish_id, count in query.group_by(MenuItem.dish_id).all()}
 
 
-def _votes_over(dish_ids: list[int], cutoff) -> dict[int, dict]:
+def _votes_over(dish_ids: list[int], cutoff) -> dict[int, tuple[int, int]]:
+    """Votes and positive votes per dish."""
     if not dish_ids:
         return {}
     query = (
         db.session.query(
             menu_vote_dishes.c.dish_id,
             db.func.count(MenuVote.id),
-            db.func.avg(MenuVote.rating),
+            liked_count(),
         )
         .join(MenuVote, MenuVote.id == menu_vote_dishes.c.vote_id)
         .filter(menu_vote_dishes.c.dish_id.in_(dish_ids))
@@ -85,21 +94,25 @@ def _votes_over(dish_ids: list[int], cutoff) -> dict[int, dict]:
     if cutoff:
         query = query.filter(MenuVote.date >= cutoff)
     return {
-        dish_id: {
-            'votes': int(count),
-            'score': round(float(average), 2) if int(count) >= MIN_SITE_VOTES else None,
-        }
-        for dish_id, count, average in query.group_by(menu_vote_dishes.c.dish_id).all()
+        dish_id: (int(count), int(liked))
+        for dish_id, count, liked in query.group_by(menu_vote_dishes.c.dish_id).all()
     }
 
 
 def _views(dishes: list, cutoff=None) -> list[dict]:
+    """Dishes of one site with their figures over the period."""
+    if not dishes:
+        return []
     ids = [dish.id for dish in dishes]
     usage, votes = _usage_over(ids, cutoff), _votes_over(ids, cutoff)
+    served = last_served(ids, paris_today())
+    site_id = dishes[0].restaurant_id
+    baseline = site_shares([site_id], cutoff).get(site_id)
     return [
         {
             **dish.to_dict(usage_count=usage.get(dish.id, 0)),
-            **votes.get(dish.id, {'votes': 0, 'score': None}),
+            **dish_reading(*votes.get(dish.id, (0, 0)), baseline),
+            'last_served': served.get(dish.id),
             'created_at': dish.created_at,
         }
         for dish in dishes
@@ -178,6 +191,8 @@ def _filtered_dishes(restaurant: Restaurant, query: dict) -> list:
     category_ids = _csv_ids(query.get('category_ids'))
     if category_ids:
         dishes = dishes.filter(DishCatalog.category_id.in_(category_ids))
+    if query.get('photo') == 'missing':
+        dishes = dishes.filter(DishCatalog.image_url.is_(None))
     # Conjunctive: a dish must carry every requested label, not any of them.
     for tag_id in _csv(query.get('tag_ids')):
         dishes = dishes.filter(DishCatalog.tags.any(DietaryTag.id == tag_id))
@@ -190,6 +205,19 @@ def _filtered_dishes(restaurant: Restaurant, query: dict) -> list:
     if query['new_only'] and cutoff:
         newcomers = first_served([restaurant.id], cutoff, paris_today())
         found = [dish for dish in found if dish.id in newcomers]
+    if query['rated']:
+        rated = _votes_over([dish.id for dish in found], cutoff)
+        found = [dish for dish in found if dish.id in rated]
+    idle = query.get('idle')
+    if idle:
+        # A dish never served is idle once it has waited that long in the catalogue.
+        limit = paris_today() - timedelta(days=IDLE_PERIODS[idle])
+        served = last_served([dish.id for dish in found], paris_today())
+        found = [
+            dish for dish in found
+            if (served.get(dish.id) or (dish.created_at.date() if dish.created_at else limit))
+            < limit
+        ]
     words = (query.get('q') or '').strip()
     if words:
         found = [dish for dish in found if text_match.matches(dish.name, words)]
@@ -212,13 +240,19 @@ def list_dishes(query, org: str, site: str):
         dishes.sort(key=lambda dish: dish.created_at, reverse=not ascending)
 
     views = _views(dishes, period_cutoff(query['period']))
-    if sort == 'usage':
-        views.sort(key=lambda view: view['usage_count'], reverse=not ascending)
-    elif sort == 'score':
-        # Unrated dishes go last whichever way the sort points: a missing score
-        # is not a bad one.
+    if sort in ('usage', 'votes'):
+        key = 'usage_count' if sort == 'usage' else 'votes'
+        views.sort(key=lambda view: view[key], reverse=not ascending)
+    elif sort == 'liked':
+        # Unrated dishes go last whichever way the sort points: no vote is not
+        # a bad vote.
+        way = 1 if ascending else -1
+        views.sort(key=lambda view: (view['adjusted'] is None, way * (view['adjusted'] or 0)))
+    elif sort == 'last_served':
+        way = 1 if ascending else -1
         views.sort(key=lambda view: (
-            view['score'] is None, (view['score'] or 0) * (1 if ascending else -1)
+            view['last_served'] is None,
+            way * (view['last_served'].toordinal() if view['last_served'] else 0),
         ))
     return paginate(views, query['page'], query['per_page'])
 

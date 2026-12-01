@@ -33,8 +33,6 @@ import {
   formatPercent,
   formatPoints,
   formatRelative,
-  formatScore,
-  formatScoreDelta,
   PLACEHOLDER,
   plural,
 } from '@/features/analytics/format';
@@ -237,8 +235,8 @@ export function OrgOverviewPage() {
           label="Satisfaction"
           icon={SmilePlus}
           loading={isLoading}
-          value={formatScore(kpis?.satisfaction?.value)}
-          delta={rateDelta(kpis?.satisfaction?.delta, formatScoreDelta(kpis?.satisfaction?.delta))}
+          value={formatPercent(kpis?.satisfaction?.value)}
+          delta={rateDelta(kpis?.satisfaction?.delta, formatPoints(kpis?.satisfaction?.delta))}
           hint={`${formatPercent(kpis?.participation_rate?.value)} de participation`}
         />
       </div>

@@ -10,6 +10,7 @@ import { metricsOf } from '../metrics';
 import { DishMetrics } from './DishMetrics';
 import { DishThumb } from './DishThumb';
 import { TaxonomyBadges } from './TaxonomyBadges';
+import { ReliabilityBadge } from '@/features/rating/ReliabilityBadge';
 
 export function DishCardsSkeleton({ count = 6 }: { count?: number }) {
   return (
@@ -64,7 +65,7 @@ export function DishCards({
                   className="h-4 w-4 shrink-0 rounded border-input accent-primary"
                 />
               )}
-              <DishThumb url={row.imageUrl} className="h-12 w-12" />
+              <DishThumb url={row.imageUrl} name={row.name} className="h-12 w-12 text-lg" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="min-w-0 flex-1 truncate font-medium text-foreground">{row.name}</p>
@@ -92,6 +93,7 @@ export function DishCards({
                 </div>
                 <div className="mt-1.5 flex items-center gap-3">
                   <DishMetrics metrics={metricsOf(row)} />
+                  <ReliabilityBadge value={row.reliability} />
                   {scope === 'org' && (
                     <span
                       title="Sites servant ce plat"

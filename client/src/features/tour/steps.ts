@@ -132,9 +132,9 @@ function stats(): Step[] {
     },
     {
       target: '[data-tour="stats-tabs"]',
-      title: 'Les notes des étudiants',
+      title: 'Les avis des étudiants',
       content:
-        'Ils peuvent noter le menu chaque jour. L’onglet Satisfaction en tire un score, et pointe les plats qui le tirent vers le haut ou vers le bas.',
+        'Ils peuvent donner leur avis sur le menu chaque jour. L’onglet Avis montre la part qui a aimé, plat par plat, et signale ceux à surveiller.',
       placement: 'bottom',
     },
   ];

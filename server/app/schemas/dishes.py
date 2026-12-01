@@ -1,14 +1,31 @@
 from marshmallow import EXCLUDE, Schema, ValidationError, fields, validate, validates_schema
 
-from ..services.dish_stats import CATALOG_PERIODS, MAX_BATCH
+from ..services.dish_stats import CATALOG_PERIODS, IDLE_PERIODS, MAX_BATCH
+from ..services.ratings import RELIABILITIES
 from .common import PageQuerySchema
 from .taxonomy import CertificationSchema, DietaryTagSchema
 
 PERIODS = ['all', *CATALOG_PERIODS]
 BATCH_MAX = 500
+SORTS = ['usage', 'votes', 'liked', 'last_served', 'name', 'recent']
 
 
-class DishSchema(Schema):
+class ReadingSchema(Schema):
+    """A dish's votes over a period, as `services/ratings.py` reads them."""
+
+    votes = fields.Int(required=True)
+    liked = fields.Int(required=True, metadata={'description': "Votes that liked or loved it"})
+    adjusted = fields.Float(
+        allow_none=True,
+        required=True,
+        metadata={'description': "Share that liked it, drawn towards its site's; None without votes"},
+    )
+    reliability = fields.Str(
+        allow_none=True, required=True, metadata={'enum': list(RELIABILITIES)}
+    )
+
+
+class DishSchema(ReadingSchema):
     id = fields.Int(required=True)
     category_id = fields.Int(allow_none=True, required=True)
     name = fields.Str(required=True)
@@ -16,9 +33,8 @@ class DishSchema(Schema):
     usage_count = fields.Int(
         required=True, metadata={'description': "Menus that served it, over the list's period"}
     )
-    votes = fields.Int(required=True)
-    score = fields.Float(
-        allow_none=True, required=True, metadata={'description': "None below the votes needed"}
+    last_served = fields.Date(
+        allow_none=True, required=True, metadata={'description': "Planned days ahead left out"}
     )
     tags = fields.List(fields.Nested(DietaryTagSchema), required=True)
     certifications = fields.List(fields.Nested(CertificationSchema), required=True)
@@ -44,13 +60,21 @@ class DishFilterSchema(Schema):
     new_only = fields.Bool(
         load_default=False, metadata={'description': "Only the dishes first served in the period"}
     )
+    rated = fields.Bool(
+        load_default=False, metadata={'description': "Only the dishes voted on in the period"}
+    )
+    photo = fields.Str(validate=validate.OneOf(['missing']))
+    idle = fields.Str(
+        validate=validate.OneOf(list(IDLE_PERIODS)),
+        metadata={'description': "Not served for this long, or never since added"},
+    )
 
 
 class DishQuerySchema(DishFilterSchema, PageQuerySchema):
     class Meta:
         unknown = EXCLUDE
 
-    sort = fields.Str(load_default='usage', validate=validate.OneOf(['usage', 'name', 'recent', 'score']))
+    sort = fields.Str(load_default='usage', validate=validate.OneOf(SORTS))
     order = fields.Str(
         validate=validate.OneOf(['asc', 'desc']),
         metadata={'description': "A to Z for a name, best first for a measure, by default"},
@@ -100,13 +124,15 @@ class WeekCountSchema(Schema):
 class RatingDaySchema(Schema):
     date = fields.Str(required=True, metadata={'format': 'date'})
     votes = fields.Int(required=True)
-    score = fields.Float(required=True)
+    liked = fields.Int(required=True)
 
 
 class StandingSchema(Schema):
     rank = fields.Int(required=True)
     rated_in_category = fields.Int(required=True)
-    gap_to_average = fields.Float(required=True)
+    gap_to_average = fields.Float(
+        required=True, metadata={'description': "Adjusted share against the category's mean"}
+    )
 
 
 class DistributionSchema(Schema):
@@ -115,12 +141,10 @@ class DistributionSchema(Schema):
     three = fields.Int(attribute='3', data_key='3', required=True)
 
 
-class SatisfactionSchema(Schema):
+class SatisfactionSchema(ReadingSchema):
     enabled = fields.Bool(required=True, metadata={'description': "The site collects votes"})
     votable = fields.Bool(required=True, metadata={'description': "A vote may name this dish"})
     icon_preset = fields.Str(required=True)
-    votes = fields.Int(required=True)
-    score = fields.Float(allow_none=True, required=True)
     distribution = fields.Nested(
         DistributionSchema, required=True, metadata={'description': "Votes by rating"}
     )
@@ -140,6 +164,9 @@ class DishStatsSchema(Schema):
     semester = fields.Int(required=True)
     year = fields.Int(required=True)
     history = fields.List(fields.Nested(WeekCountSchema), required=True)
+    recent_services = fields.List(
+        fields.Str(metadata={'format': 'date'}), required=True, metadata={'description': "Newest first"}
+    )
     satisfaction = fields.Nested(SatisfactionSchema, required=True)
 
 

@@ -130,22 +130,24 @@ class TestUsage:
 
 
 class TestSatisfaction:
-    def test_a_score_needs_enough_votes(self, app, client):
+    def test_a_group_reads_against_the_organization(self, app, client):
         org = _org('cat4')
         rid = _site(org, 'CAT4')
         category = _category(rid)
         dish = _dish(rid, 'Lasagnes')
+        other = _dish(rid, 'Soupe')
         menu = _serve(rid, category, dish, paris_today())
-        for index in range(4):
-            _vote(org, rid, menu, dish, 3, f'device-{index}')
+        _vote(org, rid, menu, dish, 3, 'device-0')
+        for index in range(1, 4):
+            _vote(org, rid, menu, other, 1, f'device-{index}')
         _director(rid, org)
         token = get_token(client, email='dir@mariam.app')
 
         row = _catalog(client, token).get_json()['items'][0]
-        assert (row['votes'], row['score']) == (4, None)
-
-        _vote(org, rid, menu, dish, 3, 'device-4')
-        assert _catalog(client, token).get_json()['items'][0]['score'] == 3.0
+        # One vote in four liked a menu: (1 + 5 × 0.25) / (1 + 5).
+        assert (row['display_name'], row['liked'], row['adjusted'], row['reliability']) == (
+            'Lasagnes', 1, 0.375, 'indicative'
+        )
 
 
 class TestListing:
@@ -212,12 +214,12 @@ class TestDishGroup:
         assert res.status_code == 200
         group = res.get_json()
         assert (group['site_count'], group['photo_count']) == (2, 1)
-        assert (group['votes'], group['score']) == (5, 3.0)
+        assert (group['votes'], group['liked'], group['adjusted']) == (5, 5, 1.0)
         assert {site['site'] for site in group['sites']} == {'cat10a', 'cat10b'}
         rated = next(s for s in group['sites'] if s['dish_id'] == here.id)
         unrated = next(s for s in group['sites'] if s['dish_id'] == there.id)
         assert (rated['votes'], rated['usage_count']) == (5, 1)
-        assert (unrated['votes'], unrated['score']) == (0, None)
+        assert (unrated['votes'], unrated['adjusted']) == (0, None)
 
     def test_an_unknown_name_is_a_404(self, app, client):
         org = _org('cat11')

@@ -11,6 +11,11 @@ def frontend_base_url() -> str:
     return value.split(',')[0].strip() or DEFAULT_FRONTEND_URL
 
 
+def public_base_url() -> str:
+    """Host of the public pages: ``PUBLIC_URL`` when they have their own."""
+    return os.environ.get('PUBLIC_URL', '').strip().rstrip('/') or frontend_base_url()
+
+
 def api_base_url() -> str:
     """``API_URL`` as the front end reads it: absolute, or a path on its own origin."""
     value = os.environ.get('API_URL', '').strip().rstrip('/') or '/v1'

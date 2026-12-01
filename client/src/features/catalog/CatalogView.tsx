@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, BookOpen } from 'lucide-react';
+import { AlertTriangle, BookOpen, ImageOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { dishesApi, type DishSort } from '@/lib/api/dishes';
 import { categoriesApi } from '@/lib/api/categories';
 import { orgApi, type OrgCatalogSort } from '@/lib/api/org';
@@ -37,6 +38,8 @@ import { LANDING_PATH, sitePath } from '@/lib/dashboard-routes';
 
 const PAGE_SIZE = 24;
 const VIEW_KEY = 'mariam-catalogue-view';
+// Holds the count it was hidden at: more dishes without a photo bring it back.
+const PHOTO_HINT_KEY = 'mariam-catalogue-photo-hint';
 
 export function CatalogView({ scope }: { scope: CatalogScope }) {
   const isOrg = scope === 'org';
@@ -51,6 +54,9 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
 
   const [view, setView] = useState<'cards' | 'list'>(
     () => (localStorage.getItem(VIEW_KEY) as 'cards' | 'list') ?? 'cards'
+  );
+  const [photoHintHiddenAt, setPhotoHintHiddenAt] = useState(() =>
+    Number(localStorage.getItem(PHOTO_HINT_KEY) ?? 0)
   );
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -98,6 +104,9 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
     category_ids: filters.categoryIds.join(',') || undefined,
     tag_ids: filters.tagIds.join(',') || undefined,
     certification_ids: filters.certIds.join(',') || undefined,
+    rated: filters.rated || undefined,
+    photo: filters.noPhoto ? ('missing' as const) : undefined,
+    idle: filters.idle ?? undefined,
   };
 
   const siteQuery = useInfiniteQuery({
@@ -111,6 +120,9 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
       filters.categoryIds,
       filters.tagIds,
       filters.certIds,
+      filters.rated,
+      filters.noPhoto,
+      filters.idle,
     ],
     queryFn: ({ pageParam }) =>
       dishesApi.list(site!, {
@@ -139,6 +151,13 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
     getNextPageParam: (last, pages) =>
       pages.length * PAGE_SIZE < last.total_count ? pages.length + 1 : undefined,
     enabled: isOrg && org !== null,
+  });
+
+  const { data: withoutPhoto } = useQuery({
+    queryKey: ['catalogue', 'without-photo', site],
+    queryFn: async () =>
+      (await dishesApi.list(site!, { photo: 'missing', per_page: 1 })).total_count,
+    enabled: !isOrg && site !== null,
   });
 
   const active = isOrg ? orgQuery : siteQuery;
@@ -335,6 +354,38 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
         onImport={isOrg ? undefined : () => setImportOpen(true)}
         onExport={isOrg ? undefined : exportCsv}
       />
+
+      {!isOrg && !filters.noPhoto && (withoutPhoto ?? 0) > photoHintHiddenAt && (
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center">
+          <ImageOff
+            className="hidden h-5 w-5 shrink-0 text-muted-foreground sm:block"
+            aria-hidden
+          />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-medium text-foreground">
+              {withoutPhoto} {withoutPhoto === 1 ? "plat n'a" : "plats n'ont"} pas de photo.
+            </p>
+            <p className="text-muted-foreground">
+              Une photo aide les étudiants à reconnaître le plat sur la page publique.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => patch({ noPhoto: true })}>
+              Voir ces plats
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                localStorage.setItem(PHOTO_HINT_KEY, String(withoutPhoto));
+                setPhotoHintHiddenAt(withoutPhoto ?? 0);
+              }}
+            >
+              Masquer
+            </Button>
+          </div>
+        </div>
+      )}
 
       {active.isError ? (
         <EmptyState

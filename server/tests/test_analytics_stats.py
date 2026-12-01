@@ -143,13 +143,13 @@ class TestGranularity:
         assert len(satisfaction['series']) == 24
         assert satisfaction['series'][0]['hour'] == 0
 
-    def test_a_single_day_overview_carries_the_days_score(self, app, client):
+    def test_a_single_day_overview_carries_the_days_share(self, app, client):
         org = _org('gr3')
         rid = _site(org, 'GR3')
         _director(rid, org)
         today = paris_today()
         menu_id = _menu(rid, today)
-        for index, rating in enumerate((3, 2)):
+        for index, rating in enumerate((3, 1)):
             db.session.add(MenuVote(
                 organization_id=org, restaurant_id=rid, menu_id=menu_id, date=today,
                 device_id=f'gr3-{index}', rating=rating,
@@ -160,7 +160,7 @@ class TestGranularity:
         overview = _analytics(client, token, 'overview', 'period=1d')
 
         assert [point['date'] for point in overview['trend']] == [today.isoformat()]
-        assert overview['trend'][0]['score'] == 2.5
+        assert overview['trend'][0]['share'] == 0.5
 
     def test_a_longer_period_stays_daily(self, app, client):
         org = _org('gr2')
@@ -174,6 +174,20 @@ class TestGranularity:
         assert traffic['granularity'] == 'day'
         assert satisfaction['granularity'] == 'day'
         assert len(satisfaction['series']) == 7
+
+    def test_a_quarter_of_ratings_reads_by_week(self, app, client):
+        org = _org('gr4')
+        rid = _site(org, 'GR4')
+        _director(rid, org)
+        token = get_token(client, email='dir@mariam.app')
+
+        satisfaction = _analytics(client, token, 'satisfaction', 'period=90d')
+
+        assert satisfaction['granularity'] == 'week'
+        assert {
+            datetime.date.fromisoformat(point['date']).weekday()
+            for point in satisfaction['series']
+        } == {0}
 
 
 class TestVoteSettings:
@@ -490,3 +504,33 @@ class TestCapacityReached:
         assert self._traffic(client, monday, friday) == {
             'services': 0, 'sites': 0, 'usual_time': None,
         }
+
+
+class TestDishRatings:
+    def test_dishes_rank_by_adjusted_share_and_flag_the_poor_ones(self, app, client):
+        org = _org('rt1')
+        rid = _site(org, 'RT1')
+        category = _category(rid, 'Plat')
+        today = paris_today()
+        menu_id = _menu(rid, today)
+        _item(menu_id, rid, category, 'Gratin')
+        _item(menu_id, rid, category, 'Soupe')
+        gratin, soupe = (DishCatalog.query.filter_by(name=name).one() for name in ('Gratin', 'Soupe'))
+        ratings = [(3, gratin)] + [(1, soupe)] * 5 + [(3, soupe)] + [(3, None)] * 5
+        for index, (rating, dish) in enumerate(ratings):
+            db.session.add(MenuVote(
+                organization_id=org, restaurant_id=rid, menu_id=menu_id, date=today,
+                device_id=f'rt1-{index}', rating=rating, dishes=[dish] if dish else [],
+            ))
+        db.session.commit()
+        _director(rid, org)
+        token = get_token(client, email='dir@mariam.app')
+
+        satisfaction = _analytics(client, token, 'satisfaction', 'period=7d')
+
+        summary = satisfaction['summary']
+        assert (summary['votes'], summary['liked'], summary['with_dish']) == (12, 7, 7)
+        assert [(row['name'], row['to_watch']) for row in satisfaction['dishes']] == [
+            ('Gratin', False), ('Soupe', True)
+        ]
+        assert satisfaction['dishes'][0]['last_served'] == today.isoformat()

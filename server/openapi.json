@@ -3755,17 +3755,6 @@
               ]
             },
             "required": false
-          },
-          {
-            "in": "query",
-            "name": "min_votes",
-            "description": "Votes a dish needs to be ranked",
-            "schema": {
-              "type": "integer",
-              "default": 10,
-              "minimum": 1
-            },
-            "required": false
           }
         ],
         "responses": {
@@ -4105,17 +4094,6 @@
           },
           {
             "in": "query",
-            "name": "min_votes",
-            "description": "Votes a dish needs to be ranked",
-            "schema": {
-              "type": "integer",
-              "default": 10,
-              "minimum": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
             "name": "sites",
             "description": "Comma-separated slugs; those outside the organization are left out",
             "schema": {
@@ -4281,7 +4259,7 @@
                 "sites",
                 "name",
                 "photos",
-                "score"
+                "liked"
               ]
             },
             "required": false
@@ -4787,6 +4765,69 @@
           }
         },
         "summary": "Put the site's gallery in a new order.",
+        "tags": [
+          "sites"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "site",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "/v1/orgs/{org}/sites/{site}/vote-poster": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "layout",
+            "description": "An A4 poster, or an A4 sheet folded into an A5 table tent",
+            "schema": {
+              "type": "string",
+              "default": "a4",
+              "enum": [
+                "a4",
+                "tent"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "A printable poster whose QR code opens the site's page.",
         "tags": [
           "sites"
         ]
@@ -5673,15 +5714,52 @@
           },
           {
             "in": "query",
+            "name": "rated",
+            "description": "Only the dishes voted on in the period",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "photo",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "missing"
+              ]
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "idle",
+            "description": "Not served for this long, or never since added",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1m",
+                "3m",
+                "6m"
+              ]
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "sort",
             "schema": {
               "type": "string",
               "default": "usage",
               "enum": [
                 "usage",
+                "votes",
+                "liked",
+                "last_served",
                 "name",
-                "recent",
-                "score"
+                "recent"
               ]
             },
             "required": false
@@ -6199,6 +6277,41 @@
             "schema": {
               "type": "boolean",
               "default": false
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "rated",
+            "description": "Only the dishes voted on in the period",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "photo",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "missing"
+              ]
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "idle",
+            "description": "Not served for this long, or never since added",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1m",
+                "3m",
+                "6m"
+              ]
             },
             "required": false
           },
@@ -9972,15 +10085,16 @@
             "type": "integer",
             "nullable": true
           },
-          "score": {
+          "share": {
             "type": "number",
+            "description": "Positive votes that day",
             "nullable": true
           }
         },
         "required": [
           "date",
           "published_sites",
-          "score",
+          "share",
           "unique_visitors",
           "views"
         ],
@@ -10022,7 +10136,7 @@
             },
             "nullable": true
           },
-          "score": {
+          "share": {
             "type": "number",
             "nullable": true
           },
@@ -10037,7 +10151,7 @@
           "name",
           "publication_rate",
           "punctuality_rate",
-          "score",
+          "share",
           "site",
           "views",
           "views_sparkline",
@@ -10048,6 +10162,27 @@
       "DishRow": {
         "type": "object",
         "properties": {
+          "votes": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Votes that liked or loved it"
+          },
+          "adjusted": {
+            "type": "number",
+            "description": "Share that liked it, drawn towards its site's; None without votes",
+            "nullable": true
+          },
+          "reliability": {
+            "type": "string",
+            "enum": [
+              "indicative",
+              "first_signal",
+              "solid"
+            ],
+            "nullable": true
+          },
           "dish_id": {
             "type": "integer"
           },
@@ -10060,19 +10195,26 @@
           "site_name": {
             "type": "string"
           },
-          "votes": {
-            "type": "integer"
+          "last_served": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
           },
-          "score": {
-            "type": "number"
+          "to_watch": {
+            "type": "boolean",
+            "description": "A signal, and well under its site's share"
           }
         },
         "required": [
+          "adjusted",
           "dish_id",
+          "last_served",
+          "liked",
           "name",
-          "score",
+          "reliability",
           "site",
           "site_name",
+          "to_watch",
           "votes"
         ],
         "additionalProperties": false
@@ -10106,16 +10248,9 @@
             "items": {
               "$ref": "#/components/schemas/DishRow"
             }
-          },
-          "flop_dishes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DishRow"
-            }
           }
         },
         "required": [
-          "flop_dishes",
           "kpis",
           "period",
           "scope",
@@ -10483,16 +10618,24 @@
       "SatisfactionSummary": {
         "type": "object",
         "properties": {
-          "score": {
+          "votes": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer"
+          },
+          "share": {
             "type": "number",
             "nullable": true
           },
           "delta": {
             "type": "number",
+            "description": "Share against the period before",
             "nullable": true
           },
-          "votes": {
-            "type": "integer"
+          "with_dish": {
+            "type": "integer",
+            "description": "Votes that name a dish"
           },
           "participation_rate": {
             "type": "number",
@@ -10505,30 +10648,11 @@
         "required": [
           "delta",
           "distribution",
+          "liked",
           "participation_rate",
-          "score",
-          "votes"
-        ],
-        "additionalProperties": false
-      },
-      "PresetRow": {
-        "type": "object",
-        "properties": {
-          "preset": {
-            "type": "string"
-          },
-          "votes": {
-            "type": "integer"
-          },
-          "score": {
-            "type": "number",
-            "nullable": true
-          }
-        },
-        "required": [
-          "preset",
-          "score",
-          "votes"
+          "share",
+          "votes",
+          "with_dish"
         ],
         "additionalProperties": false
       },
@@ -10538,7 +10662,7 @@
           "date": {
             "type": "string",
             "format": "date",
-            "description": "By day"
+            "description": "By day, or a week's Monday"
           },
           "hour": {
             "type": "integer",
@@ -10547,13 +10671,12 @@
           "votes": {
             "type": "integer"
           },
-          "score": {
-            "type": "number",
-            "nullable": true
+          "liked": {
+            "type": "integer"
           }
         },
         "required": [
-          "score",
+          "liked",
           "votes"
         ],
         "additionalProperties": false
@@ -10570,7 +10693,10 @@
           "votes": {
             "type": "integer"
           },
-          "score": {
+          "liked": {
+            "type": "integer"
+          },
+          "share": {
             "type": "number",
             "nullable": true
           },
@@ -10585,9 +10711,10 @@
         },
         "required": [
           "delta",
+          "liked",
           "name",
           "participation_rate",
-          "score",
+          "share",
           "site",
           "votes"
         ],
@@ -10611,13 +10738,23 @@
             "type": "boolean",
             "description": "For a single site only",
             "nullable": true
+          },
+          "first_signal_votes": {
+            "type": "integer",
+            "description": "Votes a dish needs for a first signal"
+          },
+          "solid_votes": {
+            "type": "integer",
+            "description": "Votes a dish needs for a solid result"
           }
         },
         "required": [
           "dish_question",
+          "first_signal_votes",
           "icon_preset",
           "site_count",
-          "sites_with_vote"
+          "sites_with_vote",
+          "solid_votes"
         ],
         "additionalProperties": false
       },
@@ -10630,15 +10767,10 @@
           "granularity": {
             "type": "string",
             "enum": [
+              "hour",
               "day",
-              "hour"
+              "week"
             ]
-          },
-          "by_preset": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PresetRow"
-            }
           },
           "series": {
             "type": "array",
@@ -10652,14 +10784,9 @@
               "$ref": "#/components/schemas/SatisfactionSite"
             }
           },
-          "top_dishes": {
+          "dishes": {
             "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DishRow"
-            }
-          },
-          "flop_dishes": {
-            "type": "array",
+            "description": "Every dish voted on, best adjusted share first",
             "items": {
               "$ref": "#/components/schemas/DishRow"
             }
@@ -10669,14 +10796,12 @@
           }
         },
         "required": [
-          "by_preset",
           "by_site",
-          "flop_dishes",
+          "dishes",
           "granularity",
           "series",
           "settings",
-          "summary",
-          "top_dishes"
+          "summary"
         ],
         "additionalProperties": false
       },
@@ -10951,6 +11076,27 @@
       "OrgDishGroupSummary": {
         "type": "object",
         "properties": {
+          "votes": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Votes that liked or loved it"
+          },
+          "adjusted": {
+            "type": "number",
+            "description": "Share that liked it, drawn towards its site's; None without votes",
+            "nullable": true
+          },
+          "reliability": {
+            "type": "string",
+            "enum": [
+              "indicative",
+              "first_signal",
+              "solid"
+            ],
+            "nullable": true
+          },
           "normalized_name": {
             "type": "string",
             "description": "The group's address"
@@ -10971,13 +11117,6 @@
           "usage_count": {
             "type": "integer"
           },
-          "votes": {
-            "type": "integer"
-          },
-          "score": {
-            "type": "number",
-            "nullable": true
-          },
           "sites": {
             "type": "array",
             "items": {
@@ -10986,11 +11125,13 @@
           }
         },
         "required": [
+          "adjusted",
           "display_name",
           "image_url",
+          "liked",
           "normalized_name",
           "photo_count",
-          "score",
+          "reliability",
           "site_count",
           "sites",
           "usage_count",
@@ -11020,6 +11161,27 @@
       "OrgDishGroupSiteFigures": {
         "type": "object",
         "properties": {
+          "votes": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Votes that liked or loved it"
+          },
+          "adjusted": {
+            "type": "number",
+            "description": "Share that liked it, drawn towards its site's; None without votes",
+            "nullable": true
+          },
+          "reliability": {
+            "type": "string",
+            "enum": [
+              "indicative",
+              "first_signal",
+              "solid"
+            ],
+            "nullable": true
+          },
           "site": {
             "type": "string"
           },
@@ -11035,19 +11197,14 @@
           },
           "usage_count": {
             "type": "integer"
-          },
-          "votes": {
-            "type": "integer"
-          },
-          "score": {
-            "type": "number",
-            "nullable": true
           }
         },
         "required": [
+          "adjusted",
           "dish_id",
           "has_image",
-          "score",
+          "liked",
+          "reliability",
           "site",
           "site_name",
           "usage_count",
@@ -11055,7 +11212,7 @@
         ],
         "additionalProperties": false
       },
-      "RatingPoint": {
+      "RatingDay": {
         "type": "object",
         "properties": {
           "date": {
@@ -11065,13 +11222,13 @@
           "votes": {
             "type": "integer"
           },
-          "score": {
-            "type": "number"
+          "liked": {
+            "type": "integer"
           }
         },
         "required": [
           "date",
-          "score",
+          "liked",
           "votes"
         ],
         "additionalProperties": false
@@ -11079,6 +11236,27 @@
       "OrgDishGroup": {
         "type": "object",
         "properties": {
+          "votes": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Votes that liked or loved it"
+          },
+          "adjusted": {
+            "type": "number",
+            "description": "Share that liked it, drawn towards its site's; None without votes",
+            "nullable": true
+          },
+          "reliability": {
+            "type": "string",
+            "enum": [
+              "indicative",
+              "first_signal",
+              "solid"
+            ],
+            "nullable": true
+          },
           "normalized_name": {
             "type": "string",
             "description": "The group's address"
@@ -11099,13 +11277,6 @@
           "usage_count": {
             "type": "integer"
           },
-          "votes": {
-            "type": "integer"
-          },
-          "score": {
-            "type": "number",
-            "nullable": true
-          },
           "sites": {
             "type": "array",
             "items": {
@@ -11118,17 +11289,19 @@
           "series": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RatingPoint"
+              "$ref": "#/components/schemas/RatingDay"
             }
           }
         },
         "required": [
+          "adjusted",
           "display_name",
           "distribution",
           "image_url",
+          "liked",
           "normalized_name",
           "photo_count",
-          "score",
+          "reliability",
           "series",
           "site_count",
           "sites",
@@ -12230,6 +12403,27 @@
       "Dish": {
         "type": "object",
         "properties": {
+          "votes": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Votes that liked or loved it"
+          },
+          "adjusted": {
+            "type": "number",
+            "description": "Share that liked it, drawn towards its site's; None without votes",
+            "nullable": true
+          },
+          "reliability": {
+            "type": "string",
+            "enum": [
+              "indicative",
+              "first_signal",
+              "solid"
+            ],
+            "nullable": true
+          },
           "id": {
             "type": "integer"
           },
@@ -12248,12 +12442,10 @@
             "type": "integer",
             "description": "Menus that served it, over the list's period"
           },
-          "votes": {
-            "type": "integer"
-          },
-          "score": {
-            "type": "number",
-            "description": "None below the votes needed",
+          "last_served": {
+            "type": "string",
+            "format": "date",
+            "description": "Planned days ahead left out",
             "nullable": true
           },
           "tags": {
@@ -12275,13 +12467,16 @@
           }
         },
         "required": [
+          "adjusted",
           "category_id",
           "certifications",
           "created_at",
           "id",
           "image_url",
+          "last_served",
+          "liked",
           "name",
-          "score",
+          "reliability",
           "tags",
           "usage_count",
           "votes"
@@ -12379,27 +12574,6 @@
         ],
         "additionalProperties": false
       },
-      "RatingDay": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "format": "date"
-          },
-          "votes": {
-            "type": "integer"
-          },
-          "score": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "date",
-          "score",
-          "votes"
-        ],
-        "additionalProperties": false
-      },
       "Standing": {
         "type": "object",
         "properties": {
@@ -12410,7 +12584,8 @@
             "type": "integer"
           },
           "gap_to_average": {
-            "type": "number"
+            "type": "number",
+            "description": "Adjusted share against the category's mean"
           }
         },
         "required": [
@@ -12423,6 +12598,27 @@
       "Satisfaction": {
         "type": "object",
         "properties": {
+          "votes": {
+            "type": "integer"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Votes that liked or loved it"
+          },
+          "adjusted": {
+            "type": "number",
+            "description": "Share that liked it, drawn towards its site's; None without votes",
+            "nullable": true
+          },
+          "reliability": {
+            "type": "string",
+            "enum": [
+              "indicative",
+              "first_signal",
+              "solid"
+            ],
+            "nullable": true
+          },
           "enabled": {
             "type": "boolean",
             "description": "The site collects votes"
@@ -12433,13 +12629,6 @@
           },
           "icon_preset": {
             "type": "string"
-          },
-          "votes": {
-            "type": "integer"
-          },
-          "score": {
-            "type": "number",
-            "nullable": true
           },
           "distribution": {
             "description": "Votes by rating",
@@ -12469,10 +12658,12 @@
           }
         },
         "required": [
+          "adjusted",
           "distribution",
           "enabled",
           "icon_preset",
-          "score",
+          "liked",
+          "reliability",
           "series",
           "standing",
           "votable",
@@ -12504,6 +12695,14 @@
               "$ref": "#/components/schemas/WeekCount"
             }
           },
+          "recent_services": {
+            "type": "array",
+            "description": "Newest first",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
           "satisfaction": {
             "$ref": "#/components/schemas/Satisfaction"
           }
@@ -12512,6 +12711,7 @@
           "dish_id",
           "history",
           "month",
+          "recent_services",
           "satisfaction",
           "semester",
           "week",
