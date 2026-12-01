@@ -181,3 +181,14 @@ class CalendarSettingsPatchSchema(Schema):
     show_public_holidays = fields.Bool()
     show_school_vacations = fields.Bool()
     school_vacation_zone = fields.Str(allow_none=True, validate=validate.OneOf(ZONES))
+
+
+class VotePosterQuerySchema(Schema):
+    class Meta:
+        unknown = EXCLUDE
+
+    layout = fields.Str(
+        load_default='a4',
+        validate=validate.OneOf(['a4', 'tent']),
+        metadata={'description': "An A4 poster, or an A4 sheet folded into an A5 table tent"},
+    )

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A printable poster brings students to the site's page**: an A4 sheet or an A5 table tent, its QR scans counted apart.
+- **The catalogue filters dishes rated, without a photo or not served for a while**, and sorts them by votes, liking and last service.
+- **A dish's page lists its last ten services.**
+- **`RATINGS_WATCH_VOTES`, `RATINGS_FIRST_SIGNAL_VOTES` and `RATINGS_SOLID_VOTES`** set the votes a dish needs to be watched, a first signal, solid.
+
+### Changed
+
+- **Votes read as the share that liked, not as a mean out of 3**; a dish with few votes stays near its site's share.
+- **Every dish voted on shows its figure, with how far it can be trusted**, where those under five votes were hidden.
+- **The satisfaction tab becomes "Avis"**: bars by week past a month, the dishes to watch, the poster to collect more.
+- **The API also reads `PUBLIC_URL`**, for the address the poster prints.
+
+### Removed
+
+- **The satisfaction report's `min_votes` and its comparison of icon sets.**
+
 ## [0.22.0] - 2026-11-26
 
 ### Security

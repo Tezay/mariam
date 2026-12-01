@@ -32,6 +32,7 @@ from .security import (
     limiter,
     public_limit,
 )
+from .services.ratings import read_thresholds
 from .services.storage import storage
 
 
@@ -102,6 +103,7 @@ def create_app(config_class=None):
         minutes=int(os.environ.get('JWT_ACCESS_TOKEN_MINUTES', 30))
     )
     app.config['JWT_REFRESH_TOKEN_EXPIRES'] = timedelta(days=7)
+    app.config['RATING_THRESHOLDS'] = read_thresholds(os.environ)
     # The browser holds its session in cookies no script can read; the header
     # serves every other client.
     app.config['JWT_TOKEN_LOCATION'] = ['headers', 'cookies']

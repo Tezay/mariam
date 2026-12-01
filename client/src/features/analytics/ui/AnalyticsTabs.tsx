@@ -1,7 +1,7 @@
 import { CalendarCheck, Eye, SmilePlus } from 'lucide-react';
 import { useAnalyticsOverview } from '../hooks/useAnalyticsQueries';
 import { useAnalyticsFilters } from '../hooks/useAnalyticsFilters';
-import { formatNumber, formatPercent, formatScore } from '../format';
+import { formatNumber, formatPercent } from '../format';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -9,7 +9,7 @@ export type AnalyticsTab = 'traffic' | 'satisfaction' | 'publications';
 
 const TABS = [
   { id: 'traffic' as const, label: 'Consultations menu', icon: Eye },
-  { id: 'satisfaction' as const, label: 'Satisfaction', icon: SmilePlus },
+  { id: 'satisfaction' as const, label: 'Avis', icon: SmilePlus },
   { id: 'publications' as const, label: 'Publications', icon: CalendarCheck },
 ];
 
@@ -31,7 +31,7 @@ export function AnalyticsTabs({
   const kpis = data?.kpis;
   const figures: Record<AnalyticsTab, string> = {
     traffic: formatNumber(kpis?.views?.value),
-    satisfaction: formatScore(kpis?.satisfaction?.value),
+    satisfaction: formatPercent(kpis?.satisfaction?.value),
     publications: formatPercent(kpis?.publication_rate.value),
   };
 

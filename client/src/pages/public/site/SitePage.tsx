@@ -8,7 +8,7 @@ import { getServiceStatus } from '@/lib/service-utils';
 import { capacityState } from '@/lib/capacity-state';
 import { CapacityGauge } from '@/components/CapacityGauge';
 import type { MapTiles } from '@/lib/runtime-config';
-import { SCREEN_QR, trackPageView } from '@/lib/telemetry';
+import { trackPageView } from '@/lib/telemetry';
 import { useNow } from '@/lib/use-now';
 import { ClosureSection } from '../menu/ClosureSection';
 import { NewsSection } from '../menu/NewsSection';
@@ -22,7 +22,7 @@ import { QualitySection } from './QualitySection';
 import { qualityView } from './quality-view';
 import { useLiveStatus } from './use-live-status';
 import { useSiteDetails, useSiteMenus } from './use-site-page';
-import { visitKind } from './visit-kind';
+import { qrSource, visitKind } from './visit-kind';
 import { NotificationsPanel } from './notifications/NotificationsPanel';
 import { useLaunchOffer } from './notifications/useLaunchOffer';
 import { NotificationsButton, SiteHeader } from './SiteHeader';
@@ -90,13 +90,11 @@ export function SitePage({
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const fromScreen = Object.entries(SCREEN_QR).every(
-      ([key, value]) => url.searchParams.get(key) === value
-    );
-    trackPageView(visitKind(fromScreen, date, today), organization.slug, siteSlug);
+    const qr = qrSource(url.searchParams);
+    trackPageView(visitKind(qr, date, today), organization.slug, siteSlug);
     // Counted once: a reload or a shared link is not another scan.
-    if (fromScreen) {
-      for (const key of Object.keys(SCREEN_QR)) url.searchParams.delete(key);
+    if (qr) {
+      for (const key of Object.keys(qr[1])) url.searchParams.delete(key);
       window.history.replaceState(window.history.state, '', url);
     }
   }, [date, today, organization.slug, siteSlug]);

@@ -1,12 +1,25 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { AlertTriangle, MessageSquareHeart, SmilePlus, Users, Utensils } from 'lucide-react';
+import {
+  AlertTriangle,
+  Download,
+  Heart,
+  MessageSquareHeart,
+  QrCode,
+  SmilePlus,
+  Users,
+  Utensils,
+} from 'lucide-react';
 import type { SatisfactionDishRow, SatisfactionSiteRow } from '@/lib/api/analytics';
+import { sitesApi, type PosterLayout } from '@/lib/api/sites';
 import { Button } from '@/components/ui/button';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { DataTable, type DataTableColumn } from '@/components/dashboard/DataTable';
-import { RATING_LEVELS, nearestLevel, ratingPreset } from '@/features/rating/scale';
-import { RatingIcons } from '@/features/rating/RatingIcons';
+import { ReliabilityBadge } from '@/features/rating/ReliabilityBadge';
+import { ADJUSTED_HINT } from '@/features/rating/reading';
+import { downloadBlob } from '@/lib/download';
+import { notify } from '@/lib/toast';
 import { KpiCard } from './ui/KpiCard';
 import { rateDelta } from './ui/delta';
 import { PeriodSelector } from './ui/PeriodSelector';
@@ -15,12 +28,16 @@ import { RatingDistribution } from './ui/RatingDistribution';
 import { SatisfactionTrendChart } from './ui/charts/SatisfactionTrendChart';
 import { useAnalyticsFilters } from './hooks/useAnalyticsFilters';
 import { useAnalyticsSatisfaction } from './hooks/useAnalyticsQueries';
-import { formatNumber, formatPercent, formatScore, formatScoreDelta, plural } from './format';
+import {
+  PLACEHOLDER,
+  formatDayLabel,
+  formatNumber,
+  formatPercent,
+  formatPoints,
+  plural,
+} from './format';
 import { useOptionalSiteRef } from '@/contexts/SiteContext';
 import { sitePath } from '@/lib/dashboard-routes';
-
-/** Below this a score swings on a handful of answers; the table says so. */
-const THIN_EVIDENCE = 20;
 
 interface SatisfactionViewProps {
   sites?: SiteOption[];
@@ -28,7 +45,13 @@ interface SatisfactionViewProps {
   onDishClick?: (dish: SatisfactionDishRow) => void;
 }
 
-const COLUMNS: DataTableColumn<SatisfactionSiteRow>[] = [
+const SERIES_TITLES = {
+  hour: 'Heure par heure',
+  day: 'Jour par jour',
+  week: 'Semaine par semaine',
+} as const;
+
+const SITE_COLUMNS: DataTableColumn<SatisfactionSiteRow>[] = [
   {
     key: 'name',
     header: 'Site',
@@ -36,27 +59,17 @@ const COLUMNS: DataTableColumn<SatisfactionSiteRow>[] = [
     sortValue: (row) => row.name,
   },
   {
-    key: 'score',
-    header: 'Score',
+    key: 'share',
+    header: 'Ont aimé',
     align: 'right',
-    render: (row) => formatScore(row.score),
-    sortValue: (row) => row.score,
+    render: (row) => formatPercent(row.share),
+    sortValue: (row) => row.share,
   },
   {
     key: 'votes',
-    header: 'Réponses',
+    header: 'Avis',
     align: 'right',
-    render: (row) =>
-      row.score !== null && row.votes < THIN_EVIDENCE ? (
-        <span className="inline-flex items-center gap-1.5">
-          {formatNumber(row.votes)}
-          <span className="text-xs text-muted-foreground" title="Peu d'avis : score indicatif">
-            peu d’avis
-          </span>
-        </span>
-      ) : (
-        formatNumber(row.votes)
-      ),
+    render: (row) => formatNumber(row.votes),
     sortValue: (row) => row.votes,
   },
   {
@@ -68,46 +81,149 @@ const COLUMNS: DataTableColumn<SatisfactionSiteRow>[] = [
   },
 ];
 
+function dishColumns(withSite: boolean): DataTableColumn<SatisfactionDishRow>[] {
+  return [
+    {
+      key: 'name',
+      header: 'Plat',
+      render: (row) => <span className="font-medium">{row.name}</span>,
+      sortValue: (row) => row.name,
+    },
+    ...(withSite
+      ? [
+          {
+            key: 'site',
+            header: 'Site',
+            render: (row: SatisfactionDishRow) => row.site_name,
+            sortValue: (row: SatisfactionDishRow) => row.site_name,
+          },
+        ]
+      : []),
+    {
+      key: 'votes',
+      header: 'Avis',
+      align: 'right',
+      render: (row) => formatNumber(row.votes),
+      sortValue: (row) => row.votes,
+    },
+    {
+      key: 'adjusted',
+      header: <span title={ADJUSTED_HINT}>Ont aimé</span>,
+      align: 'right',
+      render: (row) => formatPercent(row.adjusted),
+      sortValue: (row) => row.adjusted,
+    },
+    {
+      key: 'reliability',
+      header: 'Fiabilité',
+      render: (row) => <ReliabilityBadge value={row.reliability} />,
+      sortValue: (row) => row.votes,
+    },
+    {
+      key: 'last_served',
+      header: 'Dernier passage',
+      align: 'right',
+      render: (row) => (row.last_served ? formatDayLabel(row.last_served) : PLACEHOLDER),
+      sortValue: (row) => row.last_served,
+    },
+  ];
+}
+
 function DishList({
   rows,
-  empty,
   onDishClick,
 }: {
   rows: SatisfactionDishRow[];
-  empty: string;
   onDishClick?: (dish: SatisfactionDishRow) => void;
 }) {
-  if (rows.length === 0) {
-    return <p className="text-xs text-muted-foreground">{empty}</p>;
-  }
   return (
     <ul className="space-y-1">
       {rows.map((row) => {
         const body = (
           <>
-            <span className="min-w-0 truncate text-foreground">{row.name}</span>
+            <span className="min-w-0 flex-1 truncate text-foreground">{row.name}</span>
+            <ReliabilityBadge value={row.reliability} />
             <span className="shrink-0 tabular-nums text-muted-foreground">
-              {formatScore(row.score)} · {formatNumber(row.votes)} {plural(row.votes, 'réponse')}
+              {formatPercent(row.adjusted)} · {formatNumber(row.votes)} {plural(row.votes, 'avis')}
             </span>
           </>
         );
         return (
-          <li key={`${row.dish_id}`}>
+          <li key={`${row.site}-${row.dish_id}`}>
             {onDishClick ? (
               <button
                 type="button"
                 onClick={() => onDishClick(row)}
-                className="-mx-2 flex w-[calc(100%+1rem)] items-baseline justify-between gap-3 rounded-lg px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60"
+                className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60"
               >
                 {body}
               </button>
             ) : (
-              <div className="flex items-baseline justify-between gap-3 py-1 text-sm">{body}</div>
+              <div className="flex items-center gap-2 py-1 text-sm">{body}</div>
             )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function PosterCard({ firstSignal, solid }: { firstSignal: number; solid: number }) {
+  const site = useOptionalSiteRef();
+  const [pending, setPending] = useState<PosterLayout | null>(null);
+  if (!site) return null;
+
+  const download = async (layout: PosterLayout) => {
+    setPending(layout);
+    try {
+      const name = layout === 'tent' ? 'chevalet' : 'affiche';
+      downloadBlob(await sitesApi.votePoster(site, layout), `${name}-${site.site}.pdf`);
+    } catch {
+      notify.error("L'affiche n'a pas pu être préparée");
+    } finally {
+      setPending(null);
+    }
+  };
+
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <div>
+        <h2 className="text-sm font-semibold text-foreground">Obtenir plus d'avis</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Il faut au moins {firstSignal} avis sur un plat pour un premier signal, {solid} pour un
+          résultat solide.
+        </p>
+      </div>
+      <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3 sm:flex-row sm:items-center">
+        <QrCode className="hidden h-8 w-8 shrink-0 text-primary sm:block" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-foreground">Affiche de la page du restaurant</p>
+          <p className="text-sm text-muted-foreground">
+            Son QR code mène au menu, aux infos du restaurant et, après le repas, à la question. À
+            poser sur les tables et au retour plateaux.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {(
+            [
+              ['a4', 'Affiche A4'],
+              ['tent', 'Chevalet de table'],
+            ] as const
+          ).map(([layout, label]) => (
+            <Button
+              key={layout}
+              variant="outline"
+              size="sm"
+              disabled={pending !== null}
+              onClick={() => download(layout)}
+            >
+              <Download className="h-4 w-4" />
+              {pending === layout ? 'Préparation…' : label}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -119,7 +235,6 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
 
   const summary = data?.summary;
   const settings = data?.settings;
-  const level = nearestLevel(summary?.score);
   const isComparative = (data?.by_site.length ?? 0) > 1;
   const hasVotes = (summary?.votes ?? 0) > 0;
   const voteOff =
@@ -127,10 +242,8 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
   const silentSites = settings ? settings.site_count - settings.sites_with_vote : 0;
   // Only a site's own admin can act on a link to its settings.
   const ownSite = settings?.site_count === 1 && role === 'admin' && site;
-  const dishEmpty =
-    settings?.dish_question === false
-      ? "La question du plat n'est pas posée : aucune catégorie n'est cochée dans les réglages."
-      : 'Pas encore assez de réponses par plat.';
+  const dishes = data?.dishes ?? [];
+  const watched = dishes.filter((dish) => dish.to_watch);
 
   return (
     <div className="space-y-6">
@@ -148,26 +261,36 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
       {isError ? (
         <EmptyState
           icon={AlertTriangle}
-          title="Satisfaction indisponible"
+          title="Avis indisponibles"
           description="Les données n'ont pas pu être chargées. Réessayez dans un instant."
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div
+            className={
+              isComparative
+                ? 'grid grid-cols-2 gap-3 lg:grid-cols-4'
+                : 'grid grid-cols-1 gap-3 sm:grid-cols-3'
+            }
+          >
             <KpiCard
-              label="Score moyen"
-              icon={SmilePlus}
+              label="Ont aimé le menu"
+              icon={Heart}
               loading={isLoading}
-              value={formatScore(summary?.score)}
-              delta={rateDelta(summary?.delta, formatScoreDelta(summary?.delta))}
-              hint={level ? `proche de « ${level.label} »` : 'de 1 à 3'}
+              value={formatPercent(summary?.share)}
+              delta={rateDelta(summary?.delta, formatPoints(summary?.delta))}
+              hint={
+                summary && summary.votes > 0
+                  ? `${formatNumber(summary.liked)} sur ${formatNumber(summary.votes)} · dont ${formatNumber(summary.distribution['3'])} « J'ai adoré »`
+                  : 'aucun avis sur la période'
+              }
             />
             <KpiCard
-              label="Réponses"
+              label="Avis reçus"
               icon={MessageSquareHeart}
               loading={isLoading}
               value={formatNumber(summary?.votes)}
-              hint="votes des étudiants"
+              hint={`${formatNumber(summary?.with_dish)} ${(summary?.with_dish ?? 0) > 1 ? 'précisent' : 'précise'} le plat`}
             />
             <KpiCard
               label="Participation"
@@ -177,16 +300,18 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
               hint={
                 silentSites > 0 && (settings?.site_count ?? 0) > 1
                   ? `${silentSites} ${plural(silentSites, 'site')} sur ${settings?.site_count} ne ${silentSites > 1 ? 'proposent' : 'propose'} pas le vote`
-                  : 'des visiteurs qui répondent'
+                  : 'des visiteurs de la page répondent'
               }
             />
-            <KpiCard
-              label="Sites couverts"
-              icon={Utensils}
-              loading={isLoading}
-              value={formatNumber(data?.by_site.filter((row) => row.votes > 0).length)}
-              hint="ayant reçu au moins un vote"
-            />
+            {isComparative && (
+              <KpiCard
+                label="Sites couverts"
+                icon={Utensils}
+                loading={isLoading}
+                value={formatNumber(data?.by_site.filter((row) => row.votes > 0).length)}
+                hint="ayant reçu au moins un avis"
+              />
+            )}
           </div>
 
           {!isLoading && voteOff && (
@@ -208,11 +333,15 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
             />
           )}
 
+          {!isLoading && settings && !voteOff && (
+            <PosterCard firstSignal={settings.first_signal_votes} solid={settings.solid_votes} />
+          )}
+
           {!isLoading && !voteOff && !hasVotes && (
             <EmptyState
               icon={SmilePlus}
-              title="Pas encore de réponse"
-              description="Les scores apparaîtront dès les premiers votes sur les pages publiques."
+              title="Pas encore d'avis"
+              description="Les résultats apparaîtront dès les premiers avis sur la page publique."
             />
           )}
 
@@ -220,92 +349,78 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
             <>
               <section className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      {SERIES_TITLES[data.granularity]}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Barres : nombre d'avis, en vert ceux qui ont aimé.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card p-4">
+                    <SatisfactionTrendChart series={data.series} granularity={data.granularity} />
+                  </div>
+                </div>
+                <div className="space-y-3">
                   <h2 className="text-sm font-semibold text-foreground">
                     Répartition des réponses
                   </h2>
                   <div className="rounded-xl border border-border bg-card p-4">
                     <RatingDistribution
                       counts={data.summary.distribution}
-                      presetId={data.settings.icon_preset ?? data.by_preset[0]?.preset}
+                      presetId={data.settings.icon_preset ?? undefined}
                     />
                   </div>
                 </div>
-                <div className="space-y-3">
-                  <h2 className="text-sm font-semibold text-foreground">
-                    {data.granularity === 'hour'
-                      ? 'Score au fil des heures'
-                      : 'Score au fil des jours'}
-                  </h2>
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <SatisfactionTrendChart series={data.series} granularity={data.granularity} />
-                  </div>
-                </div>
               </section>
 
-              <section className="grid gap-4 lg:grid-cols-2">
-                <div className="space-y-3">
-                  <h2 className="text-sm font-semibold text-foreground">Plats les mieux notés</h2>
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <DishList rows={data.top_dishes} empty={dishEmpty} onDishClick={onDishClick} />
-                  </div>
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Les plats notés</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {isComparative
+                      ? 'Classés par part ajustée : un plat avec peu d’avis reste près de la moyenne de son site.'
+                      : `Classés par part ajustée : un plat avec peu d’avis reste près de la moyenne du site (${formatPercent(summary?.share)}).`}
+                  </p>
                 </div>
-                <div className="space-y-3">
-                  <h2 className="text-sm font-semibold text-foreground">
-                    Plats les moins bien notés
-                  </h2>
-                  <div className="rounded-xl border border-border bg-card p-4">
-                    <DishList rows={data.flop_dishes} empty={dishEmpty} onDishClick={onDishClick} />
-                  </div>
-                </div>
+                {dishes.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {settings?.dish_question === false
+                      ? "La question du plat n'est pas posée : aucune catégorie n'est cochée dans les réglages."
+                      : 'Aucun avis ne précise encore de plat.'}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      {watched.length === 0
+                        ? 'À surveiller : aucun plat pour l’instant.'
+                        : `À surveiller : ${watched.map((dish) => dish.name).join(', ')}, nettement en dessous de la moyenne.`}
+                    </p>
+                    <div className="rounded-xl border border-border bg-card p-4 lg:hidden">
+                      <DishList rows={dishes} onDishClick={onDishClick} />
+                    </div>
+                    <div className="hidden lg:block">
+                      <DataTable
+                        rows={dishes}
+                        columns={dishColumns(isComparative)}
+                        rowKey={(row) => `${row.site}-${row.dish_id}`}
+                        defaultSortKey="adjusted"
+                        minWidthClassName="min-w-[560px]"
+                        onRowClick={onDishClick}
+                      />
+                    </div>
+                  </>
+                )}
               </section>
-
-              {data.by_preset.length > 1 && (
-                <section className="space-y-3">
-                  <h2 className="text-sm font-semibold text-foreground">
-                    Comparaison des présentations
-                  </h2>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {data.by_preset.map((row) => {
-                      const preset = ratingPreset(row.preset);
-                      return (
-                        <div
-                          key={row.preset}
-                          className="rounded-xl border border-border bg-card p-4"
-                        >
-                          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                            {preset.label}
-                          </p>
-                          <div className="mt-2 flex items-center gap-3 text-muted-foreground">
-                            {RATING_LEVELS.map((item) => (
-                              <RatingIcons
-                                key={item.value}
-                                preset={preset}
-                                value={item.value}
-                                className="h-4 w-4"
-                              />
-                            ))}
-                          </div>
-                          <p className="mt-2 text-[22px] font-bold tabular-nums leading-tight text-foreground">
-                            {formatScore(row.score)}
-                          </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {formatNumber(row.votes)} {plural(row.votes, 'réponse')}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
 
               {isComparative && (
                 <section className="space-y-3">
                   <h2 className="text-sm font-semibold text-foreground">Comparaison des sites</h2>
                   <DataTable
                     rows={data.by_site}
-                    columns={COLUMNS}
+                    columns={SITE_COLUMNS}
                     rowKey={(row) => row.site}
-                    defaultSortKey="score"
+                    defaultSortKey="share"
                     minWidthClassName="min-w-[520px]"
                     onRowClick={onSiteClick ? (row) => onSiteClick(row.site) : undefined}
                   />

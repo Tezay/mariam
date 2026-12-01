@@ -1,11 +1,14 @@
 import {
   ArrowDownAZ,
   Building2,
+  CalendarClock,
   Clock,
+  Heart,
   Image as ImageIcon,
-  Star,
+  MessageSquare,
   UtensilsCrossed,
 } from 'lucide-react';
+import type { Reliability } from '@/features/rating/reading';
 import type { CertificationItem, DietaryTag } from '@/lib/api/taxonomy';
 import type { Dish, DishSort } from '@/lib/api/dishes';
 import type { OrgCatalogDish, OrgCatalogSort } from '@/lib/api/org';
@@ -24,7 +27,10 @@ export interface CatalogRow {
   imageUrl: string | null;
   usageCount: number;
   votes: number;
-  score: number | null;
+  /** Share that liked it, drawn towards the site's while it has few votes. */
+  adjusted: number | null;
+  reliability: Reliability | null;
+  lastServed?: string | null;
   siteCount?: number;
   photoCount?: number;
   /** Empty on an org row: a pooled line spans sites that label the dish differently. */
@@ -41,7 +47,9 @@ export function rowFromDish(dish: Dish): CatalogRow {
     imageUrl: dish.image_url,
     usageCount: dish.usage_count,
     votes: dish.votes,
-    score: dish.score,
+    adjusted: dish.adjusted,
+    reliability: dish.reliability,
+    lastServed: dish.last_served,
     tags: dish.tags,
     certifications: dish.certifications,
   };
@@ -54,7 +62,8 @@ export function rowFromPooled(dish: OrgCatalogDish): CatalogRow {
     imageUrl: dish.image_url,
     usageCount: dish.usage_count,
     votes: dish.votes,
-    score: dish.score,
+    adjusted: dish.adjusted,
+    reliability: dish.reliability,
     siteCount: dish.site_count,
     photoCount: dish.photo_count,
     tags: [],
@@ -63,16 +72,18 @@ export function rowFromPooled(dish: OrgCatalogDish): CatalogRow {
 }
 
 /** Each criterion wears the icon its figure wears on the cards and in the table. */
-export const SITE_SORTS: { value: DishSort; label: string; icon: typeof Star }[] = [
+export const SITE_SORTS: { value: DishSort; label: string; icon: typeof Heart }[] = [
   { value: 'usage', label: 'Servis', icon: UtensilsCrossed },
-  { value: 'score', label: 'Note', icon: Star },
+  { value: 'votes', label: 'Avis reçus', icon: MessageSquare },
+  { value: 'liked', label: 'Plus aimés', icon: Heart },
+  { value: 'last_served', label: 'Dernier passage', icon: CalendarClock },
   { value: 'name', label: 'Nom', icon: ArrowDownAZ },
   { value: 'recent', label: 'Ajout', icon: Clock },
 ];
 
-export const ORG_SORTS: { value: OrgCatalogSort; label: string; icon: typeof Star }[] = [
+export const ORG_SORTS: { value: OrgCatalogSort; label: string; icon: typeof Heart }[] = [
   { value: 'usage', label: 'Servis', icon: UtensilsCrossed },
-  { value: 'score', label: 'Note', icon: Star },
+  { value: 'liked', label: 'Plus aimés', icon: Heart },
   { value: 'sites', label: 'Sites', icon: Building2 },
   { value: 'photos', label: 'Photos', icon: ImageIcon },
   { value: 'name', label: 'Nom', icon: ArrowDownAZ },

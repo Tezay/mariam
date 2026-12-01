@@ -360,7 +360,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
                     metrics={metricsOf({
                       usageCount: dish.usage_count,
                       votes: stats?.satisfaction.votes ?? 0,
-                      score: stats?.satisfaction.score ?? null,
+                      adjusted: stats?.satisfaction.adjusted ?? null,
                     })}
                     className="gap-5 text-base"
                   />
@@ -435,6 +435,27 @@ export function DishDetailView({ dishId }: { dishId: number }) {
                 />
               </LineChart>
             </ChartContainer>
+          </div>
+        )}
+        {stats && (
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Derniers passages
+            </p>
+            {stats.recent_services.length > 0 ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {stats.recent_services.map((day) => (
+                  <li
+                    key={day}
+                    className="rounded-lg border border-border bg-card px-2 py-1 text-xs tabular-nums text-foreground"
+                  >
+                    {formatDayLabel(day)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">Pas encore servi.</p>
+            )}
           </div>
         )}
       </Section>

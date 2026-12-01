@@ -6,16 +6,19 @@ several at once, and the single-dish route is the one-element case.
 from datetime import date, timedelta
 
 from ..extensions import db
-from ..models import MIN_SITE_VOTES, DishCatalog, Menu, MenuItem, MenuVote, menu_vote_dishes
+from ..models import DishCatalog, Menu, MenuItem, MenuVote, menu_vote_dishes
 from ..utils.time import paris_today
+from .ratings import dish_reading, liked_count, site_shares, threshold
 
 HISTORY_WEEKS = 52
 SERIES_DAYS = 90
 MAX_BATCH = 5
+RECENT_SERVICES = 10
 
 # Catalogue figures default to the whole history: a dish served twice a year is
 # not noise, and a fresh deployment would otherwise show nothing.
 CATALOG_PERIODS = {'7d': 7, '30d': 30, '90d': 90, '12m': 365}
+IDLE_PERIODS = {'1m': 30, '3m': 91, '6m': 182}
 
 _WINDOWS = {'week': 7, 'month': 30, 'semester': 182, 'year': 365}
 
@@ -100,7 +103,7 @@ def rating_series(dish_ids: list[int], today: date,
             menu_vote_dishes.c.dish_id,
             MenuVote.date,
             db.func.count(MenuVote.id),
-            db.func.avg(MenuVote.rating),
+            liked_count(),
         )
         .join(MenuVote, MenuVote.id == menu_vote_dishes.c.vote_id)
         .filter(
@@ -112,16 +115,16 @@ def rating_series(dish_ids: list[int], today: date,
         .all()
     )
     series: dict[int, list[dict]] = {}
-    for dish_id, day, count, average in rows:
+    for dish_id, day, count, liked in rows:
         series.setdefault(dish_id, []).append(
-            {'date': day.isoformat(), 'votes': int(count), 'score': round(float(average), 2)}
+            {'date': day.isoformat(), 'votes': int(count), 'liked': int(liked)}
         )
     return series
 
 
-def _category_standing(categories: dict[int, int | None],
-                       cutoff: date | None) -> dict[int, dict]:
-    """Where a dish sits among the rated dishes of its own category."""
+def _category_standing(categories: dict[int, int | None], cutoff: date | None,
+                       baseline: float | None) -> dict[int, dict]:
+    """Where a dish sits among the dishes of its own category that carry a signal."""
     wanted = {category for category in categories.values() if category}
     if not wanted:
         return {}
@@ -131,7 +134,7 @@ def _category_standing(categories: dict[int, int | None],
             DishCatalog.category_id,
             menu_vote_dishes.c.dish_id,
             db.func.count(MenuVote.id),
-            db.func.avg(MenuVote.rating),
+            liked_count(),
         )
         .join(menu_vote_dishes, menu_vote_dishes.c.dish_id == DishCatalog.id)
         .join(MenuVote, MenuVote.id == menu_vote_dishes.c.vote_id)
@@ -141,11 +144,12 @@ def _category_standing(categories: dict[int, int | None],
         query = query.filter(MenuVote.date >= cutoff)
 
     by_category: dict[int, list[tuple[int, float]]] = {}
-    for category_id, dish_id, count, average in query.group_by(
+    for category_id, dish_id, count, liked in query.group_by(
         DishCatalog.category_id, menu_vote_dishes.c.dish_id
     ).all():
-        if int(count) >= MIN_SITE_VOTES:
-            by_category.setdefault(category_id, []).append((dish_id, float(average)))
+        if int(count) >= threshold('RATINGS_WATCH_VOTES'):
+            adjusted = dish_reading(int(count), int(liked), baseline)['adjusted']
+            by_category.setdefault(category_id, []).append((dish_id, adjusted))
 
     standing: dict[int, dict] = {}
     for scored in by_category.values():
@@ -155,7 +159,7 @@ def _category_standing(categories: dict[int, int | None],
             standing[dish_id] = {
                 'rank': rank,
                 'rated_in_category': len(scored),
-                'gap_to_average': round(score - mean, 2),
+                'gap_to_average': round(score - mean, 3),
             }
     return standing
 
@@ -182,28 +186,69 @@ def dish_stats(restaurant, dish_ids: list[int], period: str | None = None) -> di
         .filter(DishCatalog.id.in_(dish_ids))
         .all()
     )
-    standing = _category_standing(categories, cutoff)
+    baseline = site_shares([restaurant.id], cutoff).get(restaurant.id)
+    standing = _category_standing(categories, cutoff, baseline)
+    served = recent_services(dish_ids, today)
 
     result = {}
     for dish_id in dish_ids:
         counts = distribution.get(dish_id, {'1': 0, '2': 0, '3': 0})
-        votes = sum(counts.values())
-        weighted = sum(int(rating) * count for rating, count in counts.items())
+        reading = dish_reading(sum(counts.values()), counts['2'] + counts['3'], baseline)
         result[dish_id] = {
             **{window: usage.get(dish_id, {}).get(window, 0) for window in _WINDOWS},
             'history': history.get(dish_id, []),
+            'recent_services': served.get(dish_id, []),
             'satisfaction': {
                 'enabled': bool(restaurant.vote_enabled),
                 'votable': categories.get(dish_id) in votable,
                 'icon_preset': restaurant.vote_icon_preset,
-                'votes': votes,
-                'score': round(weighted / votes, 2) if votes >= MIN_SITE_VOTES else None,
+                **reading,
                 'distribution': counts,
                 'series': series.get(dish_id, []),
                 'standing': standing.get(dish_id),
             },
         }
     return result
+
+
+def last_served(dish_ids: list[int], today: date) -> dict[int, date]:
+    """The latest day each dish was on a menu, planned days ahead left out."""
+    if not dish_ids:
+        return {}
+    rows = (
+        db.session.query(MenuItem.dish_id, db.func.max(Menu.date))
+        .join(Menu, Menu.id == MenuItem.menu_id)
+        .filter(MenuItem.dish_id.in_(dish_ids), Menu.date <= today)
+        .group_by(MenuItem.dish_id)
+        .all()
+    )
+    return dict(rows)
+
+
+def recent_services(dish_ids: list[int], today: date) -> dict[int, list[str]]:
+    """Each dish's latest days on a menu, newest first."""
+    if not dish_ids:
+        return {}
+    rank = db.func.row_number().over(
+        partition_by=MenuItem.dish_id, order_by=Menu.date.desc()
+    ).label('rank')
+    days = (
+        db.session.query(MenuItem.dish_id.label('dish_id'), Menu.date.label('day'), rank)
+        .join(Menu, Menu.id == MenuItem.menu_id)
+        .filter(MenuItem.dish_id.in_(dish_ids), Menu.date <= today)
+        .group_by(MenuItem.dish_id, Menu.date)
+        .subquery()
+    )
+    rows = (
+        db.session.query(days.c.dish_id, days.c.day)
+        .filter(days.c.rank <= RECENT_SERVICES)
+        .order_by(days.c.dish_id, days.c.day.desc())
+        .all()
+    )
+    served: dict[int, list[str]] = {}
+    for dish_id, day in rows:
+        served.setdefault(dish_id, []).append(day.isoformat())
+    return served
 
 
 def first_served(site_ids: list[int], start: date, end: date) -> dict[int, date]:

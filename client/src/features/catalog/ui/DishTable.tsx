@@ -2,15 +2,23 @@ import {
   ArrowDown,
   ArrowUp,
   Building2,
+  CalendarClock,
+  Heart,
   Image as ImageIcon,
   MessageSquare,
-  Star,
   UtensilsCrossed,
 } from 'lucide-react';
 import type { MenuCategory } from '@/lib/api/categories';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCategoryColor } from '@/lib/category-colors';
-import { formatNumber, formatScore } from '@/features/analytics/format';
+import {
+  formatDayLabel,
+  formatNumber,
+  formatPercent,
+  PLACEHOLDER,
+} from '@/features/analytics/format';
+import { ReliabilityBadge } from '@/features/rating/ReliabilityBadge';
+import { ADJUSTED_HINT } from '@/features/rating/reading';
 import { cn } from '@/lib/utils';
 import type { CatalogRow, CatalogScope } from '../catalog-row';
 import { categoryPath, pathLabel } from '../categories';
@@ -21,7 +29,7 @@ interface Column {
   key: string;
   label: string;
   /** Figures are headed by their icon alone; the label stays for screen readers. */
-  icon?: typeof Star;
+  icon?: typeof Heart;
   /** Absent when the column carries no server-side ordering. */
   sort?: string;
   /** Text columns read left, figures right. */
@@ -57,7 +65,7 @@ export function DishTable({
       sort: 'name',
       render: (row) => (
         <div className="flex items-center gap-3">
-          <DishThumb url={row.imageUrl} className="h-8 w-8" />
+          <DishThumb url={row.imageUrl} name={row.name} className="h-8 w-8 text-sm" />
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{row.name}</p>
             <TaxonomyBadges tags={row.tags} certifications={row.certifications} />
@@ -128,16 +136,34 @@ export function DishTable({
             key: 'votes',
             label: 'Avis reçus',
             icon: MessageSquare,
+            sort: 'votes',
             render: (row: CatalogRow) => formatNumber(row.votes),
           },
         ]),
     {
-      key: 'score',
-      label: 'Note moyenne sur 3',
-      icon: Star,
-      sort: 'score',
-      render: (row) => formatScore(row.score),
+      key: 'liked',
+      label: `Ont aimé. ${ADJUSTED_HINT}`,
+      icon: Heart,
+      sort: 'liked',
+      render: (row) => (
+        <span className="inline-flex items-center justify-end gap-1.5">
+          <ReliabilityBadge value={row.reliability} />
+          {formatPercent(row.adjusted)}
+        </span>
+      ),
     },
+    ...(scope === 'site'
+      ? [
+          {
+            key: 'last_served',
+            label: 'Dernier passage',
+            icon: CalendarClock,
+            sort: 'last_served',
+            render: (row: CatalogRow) =>
+              row.lastServed ? formatDayLabel(row.lastServed) : PLACEHOLDER,
+          },
+        ]
+      : []),
   ];
 
   if (loading) {

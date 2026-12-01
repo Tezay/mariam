@@ -6,10 +6,8 @@ from ..models import Restaurant
 from ..schemas.analytics import (
     AnalyticsQuerySchema,
     OrgAnalyticsQuerySchema,
-    OrgSatisfactionQuerySchema,
     OverviewReportSchema,
     PublicationsReportSchema,
-    SatisfactionQuerySchema,
     SatisfactionReportSchema,
     TrafficReportSchema,
 )
@@ -33,7 +31,7 @@ REPORTS = {
     'overview': lambda scope, org_id, query: overview(scope, org_id),
     'publications': lambda scope, org_id, query: publication_stats(scope),
     'traffic': lambda scope, org_id, query: traffic_stats(scope, org_id),
-    'satisfaction': lambda scope, org_id, query: satisfaction_stats(scope, query['min_votes']),
+    'satisfaction': lambda scope, org_id, query: satisfaction_stats(scope),
 }
 
 
@@ -41,9 +39,9 @@ def _report(name: str, cache_namespace: int, site_ids, org_id: int | None, query
     scope = resolve_scope(site_ids, query)
     # A site's report leaves out the organization's own page, which the same
     # site seen from the organization counts: they must not share an entry.
-    extra = {'org': org_id, **({'min_votes': query['min_votes']} if 'min_votes' in query else {})}
     return cached_json(
-        cache_namespace, name, scope, lambda: REPORTS[name](scope, org_id, query), extra=extra
+        cache_namespace, name, scope, lambda: REPORTS[name](scope, org_id, query),
+        extra={'org': org_id},
     )
 
 
@@ -90,7 +88,7 @@ def site_traffic(query, org: str, site: str):
 
 @analytics_bp.route('/<org>/sites/<site>/analytics/satisfaction', methods=['GET'])
 @jwt_required()
-@analytics_bp.arguments(SatisfactionQuerySchema, location='query')
+@analytics_bp.arguments(AnalyticsQuerySchema, location='query')
 @analytics_bp.response(200, SatisfactionReportSchema)
 def site_satisfaction(query, org: str, site: str):
     """The site's menu ratings, per day and per dish."""
@@ -126,7 +124,7 @@ def org_traffic(query, org: str):
 
 @analytics_bp.route('/<org>/analytics/satisfaction', methods=['GET'])
 @org_admin_required
-@analytics_bp.arguments(OrgSatisfactionQuerySchema, location='query')
+@analytics_bp.arguments(OrgAnalyticsQuerySchema, location='query')
 @analytics_bp.response(200, SatisfactionReportSchema)
 def org_satisfaction(query, org: str):
     """Menu ratings, per day, site and dish."""

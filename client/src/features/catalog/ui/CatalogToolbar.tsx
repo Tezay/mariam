@@ -1,9 +1,12 @@
 import {
+  CalendarClock,
   Check,
   CheckSquare,
   Download,
+  ImageOff,
   LayoutGrid,
   List,
+  MessageSquare,
   Plus,
   Search,
   SlidersHorizontal,
@@ -18,7 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { getCategoryColor } from '@/lib/category-colors';
-import { PERIOD_LABELS, type CatalogFilters } from '../hooks/useCatalogFilters';
+import { IDLE_LABELS, PERIOD_LABELS, type CatalogFilters } from '../hooks/useCatalogFilters';
+import type { IdlePeriod } from '@/lib/api/dishes';
 import { PeriodMenu } from './PeriodMenu';
 import { SortMenu, type SortOption } from './SortMenu';
 import { CertificationLogo } from './TaxonomyBadges';
@@ -217,6 +221,37 @@ export function CatalogToolbar({
               )}
 
               {tree.length > 0 && (
+                <Group title="Avis et photo">
+                  <Row active={filters.rated} onClick={() => patch({ rated: !filters.rated })}>
+                    <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Notés par les étudiants</span>
+                  </Row>
+                  <Row
+                    active={filters.noPhoto}
+                    onClick={() => patch({ noPhoto: !filters.noPhoto })}
+                  >
+                    <ImageOff className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Sans photo</span>
+                  </Row>
+                </Group>
+              )}
+
+              {tree.length > 0 && (
+                <Group title="Pas servi depuis">
+                  {(Object.keys(IDLE_LABELS) as IdlePeriod[]).map((idle) => (
+                    <Row
+                      key={idle}
+                      active={filters.idle === idle}
+                      onClick={() => patch({ idle: filters.idle === idle ? null : idle })}
+                    >
+                      <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{IDLE_LABELS[idle]}</span>
+                    </Row>
+                  ))}
+                </Group>
+              )}
+
+              {tree.length > 0 && (
                 <Group title="Catégorie">
                   {tree.map((parent) => {
                     const children = parent.subcategories ?? [];
@@ -381,6 +416,18 @@ export function CatalogToolbar({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {filters.newOnly && (
             <Chip label="Nouveautés" onRemove={() => patch({ newOnly: false })} />
+          )}
+          {filters.rated && (
+            <Chip label="Notés par les étudiants" onRemove={() => patch({ rated: false })} />
+          )}
+          {filters.noPhoto && (
+            <Chip label="Sans photo" onRemove={() => patch({ noPhoto: false })} />
+          )}
+          {filters.idle && (
+            <Chip
+              label={`Pas servi depuis ${IDLE_LABELS[filters.idle]}`}
+              onRemove={() => patch({ idle: null })}
+            />
           )}
           {filters.categoryIds.map((id) => (
             <Chip

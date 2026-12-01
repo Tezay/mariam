@@ -3766,8 +3766,6 @@ export interface paths {
                     to?: string;
                     /** @description The days up to `to`, without `from` */
                     period?: "1d" | "7d" | "30d" | "90d";
-                    /** @description Votes a dish needs to be ranked */
-                    min_votes?: number;
                 };
                 header?: never;
                 path: {
@@ -3971,8 +3969,6 @@ export interface paths {
                     to?: string;
                     /** @description The days up to `to`, without `from` */
                     period?: "1d" | "7d" | "30d" | "90d";
-                    /** @description Votes a dish needs to be ranked */
-                    min_votes?: number;
                     /** @description Comma-separated slugs; those outside the organization are left out */
                     sites?: string;
                 };
@@ -4106,7 +4102,7 @@ export interface paths {
                     per_page?: number;
                     /** @description Part of the name */
                     q?: string;
-                    sort?: "usage" | "sites" | "name" | "photos" | "score";
+                    sort?: "usage" | "sites" | "name" | "photos" | "liked";
                     /** @description A to Z for a name, best first for a measure, by default */
                     order?: "asc" | "desc";
                     period?: "all" | "7d" | "30d" | "90d" | "12m";
@@ -4564,6 +4560,53 @@ export interface paths {
                 default: components["responses"]["DEFAULT_ERROR"];
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/sites/{site}/vote-poster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+                site: string;
+            };
+            cookie?: never;
+        };
+        /** A printable poster whose QR code opens the site's page. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description An A4 poster, or an A4 sheet folded into an A5 table tent */
+                    layout?: "a4" | "tent";
+                };
+                header?: never;
+                path: {
+                    org: string;
+                    site: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5228,7 +5271,12 @@ export interface paths {
                     period?: "all" | "7d" | "30d" | "90d" | "12m";
                     /** @description Only the dishes first served in the period */
                     new_only?: boolean;
-                    sort?: "usage" | "name" | "recent" | "score";
+                    /** @description Only the dishes voted on in the period */
+                    rated?: boolean;
+                    photo?: "missing";
+                    /** @description Not served for this long, or never since added */
+                    idle?: "1m" | "3m" | "6m";
+                    sort?: "usage" | "votes" | "liked" | "last_served" | "name" | "recent";
                     /** @description A to Z for a name, best first for a measure, by default */
                     order?: "asc" | "desc";
                 };
@@ -5609,6 +5657,11 @@ export interface paths {
                     period?: "all" | "7d" | "30d" | "90d" | "12m";
                     /** @description Only the dishes first served in the period */
                     new_only?: boolean;
+                    /** @description Only the dishes voted on in the period */
+                    rated?: boolean;
+                    photo?: "missing";
+                    /** @description Not served for this long, or never since added */
+                    idle?: "1m" | "3m" | "6m";
                     /** @description Comma-separated: these dishes, in place of the filters */
                     ids?: string;
                 };
@@ -7670,7 +7723,8 @@ export interface components {
             published_sites: number;
             views: number | null;
             unique_visitors: number | null;
-            score: number | null;
+            /** @description Positive votes that day */
+            share: number | null;
         };
         OverviewSite: {
             site: string;
@@ -7682,16 +7736,25 @@ export interface components {
             last_published_at: string | null;
             views: number | null;
             views_sparkline: number[] | null;
-            score: number | null;
+            share: number | null;
             votes: number | null;
         };
         DishRow: {
+            votes: number;
+            /** @description Votes that liked or loved it */
+            liked: number;
+            /** @description Share that liked it, drawn towards its site's; None without votes */
+            adjusted: number | null;
+            /** @enum {string|null} */
+            reliability: "indicative" | "first_signal" | "solid" | null;
             dish_id: number;
             name: string;
             site: string;
             site_name: string;
-            votes: number;
-            score: number;
+            /** Format: date */
+            last_served: string | null;
+            /** @description A signal, and well under its site's share */
+            to_watch: boolean;
         };
         OverviewReport: {
             period: components["schemas"]["Period"];
@@ -7700,7 +7763,6 @@ export interface components {
             trend: components["schemas"]["TrendPoint"][];
             sites: components["schemas"]["OverviewSite"][];
             top_dishes: components["schemas"]["DishRow"][];
-            flop_dishes: components["schemas"]["DishRow"][];
         };
         PublicationSummary: {
             publication_rate: number | null;
@@ -7785,33 +7847,33 @@ export interface components {
             3: number;
         };
         SatisfactionSummary: {
-            score: number | null;
-            delta: number | null;
             votes: number;
+            liked: number;
+            share: number | null;
+            /** @description Share against the period before */
+            delta: number | null;
+            /** @description Votes that name a dish */
+            with_dish: number;
             participation_rate: number | null;
             distribution: components["schemas"]["Distribution"];
-        };
-        PresetRow: {
-            preset: string;
-            votes: number;
-            score: number | null;
         };
         SatisfactionPoint: {
             /**
              * Format: date
-             * @description By day
+             * @description By day, or a week's Monday
              */
             date?: string;
             /** @description By hour, for a single day */
             hour?: number;
             votes: number;
-            score: number | null;
+            liked: number;
         };
         SatisfactionSite: {
             site: string;
             name: string;
             votes: number;
-            score: number | null;
+            liked: number;
+            share: number | null;
             participation_rate: number | null;
             delta: number | null;
         };
@@ -7822,16 +7884,19 @@ export interface components {
             icon_preset: string | null;
             /** @description For a single site only */
             dish_question: boolean | null;
+            /** @description Votes a dish needs for a first signal */
+            first_signal_votes: number;
+            /** @description Votes a dish needs for a solid result */
+            solid_votes: number;
         };
         SatisfactionReport: {
             summary: components["schemas"]["SatisfactionSummary"];
             /** @enum {string} */
-            granularity: "day" | "hour";
-            by_preset: components["schemas"]["PresetRow"][];
+            granularity: "hour" | "day" | "week";
             series: components["schemas"]["SatisfactionPoint"][];
             by_site: components["schemas"]["SatisfactionSite"][];
-            top_dishes: components["schemas"]["DishRow"][];
-            flop_dishes: components["schemas"]["DishRow"][];
+            /** @description Every dish voted on, best adjusted share first */
+            dishes: components["schemas"]["DishRow"][];
             settings: components["schemas"]["VoteSettings"];
         };
         SubscriptionPeriod: {
@@ -7920,6 +7985,13 @@ export interface components {
             has_image: boolean;
         };
         OrgDishGroupSummary: {
+            votes: number;
+            /** @description Votes that liked or loved it */
+            liked: number;
+            /** @description Share that liked it, drawn towards its site's; None without votes */
+            adjusted: number | null;
+            /** @enum {string|null} */
+            reliability: "indicative" | "first_signal" | "solid" | null;
             /** @description The group's address */
             normalized_name: string;
             display_name: string;
@@ -7927,8 +7999,6 @@ export interface components {
             site_count: number;
             photo_count: number;
             usage_count: number;
-            votes: number;
-            score: number | null;
             sites: components["schemas"]["OrgDishGroupSite"][];
         };
         OrgDishGroupList: {
@@ -7936,22 +8006,34 @@ export interface components {
             total_count: number;
         };
         OrgDishGroupSiteFigures: {
+            votes: number;
+            /** @description Votes that liked or loved it */
+            liked: number;
+            /** @description Share that liked it, drawn towards its site's; None without votes */
+            adjusted: number | null;
+            /** @enum {string|null} */
+            reliability: "indicative" | "first_signal" | "solid" | null;
             site: string;
             site_name: string;
             /** @description The dish, in the site's catalog */
             dish_id: number;
             has_image: boolean;
             usage_count: number;
-            votes: number;
-            score: number | null;
         };
-        RatingPoint: {
+        RatingDay: {
             /** Format: date */
             date: string;
             votes: number;
-            score: number;
+            liked: number;
         };
         OrgDishGroup: {
+            votes: number;
+            /** @description Votes that liked or loved it */
+            liked: number;
+            /** @description Share that liked it, drawn towards its site's; None without votes */
+            adjusted: number | null;
+            /** @enum {string|null} */
+            reliability: "indicative" | "first_signal" | "solid" | null;
             /** @description The group's address */
             normalized_name: string;
             display_name: string;
@@ -7959,11 +8041,9 @@ export interface components {
             site_count: number;
             photo_count: number;
             usage_count: number;
-            votes: number;
-            score: number | null;
             sites: components["schemas"]["OrgDishGroupSiteFigures"][];
             distribution: components["schemas"]["Distribution"];
-            series: components["schemas"]["RatingPoint"][];
+            series: components["schemas"]["RatingDay"][];
         };
         SitePhoto: {
             url: string;
@@ -8246,15 +8326,24 @@ export interface components {
             fingerprint?: string | null;
         };
         Dish: {
+            votes: number;
+            /** @description Votes that liked or loved it */
+            liked: number;
+            /** @description Share that liked it, drawn towards its site's; None without votes */
+            adjusted: number | null;
+            /** @enum {string|null} */
+            reliability: "indicative" | "first_signal" | "solid" | null;
             id: number;
             category_id: number | null;
             name: string;
             image_url: string | null;
             /** @description Menus that served it, over the list's period */
             usage_count: number;
-            votes: number;
-            /** @description None below the votes needed */
-            score: number | null;
+            /**
+             * Format: date
+             * @description Planned days ahead left out
+             */
+            last_served: string | null;
             tags: components["schemas"]["DietaryTag"][];
             certifications: components["schemas"]["Certification"][];
             /** Format: date-time */
@@ -8284,25 +8373,25 @@ export interface components {
             week: string;
             count: number;
         };
-        RatingDay: {
-            /** Format: date */
-            date: string;
-            votes: number;
-            score: number;
-        };
         Standing: {
             rank: number;
             rated_in_category: number;
+            /** @description Adjusted share against the category's mean */
             gap_to_average: number;
         };
         Satisfaction: {
+            votes: number;
+            /** @description Votes that liked or loved it */
+            liked: number;
+            /** @description Share that liked it, drawn towards its site's; None without votes */
+            adjusted: number | null;
+            /** @enum {string|null} */
+            reliability: "indicative" | "first_signal" | "solid" | null;
             /** @description The site collects votes */
             enabled: boolean;
             /** @description A vote may name this dish */
             votable: boolean;
             icon_preset: string;
-            votes: number;
-            score: number | null;
             /** @description Votes by rating */
             distribution: components["schemas"]["Distribution"];
             series: components["schemas"]["RatingDay"][];
@@ -8316,6 +8405,8 @@ export interface components {
             semester: number;
             year: number;
             history: components["schemas"]["WeekCount"][];
+            /** @description Newest first */
+            recent_services: string[];
             satisfaction: components["schemas"]["Satisfaction"];
         };
         DishStatsList: {

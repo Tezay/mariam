@@ -438,3 +438,33 @@ class TestUnsubscribe:
 
         assert res.get_json()['code'] == 'link_invalid'
         assert db.session.get(User, uid).get_notification_preferences()['weekly_digest'] is True
+
+
+class TestRatings:
+    def test_dishes_read_as_shares_and_a_poor_one_is_named_once(self, app):
+        from app.models import DishCatalog, MenuVote
+
+        rid = make_restaurant(app)
+        user = db.session.get(User, make_user(app))
+        start, end = email_service.last_week()
+        site = db.session.get(Restaurant, rid)
+        menu = Menu(restaurant_id=rid, date=start, status='published')
+        gratin = DishCatalog(restaurant_id=rid, name='Gratin')
+        soupe = DishCatalog(restaurant_id=rid, name='Soupe')
+        db.session.add_all([menu, gratin, soupe])
+        db.session.commit()
+        ratings = [(3, gratin)] + [(1, soupe)] * 5 + [(3, soupe)] + [(3, None)] * 5
+        for index, (rating, dish) in enumerate(ratings):
+            db.session.add(MenuVote(
+                organization_id=site.organization_id, restaurant_id=rid, menu_id=menu.id,
+                date=start, device_id=f'digest-{index}', rating=rating,
+                dishes=[dish] if dish else [],
+            ))
+        db.session.commit()
+
+        text = email_service.build_digest(user, [rid], start, end)['text']
+
+        assert 'Satisfaction   58 %' in text
+        assert 'Gratin : 65 % (1 avis)' in text
+        assert text.count('Soupe : 36 % (6 avis)') == 1
+

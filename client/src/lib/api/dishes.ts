@@ -11,7 +11,8 @@ export type DishBatchUpdateResult = Schemas['DishBatchUpdateResult'];
 export type DishInput = Schemas['DishInput'];
 export type DishPatch = Schemas['DishPatch'];
 
-export type DishSort = 'usage' | 'name' | 'recent' | 'score';
+export type DishSort = 'usage' | 'votes' | 'liked' | 'last_served' | 'name' | 'recent';
+export type IdlePeriod = '1m' | '3m' | '6m';
 export type CatalogPeriod = 'all' | '7d' | '30d' | '90d' | '12m';
 
 export interface CatalogQuery {
@@ -21,6 +22,9 @@ export interface CatalogQuery {
   tag_ids?: string;
   certification_ids?: string;
   period?: CatalogPeriod;
+  rated?: boolean;
+  photo?: 'missing';
+  idle?: IdlePeriod;
   order?: 'asc' | 'desc';
 }
 

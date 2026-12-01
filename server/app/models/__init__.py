@@ -10,7 +10,6 @@ from .membership import OrgSupervision, SiteMembership
 from .menu import Menu, MenuItem
 from .menu_vote import (
     DEFAULT_ICON_PRESET,
-    MIN_SITE_VOTES,
     RATING_MAX,
     RATING_MIN,
     VOTE_ICON_PRESETS,
@@ -56,7 +55,6 @@ __all__ = [
     'MenuItem',
     'MenuVote',
     'menu_vote_dishes',
-    'MIN_SITE_VOTES',
     'RATING_MIN',
     'RATING_MAX',
     'VOTE_ICON_PRESETS',

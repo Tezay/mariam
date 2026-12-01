@@ -3,7 +3,9 @@ import { MessageSquareOff, Trophy } from 'lucide-react';
 import type { DishSatisfaction } from '@/lib/api/dishes';
 import { RatingDistribution } from '@/features/analytics/ui/RatingDistribution';
 import { SatisfactionTrendChart } from '@/features/analytics/ui/charts/SatisfactionTrendChart';
-import { formatNumber, formatScore, plural } from '@/features/analytics/format';
+import { formatNumber, formatPercent, formatPoints, plural } from '@/features/analytics/format';
+import { ReliabilityBadge } from '@/features/rating/ReliabilityBadge';
+import { ADJUSTED_HINT } from '@/features/rating/reading';
 
 /** Why a dish shows no rating. The three cases call for different wording. */
 type Reason = 'disabled' | 'not-votable' | 'none-yet';
@@ -16,9 +18,7 @@ function reasonFor(satisfaction: DishSatisfaction): Reason | null {
 }
 
 function formatGap(gap: number): string {
-  if (gap === 0) return 'dans la moyenne';
-  const value = Math.abs(gap).toLocaleString('fr-FR', { minimumFractionDigits: 1 });
-  return `${gap > 0 ? '+' : '-'}${value} par rapport à la moyenne`;
+  return gap === 0 ? 'dans la moyenne' : `${formatPoints(gap)} par rapport à la moyenne`;
 }
 
 const MESSAGES: Record<Reason, string> = {
@@ -65,13 +65,17 @@ export function ReviewPanel({
   return (
     <div className="space-y-5">
       <div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-[26px] font-bold tabular-nums leading-none text-foreground">
-            {formatScore(satisfaction.score)}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span
+            title={ADJUSTED_HINT}
+            className="text-[26px] font-bold tabular-nums leading-none text-foreground"
+          >
+            {formatPercent(satisfaction.adjusted)}
           </span>
           <span className="text-sm text-muted-foreground">
-            {formatNumber(satisfaction.votes)} {plural(satisfaction.votes, 'réponse')}
+            ont aimé · {formatNumber(satisfaction.votes)} {plural(satisfaction.votes, 'avis')}
           </span>
+          <ReliabilityBadge value={satisfaction.reliability} className="self-center" />
         </div>
         {standing && (
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
@@ -94,7 +98,7 @@ export function ReviewPanel({
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Au fil des services
           </p>
-          <SatisfactionTrendChart series={trend} granularity="day" />
+          <SatisfactionTrendChart series={trend} />
         </div>
       )}
     </div>

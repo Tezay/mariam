@@ -11,8 +11,6 @@ from datetime import date, datetime, timedelta
 
 from ..extensions import db
 from ..models import (
-    DEFAULT_ICON_PRESET,
-    MIN_SITE_VOTES,
     DishCatalog,
     Menu,
     MenuCategory,
@@ -26,6 +24,8 @@ from ..models import (
 )
 from ..models.telemetry import ORG_PAGE_KINDS
 from ..utils.time import PARIS_TZ, paris_today, utc_naive_to_paris
+from .dish_stats import last_served
+from .ratings import dish_reading, liked_count, share, threshold, to_watch
 from .redis_client import get_redis
 from .service_calendar import closures_by_site
 from .telemetry import live_uniques
@@ -449,16 +449,15 @@ def overview(scope: Scope, organization_id=None) -> dict:
 
     satisfaction = satisfaction_stats(scope) if scope.site_ids else None
     satisfaction_previous = satisfaction_stats(scope.previous()) if scope.site_ids else None
-    # Not read from the satisfaction series: over a single day it turns hourly.
+    # Not read from the satisfaction series: it turns hourly over a single day,
+    # weekly over a long period.
     daily_votes = (
         _votes_grouped(scope.site_ids, scope.start, scope.end, MenuVote.date)
         if scope.site_ids
         else {}
     )
-    scores_by_date = {
-        day: _score(count, average, 1) for day, (count, average) in daily_votes.items()
-    }
-    scores_by_site = {row['site_id']: row for row in (satisfaction['by_site'] if satisfaction else [])}
+    shares_by_date = {day: share(liked, votes) for day, (votes, liked) in daily_votes.items()}
+    ratings_by_site = {row['site_id']: row for row in (satisfaction['by_site'] if satisfaction else [])}
 
     published_per_date: dict[date, int] = {}
     for menu in _menus_in_range(scope) if scope.site_ids else []:
@@ -473,7 +472,7 @@ def overview(scope: Scope, organization_id=None) -> dict:
             'published_sites': published_per_date.get(day, 0),
             'views': traffic_by_date.get(day.isoformat(), {}).get('views'),
             'unique_visitors': traffic_by_date.get(day.isoformat(), {}).get('unique_visitors'),
-            'score': scores_by_date.get(day),
+            'share': shares_by_date.get(day),
         })
         day += timedelta(days=1)
 
@@ -493,8 +492,8 @@ def overview(scope: Scope, organization_id=None) -> dict:
             ),
             'views': traffic_by_site.get(site.id, {}).get('views'),
             'views_sparkline': traffic_by_site.get(site.id, {}).get('sparkline'),
-            'score': scores_by_site.get(site.id, {}).get('score'),
-            'votes': scores_by_site.get(site.id, {}).get('votes'),
+            'share': ratings_by_site.get(site.id, {}).get('share'),
+            'votes': ratings_by_site.get(site.id, {}).get('votes'),
         })
 
     return {
@@ -528,8 +527,8 @@ def overview(scope: Scope, organization_id=None) -> dict:
                 traffic_previous['totals']['unique_visitors'] if traffic_previous else None,
             ),
             'satisfaction': _metric(
-                satisfaction['summary']['score'] if satisfaction else None,
-                satisfaction_previous['summary']['score'] if satisfaction_previous else None,
+                satisfaction['summary']['share'] if satisfaction else None,
+                satisfaction_previous['summary']['share'] if satisfaction_previous else None,
             ),
             'participation_rate': _metric(
                 satisfaction['summary']['participation_rate'] if satisfaction else None,
@@ -542,8 +541,10 @@ def overview(scope: Scope, organization_id=None) -> dict:
         },
         'trend': trend,
         'sites': site_rows,
-        'top_dishes': satisfaction['top_dishes'] if satisfaction else [],
-        'flop_dishes': satisfaction['flop_dishes'] if satisfaction else [],
+        'top_dishes': (
+            [dish for dish in satisfaction['dishes'] if not dish['to_watch']][:OVERVIEW_DISHES]
+            if satisfaction else []
+        ),
     }
 
 
@@ -756,14 +757,15 @@ def _capacity_reached(site_ids, start: date, end: date) -> dict:
     }
 
 
-# Below these counts a score says more about the sample than about the food.
-DEFAULT_MIN_DISH_VOTES = 10
+# Past a month, daily bars are mostly empty at the volumes a site collects.
+WEEKLY_AFTER_DAYS = 31
+OVERVIEW_DISHES = 5
 
 
 def _votes_grouped(site_ids, start: date, end: date, column):
-    """(count, average) per value of `column` over the period."""
+    """(votes, positive votes) per value of `column` over the period."""
     rows = (
-        db.session.query(column, db.func.count(MenuVote.id), db.func.avg(MenuVote.rating))
+        db.session.query(column, db.func.count(MenuVote.id), liked_count())
         .filter(
             MenuVote.restaurant_id.in_(site_ids),
             MenuVote.date >= start,
@@ -772,11 +774,11 @@ def _votes_grouped(site_ids, start: date, end: date, column):
         .group_by(column)
         .all()
     )
-    return {key: (int(count), float(average)) for key, count, average in rows}
+    return {key: (int(votes), int(liked)) for key, votes, liked in rows}
 
 
-def _score(count: int, average: float | None, threshold: int) -> float | None:
-    return round(average, 2) if average is not None and count >= threshold else None
+def _change(current: float | None, before: float | None) -> float | None:
+    return round(current - before, 3) if current is not None and before is not None else None
 
 
 def _vote_settings(sites: list[Restaurant]) -> dict:
@@ -791,45 +793,14 @@ def _vote_settings(sites: list[Restaurant]) -> dict:
         'sites_with_vote': sum(1 for site in sites if site.vote_enabled),
         'icon_preset': presets.pop() if len(presets) == 1 else None,
         'dish_question': bool(sites[0].get_votable_category_ids()) if len(sites) == 1 else None,
+        'first_signal_votes': threshold('RATINGS_FIRST_SIGNAL_VOTES'),
+        'solid_votes': threshold('RATINGS_SOLID_VOTES'),
     }
 
 
-def satisfaction_stats(scope: Scope, min_votes: int = DEFAULT_MIN_DISH_VOTES) -> dict:
-    """Ratings of the published menus over the period, per day, site and dish."""
-    sites = _sites_in_scope(scope.site_ids)
-    empty_summary = {
-        'score': None, 'delta': None, 'votes': 0, 'participation_rate': None,
-        'distribution': {'1': 0, '2': 0, '3': 0},
-    }
-    if not sites:
-        return {
-            'summary': empty_summary, 'granularity': 'day', 'by_preset': [],
-            'series': [], 'by_site': [],
-            'top_dishes': [], 'flop_dishes': [],
-            'settings': _vote_settings(sites),
-        }
-
-    site_ids = scope.site_ids
-    by_date = _votes_grouped(site_ids, scope.start, scope.end, MenuVote.date)
-    by_site = _votes_grouped(site_ids, scope.start, scope.end, MenuVote.restaurant_id)
-    previous = scope.previous()
-    previous_by_site = _votes_grouped(site_ids, previous.start, previous.end, MenuVote.restaurant_id)
-
-    distribution_rows = (
-        db.session.query(MenuVote.rating, db.func.count(MenuVote.id))
-        .filter(
-            MenuVote.restaurant_id.in_(site_ids),
-            MenuVote.date >= scope.start,
-            MenuVote.date <= scope.end,
-        )
-        .group_by(MenuVote.rating)
-        .all()
-    )
-    distribution = {'1': 0, '2': 0, '3': 0}
-    for rating, count in distribution_rows:
-        distribution[str(int(rating))] = int(count)
-
-    dish_rows = (
+def _rated_dishes(scope: Scope, shares: dict[int, float | None]) -> list[dict]:
+    """Every dish voted on over the period, best adjusted share first."""
+    rows = (
         db.session.query(
             DishCatalog.id,
             DishCatalog.name,
@@ -837,125 +808,145 @@ def satisfaction_stats(scope: Scope, min_votes: int = DEFAULT_MIN_DISH_VOTES) ->
             Restaurant.slug,
             Restaurant.name,
             db.func.count(MenuVote.id),
-            db.func.avg(MenuVote.rating),
+            liked_count(),
         )
         .join(menu_vote_dishes, menu_vote_dishes.c.vote_id == MenuVote.id)
         .join(DishCatalog, DishCatalog.id == menu_vote_dishes.c.dish_id)
         .join(Restaurant, Restaurant.id == MenuVote.restaurant_id)
         .filter(
-            MenuVote.restaurant_id.in_(site_ids),
+            MenuVote.restaurant_id.in_(scope.site_ids),
             MenuVote.date >= scope.start,
             MenuVote.date <= scope.end,
         )
         .group_by(DishCatalog.id, DishCatalog.name, Restaurant.id, Restaurant.slug, Restaurant.name)
-        .having(db.func.count(MenuVote.id) >= min_votes)
         .all()
     )
-    dishes = [
-        {
+    served = last_served([row[0] for row in rows], paris_today())
+    dishes = []
+    for dish_id, name, site_id, site_slug, site_name, votes, liked in rows:
+        baseline = shares.get(site_id)
+        reading = dish_reading(int(votes), int(liked), baseline)
+        day = served.get(dish_id)
+        dishes.append({
             'dish_id': dish_id,
             'name': name,
             'site_id': site_id,
             'site': site_slug,
             'site_name': site_name,
-            'votes': int(count),
-            'score': round(float(average), 2),
-        }
-        for dish_id, name, site_id, site_slug, site_name, count, average in dish_rows
-    ]
-    ranked = sorted(dishes, key=lambda row: row['score'], reverse=True)
+            **reading,
+            'to_watch': to_watch(reading, baseline),
+            'last_served': day.isoformat() if day else None,
+        })
+    dishes.sort(key=lambda row: (-row['adjusted'], row['name'].lower()))
+    return dishes
 
-    uniques_by_site = uniques_per_site(site_ids, scope.start, scope.end)
-    by_preset = _votes_grouped(
-        site_ids,
-        scope.start,
-        scope.end,
-        # Rows written before the column existed carry NULL; folding them into
-        # the default keeps one card per preset instead of two identical ones.
-        db.func.coalesce(MenuVote.icon_preset, DEFAULT_ICON_PRESET),
-    )
 
+def _series(scope: Scope) -> tuple[str, list[dict]]:
     if scope.days == 1:
         # A single day: the daily curve would be one point, the hourly one shows
         # when the service was rated.
         paris_hour = db.func.extract(
             'hour', db.func.timezone('Europe/Paris', MenuVote.created_at)
         )
-        by_hour = _votes_grouped(site_ids, scope.start, scope.end, paris_hour)
-        series = []
-        for hour in range(24):
-            count, average = by_hour.get(hour, (0, None))
-            series.append({'hour': hour, 'votes': count, 'score': _score(count, average, 1)})
-        granularity = 'hour'
-    else:
-        series = []
-        day = scope.start
-        while day <= scope.end:
-            count, average = by_date.get(day, (0, None))
-            series.append({
-                'date': day.isoformat(),
-                'votes': count,
-                'score': _score(count, average, 1),
-            })
-            day += timedelta(days=1)
-        granularity = 'day'
+        by_hour = _votes_grouped(scope.site_ids, scope.start, scope.end, paris_hour)
+        return 'hour', [
+            {'hour': hour, 'votes': by_hour.get(hour, (0, 0))[0],
+             'liked': by_hour.get(hour, (0, 0))[1]}
+            for hour in range(24)
+        ]
 
+    by_date = _votes_grouped(scope.site_ids, scope.start, scope.end, MenuVote.date)
+    weekly = scope.days > WEEKLY_AFTER_DAYS
+    buckets: dict[date, list[int]] = {}
+    day = scope.start
+    while day <= scope.end:
+        key = day - timedelta(days=day.weekday()) if weekly else day
+        votes, liked = by_date.get(day, (0, 0))
+        bucket = buckets.setdefault(key, [0, 0])
+        bucket[0] += votes
+        bucket[1] += liked
+        day += timedelta(days=1)
+    return ('week' if weekly else 'day'), [
+        {'date': key.isoformat(), 'votes': votes, 'liked': liked}
+        for key, (votes, liked) in buckets.items()
+    ]
+
+
+def satisfaction_stats(scope: Scope) -> dict:
+    """Ratings of the published menus over the period, per day, site and dish."""
+    sites = _sites_in_scope(scope.site_ids)
+    if not sites:
+        return {
+            'summary': {
+                'votes': 0, 'liked': 0, 'share': None, 'delta': None, 'with_dish': 0,
+                'participation_rate': None, 'distribution': {'1': 0, '2': 0, '3': 0},
+            },
+            'granularity': 'day', 'series': [], 'by_site': [], 'dishes': [],
+            'settings': _vote_settings(sites),
+        }
+
+    site_ids = scope.site_ids
+    by_site = _votes_grouped(site_ids, scope.start, scope.end, MenuVote.restaurant_id)
+    previous = scope.previous()
+    previous_by_site = _votes_grouped(site_ids, previous.start, previous.end, MenuVote.restaurant_id)
+
+    in_period = (
+        MenuVote.restaurant_id.in_(site_ids),
+        MenuVote.date >= scope.start,
+        MenuVote.date <= scope.end,
+    )
+    distribution = {'1': 0, '2': 0, '3': 0}
+    for rating, count in (
+        db.session.query(MenuVote.rating, db.func.count(MenuVote.id))
+        .filter(*in_period)
+        .group_by(MenuVote.rating)
+        .all()
+    ):
+        distribution[str(int(rating))] = int(count)
+    with_dish = (
+        db.session.query(db.func.count(db.distinct(menu_vote_dishes.c.vote_id)))
+        .join(MenuVote, MenuVote.id == menu_vote_dishes.c.vote_id)
+        .filter(*in_period)
+        .scalar()
+    ) or 0
+
+    uniques_by_site = uniques_per_site(site_ids, scope.start, scope.end)
+    shares = {site_id: share(liked, votes) for site_id, (votes, liked) in by_site.items()}
     site_rows = []
     for site in sites:
-        count, average = by_site.get(site.id, (0, None))
-        before_count, before_average = previous_by_site.get(site.id, (0, None))
-        current_score = _score(count, average, MIN_SITE_VOTES)
-        before_score = _score(before_count, before_average, MIN_SITE_VOTES)
-        site_uniques = uniques_by_site.get(site.id, 0)
+        votes, liked = by_site.get(site.id, (0, 0))
+        before_votes, before_liked = previous_by_site.get(site.id, (0, 0))
         site_rows.append({
             'site_id': site.id,
             'site': site.slug,
             'name': site.name,
-            'votes': count,
-            'score': current_score,
-            'participation_rate': _rate(count, site_uniques),
-            'delta': (
-                round(current_score - before_score, 2)
-                if current_score is not None and before_score is not None
-                else None
-            ),
+            'votes': votes,
+            'liked': liked,
+            'share': shares.get(site.id),
+            'participation_rate': _rate(votes, uniques_by_site.get(site.id, 0)),
+            'delta': _change(shares.get(site.id), share(before_liked, before_votes)),
         })
 
-    total_votes = sum(count for count, _ in by_site.values())
-    weighted = sum(count * average for count, average in by_site.values() if average is not None)
-    total_uniques = sum(uniques_by_site.values())
-
-    score = _score(total_votes, weighted / total_votes if total_votes else None, MIN_SITE_VOTES)
-    before_votes = sum(count for count, _ in previous_by_site.values())
-    before_weighted = sum(
-        count * average for count, average in previous_by_site.values() if average is not None
+    total_votes = sum(votes for votes, _ in by_site.values())
+    total_liked = sum(liked for _, liked in by_site.values())
+    before_share = share(
+        sum(liked for _, liked in previous_by_site.values()),
+        sum(votes for votes, _ in previous_by_site.values()),
     )
-    before_score = _score(
-        before_votes, before_weighted / before_votes if before_votes else None, MIN_SITE_VOTES
-    )
-
+    granularity, series = _series(scope)
     return {
         'summary': {
-            'score': score,
-            'delta': (
-                round(score - before_score, 2)
-                if score is not None and before_score is not None
-                else None
-            ),
             'votes': total_votes,
-            'participation_rate': _rate(total_votes, total_uniques),
+            'liked': total_liked,
+            'share': share(total_liked, total_votes),
+            'delta': _change(share(total_liked, total_votes), before_share),
+            'with_dish': int(with_dish),
+            'participation_rate': _rate(total_votes, sum(uniques_by_site.values())),
             'distribution': distribution,
         },
         'granularity': granularity,
-        'by_preset': [
-            {'preset': preset, 'votes': count, 'score': _score(count, average, 1)}
-            for preset, (count, average) in sorted(
-                by_preset.items(), key=lambda row: row[1][0], reverse=True
-            )
-        ],
         'series': series,
         'by_site': site_rows,
-        'top_dishes': ranked[:5],
-        'flop_dishes': list(reversed(ranked[-5:])) if len(ranked) > 5 else [],
+        'dishes': _rated_dishes(scope, shares),
         'settings': _vote_settings(sites),
     }

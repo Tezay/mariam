@@ -6,7 +6,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Skeleton } from '@/components/ui/skeleton';
 import { RatingDistribution } from '@/features/analytics/ui/RatingDistribution';
 import { SatisfactionTrendChart } from '@/features/analytics/ui/charts/SatisfactionTrendChart';
-import { formatNumber, formatScore, plural } from '@/features/analytics/format';
+import { formatNumber, formatPercent, plural } from '@/features/analytics/format';
+import { ReliabilityBadge } from '@/features/rating/ReliabilityBadge';
 import { DishThumb } from './ui/DishThumb';
 
 export function DishGroupPanel({
@@ -30,7 +31,11 @@ export function DishGroupPanel({
       <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-lg">
         <SheetHeader className="border-b border-border px-6 pb-4 pt-6">
           <SheetTitle className="flex items-center gap-3">
-            <DishThumb url={group?.image_url ?? null} className="h-9 w-9" />
+            <DishThumb
+              url={group?.image_url ?? null}
+              name={group?.display_name}
+              className="h-9 w-9 text-sm"
+            />
             <span className="min-w-0 truncate">{group?.display_name ?? '…'}</span>
           </SheetTitle>
         </SheetHeader>
@@ -43,16 +48,20 @@ export function DishGroupPanel({
               <div className="grid grid-cols-3 gap-3">
                 <Figure label="Sites" value={formatNumber(group.site_count)} />
                 <Figure label="Servis 90 j" value={formatNumber(group.usage_count)} />
-                <Figure label="Note" value={formatScore(group.score)} />
+                <Figure label="Ont aimé" value={formatPercent(group.adjusted)} />
               </div>
 
               {group.votes > 0 ? (
                 <section className="space-y-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {formatNumber(group.votes)} {plural(group.votes, 'réponse')}
+                  <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {formatNumber(group.votes)} {plural(group.votes, 'avis')}
+                    <ReliabilityBadge
+                      value={group.reliability}
+                      className="normal-case tracking-normal"
+                    />
                   </h3>
                   <RatingDistribution counts={group.distribution} />
-                  {trend.length > 1 && <SatisfactionTrendChart series={trend} granularity="day" />}
+                  {trend.length > 1 && <SatisfactionTrendChart series={trend} />}
                 </section>
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -74,7 +83,7 @@ export function DishGroupPanel({
                         {formatNumber(site.usage_count)} servis
                       </span>
                       <span className="w-12 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
-                        {formatScore(site.score)}
+                        {formatPercent(site.adjusted)}
                       </span>
                       <span
                         className="shrink-0 text-muted-foreground"

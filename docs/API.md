@@ -476,7 +476,7 @@ A site's catalog. Reading requires a session on the site, writing the `editor` r
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `GET` | `S/dishes` | One page of dishes (`page`, `per_page` up to 200, 50 by default), filtered by `q`, `category_ids`, `tag_ids`, `certification_ids`, `period`, `new_only` and sorted by `sort`, `order` |
+| `GET` | `S/dishes` | One page of dishes (`page`, `per_page` up to 200, 50 by default), filtered by `q`, `category_ids`, `tag_ids`, `certification_ids`, `period`, `new_only`, `rated`, `photo`, `idle` and sorted by `sort`, `order` |
 | `POST` | `S/dishes` | Add a dish; `201` with its address in `Location` |
 | `GET` | `S/dishes/{dish_id}` | A dish |
 | `PATCH` | `S/dishes/{dish_id}` | Change its name, category or labels |
@@ -491,12 +491,19 @@ A site's catalog. Reading requires a session on the site, writing the `editor` r
 
 Notes:
 
-- `sort` accepts `usage` (default), `name`, `recent` and `score`; unrated dishes
-  sort last rather than at the bottom of the scale. Every dish carries `votes`
-  and `score`, the latter `null` under five votes.
+- Votes read as a share of positive ones, "liked" and "loved" both counting.
+  Every dish carries `votes`, `liked`, `adjusted` and `reliability`. `adjusted`
+  is that share drawn towards the site's own over the same period, by five
+  votes' worth: `(liked + 5 × site share) / (votes + 5)`, `null` without a vote.
+  `reliability` is `indicative` under `RATINGS_FIRST_SIGNAL_VOTES` (10 by
+  default), `first_signal` under `RATINGS_SOLID_VOTES` (20), `solid` beyond,
+  `null` without a vote.
+- `sort` accepts `usage` (default), `votes`, `liked` (on `adjusted`),
+  `last_served`, `name` and `recent`; dishes without a vote or a service sort
+  last whichever way the order points.
 - `order` is `asc` or `desc`. Left out, a name reads A to Z and a measure reads
   best-first.
-- `period` bounds `usage_count`, `votes` and `score` together: `all` (default),
+- `period` bounds `usage_count` and the votes together: `all` (default),
   `7d`, `30d`, `90d` or `12m`. `tag_ids` and `certification_ids` are
   comma-separated and conjunctive: a dish must carry every one of them.
   `category_ids` is disjunctive, a dish belonging to a single category.
@@ -505,6 +512,11 @@ Notes:
   beyond seven letters). Words of three letters or fewer must match exactly.
 - `new_only=true` keeps the dishes whose first service ever falls inside `period`;
   with `period=all` there is no window and the filter is ignored.
+- `rated=true` keeps the dishes voted on within `period`; `photo=missing` those
+  without a photo; `idle` (`1m`, `3m` or `6m`) those not served for that long, or
+  never served since they were added that long ago.
+- `last_served` is the latest day a menu served the dish, days planned ahead
+  left out. A dish's stats add its last ten such days, `recent_services`.
 - The export writes `nom;categorie;sous_categorie;labels;certifications`, labels
   and certifications by their display name. The import reads that file back, so
   exporting a catalog and importing it into an empty one restores it; images are
@@ -519,7 +531,8 @@ Notes:
 - The `satisfaction` block of a dish's stats reports why it carries no rating:
   `enabled` (the site collects votes), `votable` (the dish's category is offered
   to voters) and `votes`. It also carries the site's `icon_preset` so the
-  breakdown is drawn with the icons students saw.
+  breakdown is drawn with the icons students saw, and the dish's `standing` in
+  its category among the dishes with at least `RATINGS_WATCH_VOTES` (5).
 
 ---
 
@@ -542,9 +555,10 @@ Catalogue notes:
 - Dishes are grouped by `lower(regexp_replace(btrim(name), '\s+', ' ', 'g'))`.
   Accents are not folded, so two spellings differing only by an accent stay two
   entries. `display_name` is the most frequent spelling in the group.
-- `sort` accepts `usage` (default), `sites`, `name`, `photos` and `score`, with
+- `sort` accepts `usage` (default), `sites`, `name`, `photos` and `liked`, with
   the same `order` and `period` semantics as the site catalogue.
-- `score` is `null` under five votes.
+- Votes read as in the site catalogue, a group's share drawn towards the
+  organization's and a site's towards that site's.
 - The pool is read-only: sites own their dishes, and nothing here writes to
   them.
 
@@ -559,7 +573,7 @@ the organization's under `O`, for its supervisors.
 |--------|-------|-------------|
 | `GET` | `S/analytics/overview`, `O/analytics/overview` | Period KPIs with previous-period comparison, daily trend, per-site table |
 | `GET` | `S/analytics/publications`, `O/analytics/publications` | Publication rate, punctuality, lead time, completeness, site × day status matrix |
-| `GET` | `S/analytics/satisfaction`, `O/analytics/satisfaction` | Menu ratings: distribution, daily score, per-site comparison and dish ranking (`min_votes`, default 10) |
+| `GET` | `S/analytics/satisfaction`, `O/analytics/satisfaction` | Menu ratings: share of positive votes, distribution, series, per-site comparison and every dish voted on |
 | `GET` | `S/analytics/traffic`, `O/analytics/traffic` | Public-page consultation: daily series, per-site table, hour profile, page-kind split, services said full |
 
 Shared query parameters:
@@ -590,6 +604,14 @@ Notes:
 - Unique visitors are an estimate: a HyperLogLog over hashes of IP and user
   agent, salted with a key that rotates daily and is never persisted. No cookie,
   no identifier stored on the device, nothing per-visitor in the database.
+- Satisfaction reads votes as a share of positive ones (`share`, its `delta` in
+  points against the previous period). Its series runs by hour over one day, by
+  day up to 31 days and by week beyond, a week named by its Monday. `dishes`
+  lists every dish voted on, best `adjusted` share first, read as in the
+  catalogue against its site; `to_watch` marks one with at least
+  `RATINGS_WATCH_VOTES` and 15 points under its site's share. `settings` gives
+  the two other thresholds, `first_signal_votes` and `solid_votes`. The overview's `top_dishes` takes the five
+  best of the others.
 - Satisfaction carries a `settings` block describing what the sites in scope
   currently offer, so the figures can be read against it: `site_count`,
   `sites_with_vote`, `icon_preset` (`null` when the sites disagree) and
@@ -619,6 +641,7 @@ writes.
 | `PATCH` | `S/calendar-settings` | Change them; `admin` role |
 | `GET` | `S/live-status` | Today's service, for anyone: `{capacity_reached, reached_at}` |
 | `PUT` | `S/live-status` | `{capacity_reached}`, by the site's admins and editors; it lapses with the day, in Paris time |
+| `GET` | `S/vote-poster` | A PDF to print, whose QR code opens the site's page: `layout` `a4` (default) or `tent`, an A4 sheet folded into an A5 table tent; `409 vote_disabled` while the site collects no vote |
 | `GET` | `S/quality` | For anyone: `{declaration, menus, labels}`, the latest EGalim year and what the last 30 days of published menus served |
 | `GET` | `S/egalim-declarations` | `{items}`, every year declared, the latest first |
 | `PUT` | `S/egalim-declarations/{year}` | `{sustainable_share, organic_share, territorial_share}`; `201` for a new year, `200` when replaced; `admin` role |

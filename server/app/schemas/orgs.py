@@ -3,7 +3,7 @@ from marshmallow import EXCLUDE, Schema, fields, validate
 from ..services.org_catalog import SORTS
 from ..services.service_calendar import MENU_STATUSES
 from .common import PageQuerySchema
-from .dishes import PERIODS, DistributionSchema
+from .dishes import PERIODS, DistributionSchema, RatingDaySchema, ReadingSchema
 from .public import PublicSiteSummarySchema
 
 SUPERVISORS = {'description': "For the organization's supervisors"}
@@ -43,15 +43,13 @@ class OrgDishGroupSiteSchema(Schema):
     has_image = fields.Bool(required=True)
 
 
-class OrgDishGroupSummarySchema(Schema):
+class OrgDishGroupSummarySchema(ReadingSchema):
     normalized_name = fields.Str(required=True, metadata={'description': "The group's address"})
     display_name = fields.Str(required=True)
     image_url = fields.Str(required=True, allow_none=True)
     site_count = fields.Int(required=True)
     photo_count = fields.Int(required=True)
     usage_count = fields.Int(required=True)
-    votes = fields.Int(required=True)
-    score = fields.Float(required=True, allow_none=True)
     sites = fields.List(fields.Nested(OrgDishGroupSiteSchema), required=True)
 
 
@@ -60,19 +58,11 @@ class OrgDishGroupListSchema(Schema):
     total_count = fields.Int(required=True)
 
 
-class OrgDishGroupSiteFiguresSchema(OrgDishGroupSiteSchema):
+class OrgDishGroupSiteFiguresSchema(OrgDishGroupSiteSchema, ReadingSchema):
     usage_count = fields.Int(required=True)
-    votes = fields.Int(required=True)
-    score = fields.Float(required=True, allow_none=True)
-
-
-class RatingPointSchema(Schema):
-    date = fields.Str(required=True, metadata={'format': 'date'})
-    votes = fields.Int(required=True)
-    score = fields.Float(required=True)
 
 
 class OrgDishGroupSchema(OrgDishGroupSummarySchema):
     distribution = fields.Nested(DistributionSchema, required=True)
-    series = fields.List(fields.Nested(RatingPointSchema), required=True)
+    series = fields.List(fields.Nested(RatingDaySchema), required=True)
     sites = fields.List(fields.Nested(OrgDishGroupSiteFiguresSchema), required=True)

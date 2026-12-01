@@ -196,7 +196,8 @@ class TestCatalogTenantIsolation:
 class TestDishSatisfaction:
     """The stats block distinguishes why a dish carries no rating."""
 
-    def _dish_with_votes(self, client, app, count=0, enabled=True, votable=True):
+    def _dish_with_votes(self, client, app, ratings=(), others=(), enabled=True, votable=True):
+        """A dish voted on with `ratings`, on a site also rated `others` without a dish."""
         from app.extensions import db
         from app.models import DishCatalog, Menu, MenuVote, Organization, Restaurant
         from app.utils.time import paris_today
@@ -217,10 +218,11 @@ class TestDishSatisfaction:
         db.session.add_all([dish, menu])
         db.session.commit()
 
-        for index in range(count):
+        for index, rating in enumerate([*ratings, *others]):
             db.session.add(MenuVote(
-                organization_id=org.id, restaurant_id=rid, menu_id=menu.id,
-                date=menu.date, device_id=f'dev-{index}', rating=3, dishes=[dish],
+                organization_id=org.id, restaurant_id=rid, menu_id=menu.id, date=menu.date,
+                device_id=f'dev-{index}', rating=rating,
+                dishes=[dish] if index < len(ratings) else [],
             ))
         db.session.commit()
         return dish.id
@@ -241,18 +243,36 @@ class TestDishSatisfaction:
         satisfaction = self._satisfaction(client, token, dish_id)
         assert (satisfaction['enabled'], satisfaction['votable']) == (True, False)
 
-    def test_a_score_needs_enough_votes(self, app, client):
-        dish_id = self._dish_with_votes(client, app, count=4)
+    def test_a_single_vote_is_drawn_towards_the_site(self, app, client):
+        dish_id = self._dish_with_votes(client, app, ratings=[3], others=[1, 1, 1])
         token = get_token(client)
         satisfaction = self._satisfaction(client, token, dish_id)
-        assert (satisfaction['votes'], satisfaction['score']) == (4, None)
+        # The site's share is 1 in 4: (1 + 5 × 0.25) / (1 + 5).
+        assert (satisfaction['liked'], satisfaction['adjusted'], satisfaction['reliability']) == (
+            1, 0.375, 'indicative'
+        )
 
-    def test_enough_votes_yield_a_score(self, app, client):
-        dish_id = self._dish_with_votes(client, app, count=5)
+    def test_liked_counts_both_upper_levels(self, app, client):
+        dish_id = self._dish_with_votes(client, app, ratings=[1, 2, 2, 3, 3])
         token = get_token(client)
         satisfaction = self._satisfaction(client, token, dish_id)
-        assert (satisfaction['votes'], satisfaction['score']) == (5, 3.0)
-        assert satisfaction['distribution']['3'] == 5
+        assert (satisfaction['votes'], satisfaction['liked'], satisfaction['adjusted']) == (5, 4, 0.8)
+        assert satisfaction['reliability'] == 'indicative'
+
+    def test_the_list_filters_and_sorts_on_votes(self, app, client):
+        self._dish_with_votes(client, app, ratings=[3])
+        token = get_token(client)
+        _create_dish(client, token, name='Salade')
+        dishes = _dishes(client, token)
+
+        def names(query):
+            res = client.get(f'{dishes}?{query}', headers=auth_headers(token))
+            return [dish['name'] for dish in res.get_json()['items']]
+
+        assert names('rated=1') == ['Gratin']
+        assert names('sort=votes') == ['Gratin', 'Salade']
+        # Unrated dishes stay last whichever way the sort points.
+        assert names('sort=liked&order=asc') == ['Gratin', 'Salade']
 
 
 class TestStatsBatch:
@@ -609,20 +629,22 @@ class TestDuplicateNames:
         assert [kept['id'] for kept in payload['kept']] == [twin['id']]
 
 
-class TestNovelties:
-    def _serve(self, app, client, token, dish_id, day):
-        from app.extensions import db
-        from app.models import Menu, MenuItem
+def _serve(client, token, dish_id, day):
+    from app.extensions import db
+    from app.models import Menu, MenuItem
 
-        menu = Menu.query.filter_by(date=day).first()
-        if menu is None:
-            menu = Menu(restaurant_id=own_site(client, token)[0], date=day, status='published')
-            db.session.add(menu)
-            db.session.commit()
-        db.session.add(MenuItem(
-            menu_id=menu.id, category_id=_category_for(client, token), dish_id=dish_id, order=0
-        ))
+    menu = Menu.query.filter_by(date=day).first()
+    if menu is None:
+        menu = Menu(restaurant_id=own_site(client, token)[0], date=day, status='published')
+        db.session.add(menu)
         db.session.commit()
+    db.session.add(MenuItem(
+        menu_id=menu.id, category_id=_category_for(client, token), dish_id=dish_id, order=0
+    ))
+    db.session.commit()
+
+
+class TestNovelties:
 
     def test_only_dishes_first_served_in_the_window(self, app, client):
         import datetime
@@ -636,9 +658,9 @@ class TestNovelties:
         today = paris_today()
         veteran = _create_dish(client, token, name='Poulet').get_json()
         newcomer = _create_dish(client, token, name='Curry').get_json()
-        self._serve(app, client, token, veteran['id'], today - datetime.timedelta(days=40))
-        self._serve(app, client, token, veteran['id'], today)
-        self._serve(app, client, token, newcomer['id'], today)
+        _serve(client, token, veteran['id'], today - datetime.timedelta(days=40))
+        _serve(client, token, veteran['id'], today)
+        _serve(client, token, newcomer['id'], today)
 
         found = first_served([rid], today - datetime.timedelta(days=7), today)
 
@@ -653,13 +675,76 @@ class TestNovelties:
         token = get_token(client)
         newcomer = _create_dish(client, token, name='Curry').get_json()
         _create_dish(client, token, name='Jamais servi')
-        self._serve(app, client, token, newcomer['id'], paris_today())
+        _serve(client, token, newcomer['id'], paris_today())
 
         scoped = client.get(f'{_dishes(client, token)}?new_only=1&period=30d', headers=auth_headers(token))
         unbounded = client.get(f'{_dishes(client, token)}?new_only=1&period=all', headers=auth_headers(token))
 
         assert [dish['name'] for dish in scoped.get_json()['items']] == ['Curry']
         assert len(unbounded.get_json()['items']) == 2
+
+
+class TestServiceHistory:
+    def test_planned_days_are_not_served_yet(self, app, client):
+        import datetime
+
+        from app.utils.time import paris_today
+
+        make_restaurant(app)
+        make_user(app)
+        token = get_token(client)
+        today = paris_today()
+        dish = _create_dish(client, token, name='Curry').get_json()
+        _serve(client, token, dish['id'], today - datetime.timedelta(days=3))
+        _serve(client, token, dish['id'], today + datetime.timedelta(days=2))
+
+        listed = client.get(f'{_dishes(client, token)}/{dish["id"]}', headers=auth_headers(token))
+        stats = client.get(f'{_dishes(client, token)}/{dish["id"]}/stats', headers=auth_headers(token))
+
+        served = (today - datetime.timedelta(days=3)).isoformat()
+        assert listed.get_json()['last_served'] == served
+        assert stats.get_json()['recent_services'] == [served]
+
+    def test_idle_dishes_include_those_never_served_for_as_long(self, app, client):
+        import datetime
+
+        from app.extensions import db
+        from app.models import DishCatalog
+        from app.utils.time import paris_today
+
+        make_restaurant(app)
+        make_user(app)
+        token = get_token(client)
+        today = paris_today()
+        ids = {
+            name: _create_dish(client, token, name=name).get_json()['id']
+            for name in ('Ancien', 'Récent', 'Nouveau', 'Oublié')
+        }
+        _serve(client, token, ids['Ancien'], today - datetime.timedelta(days=40))
+        _serve(client, token, ids['Récent'], today)
+        forgotten = db.session.get(DishCatalog, ids['Oublié'])
+        forgotten.created_at = forgotten.created_at - datetime.timedelta(days=60)
+        db.session.commit()
+
+        res = client.get(f'{_dishes(client, token)}?idle=1m&sort=name', headers=auth_headers(token))
+
+        assert [dish['name'] for dish in res.get_json()['items']] == ['Ancien', 'Oublié']
+
+    def test_the_photo_filter_keeps_the_dishes_without_one(self, app, client):
+        from app.extensions import db
+        from app.models import DishCatalog
+
+        make_restaurant(app)
+        make_user(app)
+        token = get_token(client)
+        pictured = _create_dish(client, token, name='Avec photo').get_json()
+        _create_dish(client, token, name='Sans photo')
+        db.session.get(DishCatalog, pictured['id']).image_url = 'https://cdn.example/a.jpg'
+        db.session.commit()
+
+        res = client.get(f'{_dishes(client, token)}?photo=missing', headers=auth_headers(token))
+
+        assert [dish['name'] for dish in res.get_json()['items']] == ['Sans photo']
 
 
 class TestPages:

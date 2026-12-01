@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import type { CatalogPeriod } from '@/lib/api/dishes';
+import type { CatalogPeriod, IdlePeriod } from '@/lib/api/dishes';
 
 export interface CatalogFilters {
   q: string;
@@ -9,6 +9,11 @@ export interface CatalogFilters {
   categoryIds: number[];
   tagIds: string[];
   certIds: string[];
+  /** Dishes voted on within the period. */
+  rated: boolean;
+  noPhoto: boolean;
+  /** Not served for this long, or never since added. */
+  idle: IdlePeriod | null;
   period: CatalogPeriod;
   sort: string;
   /** Null means "whatever suits this criterion", resolved by the server. */
@@ -16,6 +21,13 @@ export interface CatalogFilters {
 }
 
 const PERIODS: CatalogPeriod[] = ['all', '7d', '30d', '90d', '12m'];
+const IDLE_PERIODS: IdlePeriod[] = ['1m', '3m', '6m'];
+
+export const IDLE_LABELS: Record<IdlePeriod, string> = {
+  '1m': '1 mois',
+  '3m': '3 mois',
+  '6m': '6 mois',
+};
 
 export const PERIOD_LABELS: Record<CatalogPeriod, string> = {
   all: 'Depuis le début',
@@ -50,12 +62,16 @@ export function useCatalogFilters(defaultSort: string) {
   const filters: CatalogFilters = useMemo(() => {
     const period = params.get('period') as CatalogPeriod | null;
     const order = params.get('order');
+    const idle = params.get('idle') as IdlePeriod | null;
     return {
       q: params.get('q') ?? '',
       newOnly: params.get('new') === '1',
       categoryIds: numbers(params.get('categories')),
       tagIds: csv(params.get('tags')),
       certIds: csv(params.get('certs')),
+      rated: params.get('rated') === '1',
+      noPhoto: params.get('photo') === 'missing',
+      idle: idle && IDLE_PERIODS.includes(idle) ? idle : null,
       period: period && PERIODS.includes(period) ? period : 'all',
       sort: params.get('sort') ?? defaultSort,
       order: order === 'asc' || order === 'desc' ? order : null,
@@ -76,6 +92,9 @@ export function useCatalogFilters(defaultSort: string) {
           if ('categoryIds' in next) write('categories', (next.categoryIds ?? []).join(','));
           if ('tagIds' in next) write('tags', (next.tagIds ?? []).join(','));
           if ('certIds' in next) write('certs', (next.certIds ?? []).join(','));
+          if ('rated' in next) write('rated', next.rated ? '1' : null);
+          if ('noPhoto' in next) write('photo', next.noPhoto ? 'missing' : null);
+          if ('idle' in next) write('idle', next.idle ?? null);
           if ('period' in next)
             write('period', next.period === 'all' ? null : (next.period ?? null));
           if ('sort' in next) write('sort', next.sort ?? null);
@@ -93,10 +112,22 @@ export function useCatalogFilters(defaultSort: string) {
     filters.categoryIds.length +
     filters.tagIds.length +
     filters.certIds.length +
-    (filters.newOnly ? 1 : 0);
+    (filters.newOnly ? 1 : 0) +
+    (filters.rated ? 1 : 0) +
+    (filters.noPhoto ? 1 : 0) +
+    (filters.idle ? 1 : 0);
 
   const clear = useCallback(
-    () => patch({ categoryIds: [], tagIds: [], certIds: [], newOnly: false }),
+    () =>
+      patch({
+        categoryIds: [],
+        tagIds: [],
+        certIds: [],
+        newOnly: false,
+        rated: false,
+        noPhoto: false,
+        idle: null,
+      }),
     [patch]
   );
 

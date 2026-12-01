@@ -1,6 +1,7 @@
 """A site's page and settings; sites are created and closed from the CLI, never through the API."""
 from datetime import UTC, datetime
 
+from flask import Response
 from flask_jwt_extended import jwt_required
 from sqlalchemy.dialects.postgresql import insert
 
@@ -32,6 +33,7 @@ from ..schemas.sites import (
     SitePhotoSchema,
     SitePhotoUploadSchema,
     SiteSchema,
+    VotePosterQuerySchema,
 )
 from ..security import limiter, public_limit
 from ..services.menu_window import visible_range
@@ -373,6 +375,29 @@ def _calendar_settings(restaurant: Restaurant) -> RestaurantCalendarSettings:
             restaurant_id=restaurant.id, show_public_holidays=True, show_school_vacations=False,
         )
     return settings
+
+
+@sites_bp.route('/<site>/vote-poster', methods=['GET'])
+@limiter.limit('10 per minute')
+@jwt_required()
+@sites_bp.arguments(VotePosterQuerySchema, location='query')
+@sites_bp.response(200, {'type': 'string', 'format': 'binary'}, content_type='application/pdf')
+def get_vote_poster(query, org: str, site: str):
+    """A printable poster whose QR code opens the site's page."""
+    restaurant = member_site(org, site)
+    if not restaurant.vote_enabled:
+        raise Problem(409, 'vote_disabled', 'Le vote des étudiants est désactivé pour ce site.')
+    # Imported here: ReportLab would otherwise load at every worker's start.
+    from ..services.vote_poster import render
+
+    name = 'chevalet' if query['layout'] == 'tent' else 'affiche'
+    return Response(
+        render(restaurant, query['layout']),
+        mimetype='application/pdf',
+        headers={
+            'Content-Disposition': f'attachment; filename={name}-{restaurant.slug}.pdf'
+        },
+    )
 
 
 @sites_bp.route('/<site>/calendar-settings', methods=['GET'])
