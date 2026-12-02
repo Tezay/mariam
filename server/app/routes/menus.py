@@ -143,7 +143,7 @@ def _sync_menu_items(menu, items_data: list[dict]) -> None:
             item = existing[item_id]
             item.category_id = item_data['category_id']
             item.order = item_data.get('order', idx)
-            item.is_out_of_stock = item_data.get('is_out_of_stock', item.is_out_of_stock)
+            item.set_out_of_stock(item_data.get('is_out_of_stock', item.is_out_of_stock))
             new_dish_id = item_data.get('dish_id')
             if new_dish_id and new_dish_id != item.dish_id:
                 dish = DishCatalog.query.filter_by(
@@ -161,8 +161,8 @@ def _sync_menu_items(menu, items_data: list[dict]) -> None:
             category_id=item_data['category_id'],
             dish_id=dish.id,
             order=item_data.get('order', idx),
-            is_out_of_stock=item_data.get('is_out_of_stock', False),
         )
+        item.set_out_of_stock(item_data.get('is_out_of_stock', False))
         db.session.add(item)
         db.session.flush()
         incoming_ids.add(item.id)
@@ -345,7 +345,7 @@ def patch_menu_item(body, org: str, site: str, date: datetime.date, item_id: int
     item = MenuItem.query.filter_by(id=item_id, menu_id=menu.id).first()
     if item is None:
         raise Problem(404, 'menu_item_not_found', 'Plat introuvable dans ce menu.')
-    item.is_out_of_stock = body['is_out_of_stock']
+    item.set_out_of_stock(body['is_out_of_stock'])
     db.session.commit()
     return item.to_dict()
 

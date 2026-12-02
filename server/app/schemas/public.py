@@ -165,6 +165,9 @@ class PublicMenuItemSchema(Schema):
     dish = fields.Nested(PublicDishSchema, required=True)
     order = fields.Int(required=True)
     is_out_of_stock = fields.Bool(required=True)
+    out_of_stock_at = fields.DateTime(
+        required=True, allow_none=True, metadata={'description': 'When it ran out, if it did'}
+    )
 
 
 class PublicCategorySchema(Schema):

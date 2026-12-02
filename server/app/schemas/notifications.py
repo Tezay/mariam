@@ -12,7 +12,7 @@ TIME = validate.Regexp(r'^([01]\d|2[0-3]):[0-5]\d$', error='Une heure au format 
 PLATFORMS = ('ios', 'android', 'desktop')
 
 
-def _push_service(url: str) -> None:
+def push_service(url: str) -> None:
     if not is_push_service_url(url):
         raise ValidationError("Cette adresse n'est pas celle d'un service de notifications.")
 
@@ -48,7 +48,7 @@ class PushKeysSchema(Schema):
 
 
 class PushSubscriptionInputSchema(PushPreferencesSchema):
-    endpoint = fields.Str(required=True, validate=_push_service)
+    endpoint = fields.Str(required=True, validate=push_service)
     keys = fields.Nested(PushKeysSchema, required=True)
     platform = fields.Str(allow_none=True, validate=validate.OneOf(PLATFORMS))
 

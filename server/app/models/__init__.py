@@ -1,3 +1,4 @@
+from .account_push_subscription import AccountPushSubscription
 from .activation_link import ActivationLink
 from .audit_log import AuditLog
 from .catalog import CategorySubstitution, DishCatalog, dish_certifications, dish_dietary_tags
@@ -70,6 +71,7 @@ __all__ = [
     'AuditLog',
     'ImportSession',
     'PushSubscription',
+    'AccountPushSubscription',
     'PageViewRollup',
     'VisitorDailyUnique',
     'PAGE_KINDS',

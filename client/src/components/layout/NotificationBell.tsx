@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Bell, Info, AlertTriangle, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -22,10 +22,15 @@ const LIVE_ALERT_ICON: Record<Alert['severity'], React.ReactNode> = {
   info: <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />,
 };
 
-function AlertText({ alert }: { alert: Alert }) {
+function AlertText({ alert, isNew }: { alert: Alert; isNew: boolean }) {
   return (
     <div className="min-w-0 flex-1">
-      <p className="text-sm font-medium leading-snug text-foreground">{alert.title}</p>
+      <p className="flex items-center gap-2 text-sm font-medium leading-snug text-foreground">
+        {alert.title}
+        {isNew && (
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="Nouveau" />
+        )}
+      </p>
       {alert.body && (
         <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{alert.body}</p>
       )}
@@ -39,6 +44,10 @@ export function NotificationBell() {
   const orgSites = place?.kind === 'org' ? orgPath(place.org, '/sites') : null;
   const [liveAlerts, setLiveAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(false);
+  // New when the popover opened: the dots stay until it closes, the badge clears at once.
+  const [shownAsNew, setShownAsNew] = useState<Set<string>>(new Set());
+  const [searchParams, setSearchParams] = useSearchParams();
+  const fromNotification = searchParams.get('alert');
 
   const fetchAlerts = useCallback(async () => {
     try {
@@ -54,20 +63,51 @@ export function NotificationBell() {
     return () => clearInterval(id);
   }, [fetchAlerts]);
 
+  const markSeen = useCallback(async (keys: string[]) => {
+    if (keys.length === 0) return;
+    setLiveAlerts((alerts) =>
+      alerts.map((alert) => (keys.includes(alert.key) ? { ...alert, new: false } : alert))
+    );
+    await userApi.markAlertsSeen(keys).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!fromNotification) return;
+    void markSeen([fromNotification]);
+    setSearchParams(
+      (params) => {
+        params.delete('alert');
+        return params;
+      },
+      { replace: true }
+    );
+  }, [fromNotification, markSeen, setSearchParams]);
+
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    fetchAlerts().finally(() => setLoading(false));
-  }, [open, fetchAlerts]);
+    userApi
+      .listAlerts()
+      .then((alerts) => {
+        setLiveAlerts(alerts);
+        const fresh = alerts.filter((alert) => alert.new).map((alert) => alert.key);
+        setShownAsNew(new Set(fresh));
+        return markSeen(fresh);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [open, markSeen]);
+
+  const unseen = liveAlerts.filter((alert) => alert.new).length;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative h-9 w-9" aria-label="Notifications">
           <Bell className="h-4 w-4" />
-          {liveAlerts.length > 0 && (
+          {unseen > 0 && (
             <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold leading-none text-destructive-foreground">
-              {liveAlerts.length > 9 ? '9+' : liveAlerts.length}
+              {unseen > 9 ? '9+' : unseen}
             </span>
           )}
         </Button>
@@ -106,12 +146,12 @@ export function NotificationBell() {
                         className="flex min-w-0 flex-1 gap-3 px-4 py-3 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"
                       >
                         {LIVE_ALERT_ICON[alert.severity]}
-                        <AlertText alert={alert} />
+                        <AlertText alert={alert} isNew={shownAsNew.has(alert.key)} />
                       </Link>
                     ) : (
                       <div className="flex min-w-0 flex-1 gap-3 px-4 py-3">
                         {LIVE_ALERT_ICON[alert.severity]}
-                        <AlertText alert={alert} />
+                        <AlertText alert={alert} isNew={shownAsNew.has(alert.key)} />
                       </div>
                     )}
                   </li>

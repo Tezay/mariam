@@ -196,6 +196,11 @@ class TestItemsAndSubstitutes:
             f'{path}/menus/{_day()}/items/{item_id}', json={'is_out_of_stock': True}, headers=headers
         )
         assert res.get_json()['is_out_of_stock'] is True
+        assert res.get_json()['out_of_stock_at'] is not None
+        back = client.patch(
+            f'{path}/menus/{_day()}/items/{item_id}', json={'is_out_of_stock': False}, headers=headers
+        )
+        assert back.get_json()['out_of_stock_at'] is None
         missing = client.patch(
             f'{path}/menus/{_day()}/items/{item_id + 1}', json={'is_out_of_stock': True}, headers=headers
         )

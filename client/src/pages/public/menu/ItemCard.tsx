@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MenuItemData } from '../menu-types';
 import type { CategoryColor } from '@/lib/category-colors';
 import { TagIcon } from '@/components/TagIcon';
+import { formatParisTime } from '@/lib/date-utils';
 
 const TAG_ICON_COLOR: Record<string, { text: string; bg: string }> = {
   green: { text: 'text-green-600', bg: 'bg-green-50' },
@@ -24,10 +25,10 @@ interface ItemCardProps {
   onTap: () => void;
 }
 
-function StockBubble() {
+function StockBubble({ since }: { since?: string | null }) {
   return (
     <span className="absolute left-3 top-0 z-30 -translate-y-1/2 whitespace-nowrap rounded-full bg-red-500 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
-      Rupture
+      {since ? `Épuisé depuis ${formatParisTime(new Date(since))}` : 'Épuisé'}
     </span>
   );
 }
@@ -128,7 +129,7 @@ export function ItemCard({
               borderBottom: `4px solid ${categoryColor.border}`,
             }}
           >
-            {isOutOfStock && <StockBubble />}
+            {isOutOfStock && <StockBubble since={item.out_of_stock_at} />}
             {isNew && <NewBubble />}
             <p
               className={`line-clamp-2 text-base font-bold leading-snug lg:text-[17px] ${isOutOfStock ? 'line-through opacity-60' : ''}`}
@@ -170,7 +171,7 @@ export function ItemCard({
           paddingBottom: '10px',
         }}
       >
-        {isOutOfStock && <StockBubble />}
+        {isOutOfStock && <StockBubble since={item.out_of_stock_at} />}
         {isNew && <NewBubble />}
         <p
           className={`line-clamp-1 w-full text-sm font-bold leading-tight lg:text-[15px] ${isOutOfStock ? 'line-through opacity-60' : ''}`}

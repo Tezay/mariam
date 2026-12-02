@@ -161,9 +161,10 @@ function failureMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Erreur inconnue';
 }
 
-async function getExistingSubscription(site: SiteRef): Promise<PushSubscription | null> {
+/** This browser's subscription under `scope`, if it has one. */
+export async function browserSubscription(scope: string): Promise<PushSubscription | null> {
   if (!isPushSupported()) return null;
-  const reg = await getRegistration(orgScope(site.org));
+  const reg = await getRegistration(scope);
   if (!reg) return null;
   try {
     return await reg.pushManager.getSubscription();
@@ -172,46 +173,51 @@ async function getExistingSubscription(site: SiteRef): Promise<PushSubscription 
   }
 }
 
+function getExistingSubscription(site: SiteRef): Promise<PushSubscription | null> {
+  return browserSubscription(orgScope(site.org));
+}
+
+/** Asks the permission and subscribes the worker of `scope`; throws a message to show. */
+export async function subscribeBrowser(scope: string): Promise<PushSubscription> {
+  if (!isPushSupported()) {
+    throw new Error('Votre navigateur ne supporte pas les notifications push.');
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    throw new Error(
+      'Vous avez refusé les notifications. Vous pouvez les réactiver dans les paramètres de votre navigateur.'
+    );
+  }
+
+  const vapidKey = await getVapidPublicKey();
+  const registration = await awaitReadyRegistration(scope);
+
+  try {
+    return await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(vapidKey),
+    });
+  } catch (pushErr) {
+    console.error('pushManager.subscribe() failed:', pushErr);
+    throw new Error(humanizePushSubscribeError(pushErr, true), { cause: pushErr });
+  }
+}
+
+export function subscriptionKeys(subscription: PushSubscription) {
+  const { keys } = subscription.toJSON();
+  return { p256dh: keys?.p256dh ?? '', auth: keys?.auth ?? '' };
+}
+
 export async function subscribeToPush(
   preferences: NotificationPreferences,
   site: SiteRef
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    if (!isPushSupported()) {
-      return {
-        success: false,
-        error: 'Votre navigateur ne supporte pas les notifications push.',
-      };
-    }
-
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-      return {
-        success: false,
-        error:
-          'Vous avez refusé les notifications. Vous pouvez les réactiver dans les paramètres de votre navigateur.',
-      };
-    }
-
-    const vapidKey = await getVapidPublicKey();
-
-    const registration = await awaitReadyRegistration(orgScope(site.org));
-
-    let subscription: PushSubscription;
-    try {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
-      });
-    } catch (pushErr) {
-      console.error('pushManager.subscribe() failed:', pushErr);
-      return { success: false, error: humanizePushSubscribeError(pushErr, true) };
-    }
-
-    const { keys } = subscription.toJSON();
+    const subscription = await subscribeBrowser(orgScope(site.org));
     await pushSubscriptionsApi.put(site, {
       endpoint: subscription.endpoint,
-      keys: { p256dh: keys?.p256dh ?? '', auth: keys?.auth ?? '' },
+      keys: subscriptionKeys(subscription),
       platform: detectPlatform(),
       ...preferences,
     });

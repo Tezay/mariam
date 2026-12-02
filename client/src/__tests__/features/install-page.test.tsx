@@ -39,9 +39,10 @@ describe('the install page', () => {
     expect(screen.getByRole('heading', { name: 'Installez Mariam - Gestion' })).toBeDefined();
   });
 
-  it('says when this browser cannot install it', () => {
+  it('tells a site team what the app does on its phone', () => {
     open('/admin/install');
 
-    expect(screen.getByText(/ouvrez cette page dans Chrome, Edge ou Safari/)).toBeDefined();
+    expect(screen.getByText('Les ruptures, depuis la salle')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Passer' })).toBeDefined();
   });
 });

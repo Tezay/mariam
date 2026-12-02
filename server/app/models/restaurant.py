@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from ..data.taxonomy import DEFAULT_ENABLED_CERT_IDS, DEFAULT_ENABLED_TAG_IDS
 from ..extensions import db
-from ..services.menu_window import DAYS_AHEAD, DAYS_BACK
+from ..services.menu_window import DAYS_AHEAD, DAYS_BACK, REMINDER_HOUR
 from ..utils.time import utc_now_naive
 from .taxonomy import (
     Certification,
@@ -58,6 +58,10 @@ class Restaurant(db.Model):
     )
     menu_days_back = db.Column(
         db.Integer, nullable=False, default=DAYS_BACK, server_default=str(DAYS_BACK)
+    )
+    # Paris hour from which the team is reminded of tomorrow's unpublished menu.
+    menu_reminder_hour = db.Column(
+        db.Integer, nullable=False, default=REMINDER_HOUR, server_default=str(REMINDER_HOUR)
     )
 
     email = db.Column(db.String(150), nullable=True)

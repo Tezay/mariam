@@ -44,6 +44,7 @@ function formOf(site: Site): RestaurantFormState {
     voteEnabled: site.vote_enabled,
     voteCategoryIds: site.vote_category_ids ?? [],
     voteIconPreset: site.vote_icon_preset,
+    menuReminderHour: site.menu_reminder_hour ?? 15,
   };
 }
 
@@ -81,6 +82,7 @@ export function useSettingsState() {
   const [voteEnabled, setVoteEnabled] = useState(true);
   const [voteCategoryIds, setVoteCategoryIds] = useState<number[]>([]);
   const [voteIconPreset, setVoteIconPreset] = useState(DEFAULT_PRESET_ID);
+  const [menuReminderHour, setMenuReminderHour] = useState(15);
   const [calendarSettings, setCalendarSettings] = useState<CalendarSettings | null>(null);
 
   // State, not a ref: `hasChanges` is derived from these, and a ref mutation
@@ -109,6 +111,7 @@ export function useSettingsState() {
     voteEnabled,
     voteCategoryIds,
     voteIconPreset,
+    menuReminderHour,
   };
   const restaurantSnapshot = serializeRestaurantState(restaurantState);
   const calendarSnapshot = JSON.stringify(calendarSettings);
@@ -141,6 +144,7 @@ export function useSettingsState() {
     setVoteEnabled(form.voteEnabled);
     setVoteCategoryIds(form.voteCategoryIds);
     setVoteIconPreset(form.voteIconPreset);
+    setMenuReminderHour(form.menuReminderHour);
   }, []);
 
   useEffect(() => {
@@ -213,6 +217,7 @@ export function useSettingsState() {
               vote_enabled: voteEnabled,
               vote_category_ids: voteCategoryIds,
               vote_icon_preset: voteIconPreset,
+              menu_reminder_hour: menuReminderHour,
             })
           );
           applyForm(form);
@@ -263,6 +268,7 @@ export function useSettingsState() {
     voteEnabled,
     voteCategoryIds,
     voteIconPreset,
+    menuReminderHour,
     calendarSettings,
     restaurantSnapshot,
     calendarSnapshot,
@@ -280,6 +286,8 @@ export function useSettingsState() {
     setNameError,
     serviceDays,
     setServiceDays,
+    menuReminderHour,
+    setMenuReminderHour,
     serviceHours,
     setServiceHours,
     sameHoursForAll,

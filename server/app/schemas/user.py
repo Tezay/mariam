@@ -9,6 +9,7 @@ from .common import (
     RequestSchema,
 )
 from .members import AccountFieldsSchema, MemberSiteSchema
+from .notifications import PushKeysSchema, push_service
 
 
 class AccountSiteSchema(MemberSiteSchema):
@@ -72,10 +73,20 @@ class AlertSchema(Schema):
     body = fields.Str(required=True)
     severity = fields.Str(required=True, validate=validate.OneOf(['info', 'warning', 'error']))
     sites = fields.List(fields.Nested(NamedRefSchema), required=True)
+    new = fields.Bool(required=True, metadata={'description': 'Not yet seen by the account'})
 
 
 class AlertListSchema(Schema):
     items = fields.List(fields.Nested(AlertSchema), required=True)
+
+
+class AlertsSeenInputSchema(RequestSchema):
+    keys = fields.List(
+        fields.Str(validate=validate.Length(max=100)),
+        required=True,
+        validate=validate.Length(max=50),
+        metadata={'description': 'Alerts the account has now seen; keys no longer live are ignored'},
+    )
 
 
 class PasskeySchema(Schema):
@@ -168,3 +179,19 @@ class PasswordChangeSchema(RequestSchema):
 
 class InvitationAcceptSchema(RequestSchema):
     token = fields.Str(required=True, validate=validate.Length(min=1, max=128))
+
+
+class PushDeviceInputSchema(RequestSchema):
+    endpoint = fields.Str(required=True, validate=push_service)
+    keys = fields.Nested(PushKeysSchema, required=True)
+
+
+class PushDeviceSchema(Schema):
+    id = fields.Str(required=True, metadata={'description': "SHA-256 of the endpoint, in base64url"})
+    device_name = fields.Str(required=True)
+    created_at = fields.DateTime(required=True)
+    last_notified_at = fields.DateTime(required=True, allow_none=True)
+
+
+class PushDeviceListSchema(Schema):
+    items = fields.List(fields.Nested(PushDeviceSchema), required=True)

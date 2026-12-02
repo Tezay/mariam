@@ -10,7 +10,7 @@ from ..data.site_profile import (
     SERVICES,
 )
 from ..models.menu_vote import VOTE_ICON_PRESETS
-from ..services.menu_window import DAYS_AHEAD_MAX, DAYS_BACK_MAX
+from ..services.menu_window import DAYS_AHEAD_MAX, DAYS_BACK_MAX, REMINDER_HOURS
 from .common import FileUploadSchema, HttpsUrl, PlainText, RequestSchema, SiteName
 from .public import PublicSitePhotoSchema, PublicSiteSchema
 
@@ -44,6 +44,9 @@ class SiteSchema(PublicSiteSchema):
     )
     menu_days_back = fields.Int(
         metadata={'description': f'{EDITORS}: how many days back `menu_window` reaches'}
+    )
+    menu_reminder_hour = fields.Int(
+        metadata={'description': f"{EDITORS}: Paris hour of the reminder of tomorrow's menu"}
     )
 
 
@@ -115,6 +118,9 @@ class SitePatchSchema(Schema):
     )
     menu_days_ahead = fields.Int(validate=validate.Range(min=0, max=DAYS_AHEAD_MAX))
     menu_days_back = fields.Int(validate=validate.Range(min=0, max=DAYS_BACK_MAX))
+    menu_reminder_hour = fields.Int(
+        validate=validate.Range(min=REMINDER_HOURS.start, max=REMINDER_HOURS.stop - 1)
+    )
     service_days = fields.List(
         fields.Int(validate=validate.Range(min=0, max=6)), metadata={'description': "0 is Monday"}
     )

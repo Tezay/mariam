@@ -17,6 +17,7 @@ export interface MenuItemData {
   category_id?: number;
   dish?: PublicDish;
   is_out_of_stock?: boolean;
+  out_of_stock_at?: string | null;
   order?: number;
 }
 

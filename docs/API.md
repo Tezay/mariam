@@ -255,8 +255,12 @@ neither cannot confirm (`403 second_factor_required`).
 | `GET` | `U` | The account: `sites` with its role on each and their organization, `organizations` it supervises |
 | `PATCH` | `U` | Display name or sign-in address (*confirmed*); the account |
 | `GET`, `PATCH` | `U/ui-preferences` | Interface state carried by the account: the guided tours already seen |
-| `GET`, `PATCH` | `U/notification-preferences` | Which alerts the account sees, and when its weekly email lands |
-| `GET` | `U/alerts` | The account's active alerts, computed now |
+| `GET`, `PATCH` | `U/notification-preferences` | Which alerts the account also receives as notifications, and when its weekly email lands |
+| `GET` | `U/alerts` | The account's active alerts, computed now, each `new` until seen |
+| `POST` | `U/alerts/seen` | `{keys}`: these alerts are seen, on every device of the account; `204` |
+| `GET` | `U/push-devices` | The browsers where the account receives its alerts |
+| `POST` | `U/push-devices` | `{endpoint, keys}`: this browser receives them; `201`. `409 device_limit` past 10 |
+| `DELETE` | `U/push-devices/{device_id}` | `204`; `404 push_device_not_found` |
 | `POST` | `U/invitations` | Accept an invitation's `token` with this account: it gains the site and its role, or the supervision; `201`, the account. `409 already_member`, `410 link_expired` |
 | `GET` | `U/passkeys` | The account's passkeys, with `rp_id` and the account as they know it (`user`) |
 | `POST` | `U/passkeys/options` | Creation options and a `challenge_token` (*confirmed once enrolled*); `this_device` for this device's own authenticator |
@@ -295,7 +299,7 @@ code can be tried again with the same token.
 stands for the second factor an account has: an account protected by a passkey only answers
 `403 passkey_required` to the first proof.
 
-**Alerts.** In-app alerts, computed on the fly: nothing is stored.
+**Alerts.** In-app alerts, computed on the fly: nothing is stored but the keys the account has seen.
 
 - They cover the sites the account may read: its own for a site's team, every site of its
   organization for a supervisor. Beyond one site, each rule answers as one entry naming its
@@ -303,8 +307,16 @@ stands for the second factor an account has: an account protected by a passkey o
 - Each rule names the accounts it is for. A site team gets: unpublished menu, service open
   without a menu, tomorrow's menu missing, traffic drop, low satisfaction, vote anomaly and
   upcoming holiday. A supervisor gets: service open without a menu, traffic drop, low
-  satisfaction, vote anomaly and inactive site. Each is switched by its own preference key,
-  all on by default; the thresholds are environment variables (`ALERT_*`).
+  satisfaction, vote anomaly and inactive site. The bell and the weekly email show them all;
+  the thresholds are environment variables (`ALERT_*`).
+- Tomorrow's menu is missing from the site's `menu_reminder_hour` (12 to 20, 15 by default).
+- An alert is `new` until the account marks it seen. `U/alerts/seen` keeps only the keys of
+  alerts still live, and ignores the others.
+- Each rule's preference key says whether it is also pushed to the account's browsers
+  (`U/push-devices`); all are on by default. An alert goes out once, between 8:00 and 21:00
+  Paris time; low satisfaction and an inactive site, restated each day, once a week at most.
+  A browser serves one account: the last that adds it takes it from the one before. The
+  endpoint follows the rule of the visitors' subscriptions.
 - `PATCH U/notification-preferences` takes the keys to change and validates them: switches
   are booleans, `holiday_alert_days_before` runs from 1 to 30. Anything else answers `422`
   and stores nothing.
@@ -402,7 +414,7 @@ Below, `S` stands for `/v1/orgs/{org}/sites/{site}`.
 | `DELETE` | `S/menus/{date}` | Delete the menu and its items |
 | `POST` | `S/menus/{date}/publish` | Publish; `409 menu_empty` without items |
 | `POST` | `S/menus/{date}/unpublish` | Back to draft; `409 menu_not_published` for a draft |
-| `PATCH` | `S/menus/{date}/items/{item_id}` | Mark an item out of stock (`is_out_of_stock`) |
+| `PATCH` | `S/menus/{date}/items/{item_id}` | Mark an item out of stock (`is_out_of_stock`); `out_of_stock_at` records when |
 | `PUT` | `S/menus/{date}/substitutions/{category_id}` | The dishes offered when one of the category runs out: `dish_ids`, three at most, from the site's catalog |
 
 A menu is one tree, `categories`, each holding its `items` or its `subcategories`. An item of
@@ -622,8 +634,8 @@ Notes:
 ## Site settings
 
 A site's settings are its page: `GET S` serves the public fields to anyone. The site's
-editors also read `vote_category_ids`, `menu_days_ahead`, `menu_days_back` and the `id` of
-each photo. Changing them requires the `admin` role on the site; a supervisor reads but never
+editors also read `vote_category_ids`, `menu_days_ahead`, `menu_days_back`,
+`menu_reminder_hour` and the `id` of each photo. Changing them requires the `admin` role on the site; a supervisor reads but never
 writes.
 
 | Method | Route | Description |
@@ -665,6 +677,8 @@ Every value has its rule, refused with `422` otherwise:
   - The other kinds (`izly`, `instagram`, `facebook`, `linkedin`, `x`, `tiktok`, `youtube`)
     lead to their own domain, carry no label, and appear once at most.
 - **Menu window:** `menu_days_ahead` from 0 to 28, `menu_days_back` from 0 to 90.
+- **Reminder:** `menu_reminder_hour`, the Paris hour from which tomorrow's missing menu is an
+  alert, from 12 to 20.
 - **Service capacity:** `service_capacity`, the meals the team can serve in one service, from 1
   to 10 000, or `null`.
 - **EGalim declaration:** the percent of a year's food purchases, by value, from 0 to 100 to the

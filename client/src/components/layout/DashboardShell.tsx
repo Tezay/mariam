@@ -5,7 +5,7 @@
  * dashboards cannot drift apart; callers only supply their nav and options.
  */
 import { Suspense, type ReactNode } from 'react';
-import { Outlet, NavLink } from 'react-router';
+import { Outlet, NavLink, useLocation } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -14,6 +14,7 @@ import { PlaceSwitcher } from '@/components/layout/PlaceSwitcher';
 import { Topbar, type PageTitleMap } from '@/components/layout/Topbar';
 import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PushOffer } from '@/features/notifications/PushOffer';
 import { cn } from '@/lib/utils';
 
 export interface DashboardShellProps {
@@ -26,7 +27,7 @@ export interface DashboardShellProps {
   showSearch?: boolean;
   showNotifications?: boolean;
   accountPath: string;
-  /** Rendered between the top bar and the page. */
+  /** Rendered between the top bar and the page; without one, the offer of notifications. */
   banner?: ReactNode;
   /** Omit so a page can manage its own padding. */
   contentClassName?: string;
@@ -170,6 +171,7 @@ function DashboardShellContent({
   contentClassName,
 }: DashboardShellProps) {
   const { isMobileOpen, setMobileOpen, immersive } = useSidebar();
+  const { pathname } = useLocation();
 
   const bottomNavItems = bottomNavPaths
     ? navItems.filter((item) => bottomNavPaths.includes(item.to))
@@ -188,7 +190,7 @@ function DashboardShellContent({
             showNotifications={showNotifications}
             accountPath={accountPath}
           />
-          {banner}
+          {banner ?? (pathname !== accountPath && <PushOffer />)}
           <main
             className={cn(
               'flex-1 overflow-auto',

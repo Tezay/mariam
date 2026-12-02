@@ -94,8 +94,8 @@ def no_ambient_redis(monkeypatch):
     local instance would otherwise leak state between tests and across runs.
     A suite that needs Redis substitutes its own double.
     """
-    from app.services import analytics_stats, redis_client, telemetry
-    for module in (redis_client, analytics_stats, telemetry):
+    from app.services import account_push, analytics_stats, redis_client, telemetry
+    for module in (redis_client, account_push, analytics_stats, telemetry):
         monkeypatch.setattr(module, 'get_redis', lambda: None)
 
 

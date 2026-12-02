@@ -166,7 +166,7 @@ function TvDishRow({ entry }: { entry: TvDish }) {
       </span>
       {entry.out ? (
         <span className="shrink-0 font-semibold text-site-soon" style={{ fontSize: level('tag') }}>
-          Rupture
+          Épuisé
         </span>
       ) : (
         tags.length + certifications.length > 0 && (
