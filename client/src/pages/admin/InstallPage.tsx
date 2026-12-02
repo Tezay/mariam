@@ -6,7 +6,7 @@ import { authApi } from '@/lib/api/auth';
 import { needsSecuritySetup } from '@/hooks/useSecurityOnboarding';
 import { markInstallSeen } from '@/hooks/usePwaOnboarding';
 import { useIdentityConfirmed, useStepUp } from '@/hooks/useStepUp';
-import { detectPlatform, type InstallMethod } from '@/lib/app-install';
+import { detectPlatform } from '@/lib/app-install';
 import { dashboardApp, type DashboardApp } from '@/lib/app-manifest';
 import { installPath } from '@/lib/dashboard-routes';
 import { useInstallMethod, usePwaInstall } from '@/contexts/PwaInstallContext';
@@ -14,12 +14,13 @@ import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import {
   Smartphone,
-  Monitor,
+  BellRing,
+  PackageX,
+  Zap,
   RefreshCw,
   CheckCircle,
   Copy,
   Check,
-  ArrowRight,
   Share,
   Ellipsis,
   EllipsisVertical,
@@ -27,15 +28,11 @@ import {
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 
-function SkipButton({ label, onClick }: { label?: string; onClick: () => void }) {
+function SkipButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-1 text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
-    >
-      {label ?? 'Installer plus tard'}
-      <ArrowRight className="h-3.5 w-3.5" />
-    </button>
+    <Button variant="outline" onClick={onClick}>
+      Passer
+    </Button>
   );
 }
 
@@ -58,7 +55,7 @@ function IosInstructions({ app, onDone }: { app: DashboardApp; onDone: () => voi
     <div className="w-full max-w-2xl space-y-6 rounded-lg border border-border bg-card p-8 shadow-lg">
       <IconHeader
         title={`Installez ${app.name}`}
-        subtitle="Ouvrez-la directement depuis votre écran d'accueil."
+        subtitle="Ouvrez-la depuis votre écran d'accueil et recevez les alertes en notification."
       />
 
       {method === 'open-in-safari' && (
@@ -131,7 +128,7 @@ function AndroidInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
     <div className="w-full max-w-sm space-y-6 rounded-lg border border-border bg-card p-8 shadow-lg">
       <IconHeader
         title={`Installez ${app.name}`}
-        subtitle="Ouvrez-la directement depuis votre écran d'accueil."
+        subtitle="Ouvrez-la depuis votre écran d'accueil et recevez les alertes en notification."
       />
 
       <div className="flex flex-col gap-3">
@@ -189,52 +186,6 @@ function AndroidInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
         <SkipButton onClick={onDone} />
       </div>
     </div>
-  );
-}
-
-function computerGuide(method: InstallMethod) {
-  switch (method) {
-    case 'installed':
-      return <>L'application est installée sur cet ordinateur.</>;
-    case 'dock':
-      return (
-        <>
-          Dans la barre des menus, choisissez <strong>Fichier</strong>, puis{' '}
-          <strong>Ajouter au Dock</strong>.
-        </>
-      );
-    case 'browser-menu':
-      return (
-        <>
-          Cliquez sur l'icône d'installation à droite de la barre d'adresse. Si l'application est
-          déjà installée, ouvrez-la depuis le Dock (Mac) ou le menu Démarrer (Windows).
-        </>
-      );
-    default:
-      return (
-        <>
-          Ce navigateur n'installe pas d'application : ouvrez cette page dans Chrome, Edge ou Safari
-          pour l'installer.
-        </>
-      );
-  }
-}
-
-function ComputerInstall({ onDone }: { onDone: () => void }) {
-  const method = useInstallMethod();
-  const { triggerInstall } = usePwaInstall();
-
-  const install = async () => {
-    if ((await triggerInstall()) === 'accepted') onDone();
-  };
-
-  return method === 'offer' ? (
-    <Button variant="outline" className="w-full gap-2" onClick={install}>
-      <Monitor className="h-4 w-4" />
-      Installer sur cet ordinateur
-    </Button>
-  ) : (
-    <p className="text-sm text-muted-foreground">{computerGuide(method)}</p>
   );
 }
 
@@ -316,91 +267,141 @@ function DesktopInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const supervision = app.prefix === '/org';
+  const benefits = [
+    {
+      icon: BellRing,
+      title: 'Les alertes, sur votre téléphone',
+      text: supervision
+        ? 'Un site en service sans menu ? Vous le savez tout de suite.'
+        : 'Menu de demain pas prêt, service sans menu : vous êtes prévenu à temps.',
+    },
+    ...(supervision
+      ? []
+      : [
+          {
+            icon: PackageX,
+            title: 'Les ruptures, depuis la salle',
+            text: 'Un plat épuisé se signale en plein service.',
+          },
+        ]),
+    {
+      icon: Zap,
+      title: 'Ouvert en un geste',
+      text: "Directement depuis l'écran d'accueil.",
+    },
+  ];
+
   return (
-    <div className="w-full max-w-2xl space-y-6 rounded-lg border border-border bg-card p-8 shadow-lg">
-      <IconHeader
-        title={`Installez ${app.name}`}
-        subtitle="Sur votre téléphone ou sur cet ordinateur, pour l'ouvrir sans passer par le navigateur."
-      />
-
-      <h3 className="text-sm font-semibold text-foreground">Sur votre téléphone</h3>
-
-      <div className="flex flex-col items-center gap-3">
-        {asksConfirmation ? (
-          <div className="flex max-w-xs flex-col items-center gap-3 rounded-xl border border-border bg-muted/40 p-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              Ce code ouvre votre session sur un autre appareil. Confirmez votre identité pour
-              l'afficher.
+    <div className="w-full max-w-3xl rounded-xl border border-border bg-card p-6 shadow-lg sm:p-8">
+      <div className="grid items-center gap-8 sm:grid-cols-[1fr_auto]">
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-xl font-semibold text-foreground">Installez {app.name}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Sur votre téléphone, Mariam vous suit jusqu'en salle.
             </p>
-            <Button size="sm" onClick={showQrCode}>
-              Afficher le QR code
+          </div>
+          <ul className="space-y-4">
+            {benefits.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-medium text-foreground">{title}</p>
+                  <p className="text-sm text-muted-foreground">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex flex-col items-center gap-3">
+          <div className="relative h-[372px] w-[180px] rounded-[2.5rem] bg-zinc-900 p-[7px] shadow-xl ring-1 ring-zinc-700 dark:ring-zinc-600">
+            <span className="absolute -left-[3px] top-24 h-10 w-[3px] rounded-l bg-zinc-700" />
+            <span className="absolute -right-[3px] top-28 h-14 w-[3px] rounded-r bg-zinc-700" />
+            <div className="relative flex h-full flex-col items-center overflow-hidden rounded-[2.1rem] bg-gradient-to-b from-primary/25 via-background to-background px-2.5 pt-3">
+              <span className="h-[18px] w-16 rounded-full bg-zinc-900" />
+              <div
+                aria-hidden="true"
+                className="mt-4 flex w-full items-center gap-2 rounded-2xl bg-card/90 px-2.5 py-2 shadow-md ring-1 ring-border motion-safe:duration-700 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-3"
+              >
+                <BellRing className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold leading-tight text-foreground">
+                    {supervision ? 'Service sans menu' : 'Menu de demain non préparé'}
+                  </p>
+                  <p className="text-[9px] leading-tight text-muted-foreground">
+                    Mariam · maintenant
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-1 flex-col items-center justify-center gap-2">
+                {asksConfirmation ? (
+                  <div className="flex flex-col items-center gap-2 px-1 text-center">
+                    <p className="text-[11px] text-muted-foreground">
+                      Ce code ouvre votre session sur votre téléphone.
+                    </p>
+                    <Button size="sm" onClick={showQrCode}>
+                      Afficher
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="relative rounded-xl bg-white p-2 shadow-sm">
+                    {isGenerating || !qrUrl ? (
+                      <div className="flex h-[132px] w-[132px] items-center justify-center">
+                        <Spinner className="size-6 text-primary" />
+                      </div>
+                    ) : (
+                      <QRCodeSVG
+                        value={qrUrl}
+                        size={132}
+                        bgColor="#ffffff"
+                        fgColor="#093EAA"
+                        level="M"
+                      />
+                    )}
+                    {expired && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-background/90">
+                        <p className="text-xs font-medium">Code expiré</p>
+                        <Button size="sm" variant="outline" onClick={showQrCode} className="gap-1">
+                          <RefreshCw className="h-3 w-3" /> Régénérer
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {qrUrl && !expired && !asksConfirmation && (
+                  <p className="text-[10px] text-muted-foreground">
+                    Expire dans{' '}
+                    <span className="font-mono">
+                      {mm}:{ss}
+                    </span>
+                  </p>
+                )}
+              </div>
+              <span className="mb-2 h-1 w-16 rounded-full bg-foreground/40" />
+            </div>
+          </div>
+          {qrUrl && !expired && !asksConfirmation && (
+            <Button variant="outline" size="sm" onClick={handleCopy} className="gap-1.5">
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-green-500" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              {copied ? 'Lien copié' : 'Copier le lien'}
             </Button>
-          </div>
-        ) : (
-          <div className="relative rounded-xl border-2 border-primary/20 bg-white p-4">
-            {isGenerating || !qrUrl ? (
-              <div className="flex h-48 w-48 items-center justify-center">
-                <Spinner className="size-8 text-primary" />
-              </div>
-            ) : (
-              <QRCodeSVG value={qrUrl} size={192} bgColor="#ffffff" fgColor="#093EAA" level="M" />
-            )}
-            {expired && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-background/90">
-                <p className="text-sm font-medium">Code expiré</p>
-                <Button size="sm" variant="outline" onClick={showQrCode} className="gap-1">
-                  <RefreshCw className="h-3 w-3" /> Régénérer
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {!expired && !asksConfirmation && transferToken && (
-          <p className="text-xs text-muted-foreground">
-            Expire dans{' '}
-            <span className="font-mono font-medium">
-              {mm}:{ss}
-            </span>
-          </p>
-        )}
-
-        {qrUrl && !expired && !asksConfirmation && (
-          <button
-            onClick={handleCopy}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
-            {copied ? 'Lien copié !' : 'Copier le lien'}
-          </button>
-        )}
+          )}
+        </div>
       </div>
 
-      <div className="space-y-2 rounded-lg border bg-muted/40 p-4">
-        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-foreground/70">
-          Comment ça marche
+      <div className="mt-6 flex items-center justify-between gap-4 border-t pt-4">
+        <p className="text-sm text-muted-foreground">
+          Scannez avec l'appareil photo, puis laissez-vous guider.
         </p>
-        <div className="flex items-start gap-2 text-sm text-muted-foreground">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-            1
-          </span>
-          <span>Ouvrez l'appareil photo de votre téléphone et pointez-le vers ce code</span>
-        </div>
-        <div className="flex items-start gap-2 text-sm text-muted-foreground">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-            2
-          </span>
-          <span>Vous serez connecté automatiquement et guidé pour installer l'application</span>
-        </div>
-      </div>
-
-      <div className="space-y-3 border-t pt-4">
-        <h3 className="text-sm font-semibold text-foreground">Sur cet ordinateur</h3>
-        <ComputerInstall onDone={onDone} />
-      </div>
-
-      <div className="flex justify-center border-t pt-4">
-        <SkipButton label="Continuer sans installer" onClick={onDone} />
+        <SkipButton onClick={onDone} />
       </div>
     </div>
   );
@@ -436,8 +437,8 @@ export function InstallPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 px-6 py-12">
-      <Logo className="h-20 w-auto" />
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 py-8">
+      <Logo className="h-16 w-auto" />
 
       {platform === 'ios' && <IosInstructions app={app} onDone={handleDone} />}
       {platform === 'android' && <AndroidInstructions app={app} onDone={handleDone} />}

@@ -34,7 +34,7 @@ const GROUPS: { title: string; rules: Rule[] }[] = [
       {
         key: 'notify_menu_tomorrow',
         label: 'Menu de demain non préparé',
-        hint: 'À partir de 16 h.',
+        hint: "À partir de l'heure choisie dans les réglages du restaurant.",
         only: 'site',
       },
     ],
@@ -85,6 +85,7 @@ function Row({
   checked,
   onChange,
   status,
+  disabled = false,
   children,
 }: {
   label: string;
@@ -92,6 +93,7 @@ function Row({
   checked: boolean;
   onChange: (value: boolean) => void;
   status?: 'saving' | 'saved';
+  disabled?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -104,41 +106,57 @@ function Row({
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
       {children}
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+      <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={label} />
     </div>
   );
 }
 
-export function NotificationPreferences({
+const GROUP_TITLE = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
+
+interface PreferencesProps {
+  prefs: NotifPreferences;
+  onChange: (patch: Partial<NotifPreferences>) => void;
+  /** Set where preferences save on change, which is the account page. */
+  saveState?: SaveState;
+}
+
+function statusReader(saveState?: SaveState) {
+  return (key: keyof NotifPreferences) => (saveState?.key === key ? saveState.state : undefined);
+}
+
+/** Which of the bell's alerts also go out as notifications: the bell itself shows them all. */
+export function PushPreferences({
   prefs,
   onChange,
   scopes,
   saveState,
-}: {
-  prefs: NotifPreferences;
-  onChange: (patch: Partial<NotifPreferences>) => void;
+  pushOn,
+}: PreferencesProps & {
   /** The rules shown: a site team's, a supervisor's, or both for an account that is both. */
   scopes: ('site' | 'org')[];
-  /** Set where preferences save on change, which is the account page. */
-  saveState?: SaveState;
+  /** Whether a browser of the account receives notifications; the switches wait for one. */
+  pushOn: boolean;
 }) {
-  const statusOf = (key: keyof NotifPreferences) =>
-    saveState?.key === key ? saveState.state : undefined;
+  const statusOf = statusReader(saveState);
   return (
     <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">
+        {pushOn
+          ? "Toutes les alertes s'affichent dans la cloche. Choisissez celles qui arrivent aussi en notification sur vos appareils."
+          : "Toutes les alertes s'affichent dans la cloche. Activez les notifications sur un appareil pour en recevoir aussi en dehors de Mariam."}
+      </p>
       {GROUPS.map((group) => {
         const rules = group.rules.filter((rule) => !rule.only || scopes.includes(rule.only));
         return (
           <div key={group.title} className="space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {group.title}
-            </p>
+            <p className={GROUP_TITLE}>{group.title}</p>
             {rules.map((rule) => (
               <Row
                 key={rule.key}
                 label={rule.label}
                 hint={rule.hint}
-                checked={Boolean(prefs[rule.key])}
+                checked={pushOn && Boolean(prefs[rule.key])}
+                disabled={!pushOn}
                 status={statusOf(rule.key)}
                 onChange={(value) => onChange({ [rule.key]: value })}
               />
@@ -149,12 +167,12 @@ export function NotificationPreferences({
 
       {scopes.includes('site') && (
         <div className="space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Jours fériés
-          </p>
+          <p className={GROUP_TITLE}>Jours fériés</p>
           <Row
-            label="Alerter si un jour férié approche"
-            checked={prefs.notify_holiday_approaching}
+            label="Un jour férié approche"
+            hint="Dans la cloche à partir du nombre de jours choisi."
+            checked={pushOn && prefs.notify_holiday_approaching}
+            disabled={!pushOn}
             status={statusOf('notify_holiday_approaching') ?? statusOf('holiday_alert_days_before')}
             onChange={(value) => onChange({ notify_holiday_approaching: value })}
           >
@@ -172,61 +190,63 @@ export function NotificationPreferences({
                     ),
                   })
                 }
-                disabled={!prefs.notify_holiday_approaching}
-                className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40"
+                aria-label="Jours avant le jour férié"
+                className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <span className="whitespace-nowrap text-xs text-muted-foreground">jours avant</span>
             </div>
           </Row>
         </div>
       )}
+    </div>
+  );
+}
 
-      <div className="space-y-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Email
-        </p>
-        <Row
-          label="Résumé hebdomadaire par email"
-          hint="Publication, fréquentation, satisfaction, plats de la semaine et alertes ouvertes."
-          checked={prefs.weekly_digest}
-          status={statusOf('weekly_digest') ?? statusOf('digest_day') ?? statusOf('digest_hour')}
-          onChange={(value) => onChange({ weekly_digest: value })}
-        />
-        {prefs.weekly_digest && (
-          <div className="ml-7 flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Envoi le</span>
-            <select
-              value={prefs.digest_day}
-              onChange={(event) => onChange({ digest_day: Number(event.target.value) })}
-              aria-label="Jour d'envoi"
-              className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
-            >
-              {DIGEST_DAYS.map((day, index) => (
-                <option key={day} value={index}>
-                  {day}
-                </option>
-              ))}
-            </select>
-            <span className="text-muted-foreground">à</span>
-            <select
-              value={prefs.digest_hour}
-              onChange={(event) => onChange({ digest_hour: Number(event.target.value) })}
-              aria-label="Heure d'envoi"
-              className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
-            >
-              {DIGEST_HOURS.map((hour) => (
-                <option key={hour} value={hour}>
-                  {String(hour).padStart(2, '0')}:00
-                </option>
-              ))}
-            </select>
-            <span className="text-xs text-muted-foreground">
-              heure de Paris. Le résumé porte toujours sur la dernière semaine complète, du lundi au
-              dimanche.
-            </span>
-          </div>
-        )}
-      </div>
+export function DigestPreferences({ prefs, onChange, saveState }: PreferencesProps) {
+  const statusOf = statusReader(saveState);
+  return (
+    <div className="space-y-4">
+      <Row
+        label="Résumé hebdomadaire par email"
+        hint="Publication, fréquentation, satisfaction, plats de la semaine et alertes ouvertes."
+        checked={prefs.weekly_digest}
+        status={statusOf('weekly_digest') ?? statusOf('digest_day') ?? statusOf('digest_hour')}
+        onChange={(value) => onChange({ weekly_digest: value })}
+      />
+      {prefs.weekly_digest && (
+        <div className="ml-7 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Envoi le</span>
+          <select
+            value={prefs.digest_day}
+            onChange={(event) => onChange({ digest_day: Number(event.target.value) })}
+            aria-label="Jour d'envoi"
+            className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
+          >
+            {DIGEST_DAYS.map((day, index) => (
+              <option key={day} value={index}>
+                {day}
+              </option>
+            ))}
+          </select>
+          <span className="text-muted-foreground">à</span>
+          <select
+            value={prefs.digest_hour}
+            onChange={(event) => onChange({ digest_hour: Number(event.target.value) })}
+            aria-label="Heure d'envoi"
+            className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
+          >
+            {DIGEST_HOURS.map((hour) => (
+              <option key={hour} value={hour}>
+                {String(hour).padStart(2, '0')}:00
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted-foreground">
+            heure de Paris. Le résumé porte toujours sur la dernière semaine complète, du lundi au
+            dimanche.
+          </span>
+        </div>
+      )}
     </div>
   );
 }

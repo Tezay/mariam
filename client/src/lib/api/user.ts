@@ -10,6 +10,7 @@ export type UiPreferences = Required<Schemas['UiPreferences']>;
 export type NotifPreferences = Required<Schemas['NotificationPreferences']>;
 export type Alert = Schemas['Alert'];
 export type Passkey = Schemas['Passkey'];
+export type PushDevice = Schemas['PushDevice'];
 export type PasskeyList = Schemas['PasskeyList'];
 export type TotpEnrolment = Schemas['TotpEnrolment'];
 export type WebAuthnOptions = Schemas['WebAuthnOptions'];
@@ -39,6 +40,22 @@ export const userApi = {
     (await api.patch('/user/notification-preferences', changes)).data,
 
   listAlerts: async (): Promise<Alert[]> => (await api.get('/user/alerts')).data.items,
+
+  markAlertsSeen: async (keys: string[]): Promise<void> => {
+    await api.post('/user/alerts/seen', { keys });
+  },
+
+  listPushDevices: async (): Promise<PushDevice[]> =>
+    (await api.get('/user/push-devices')).data.items,
+
+  addPushDevice: async (subscription: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }): Promise<PushDevice> => (await api.post('/user/push-devices', subscription)).data,
+
+  removePushDevice: async (id: string): Promise<void> => {
+    await api.delete(`/user/push-devices/${id}`);
+  },
 
   listPasskeys: async (): Promise<PasskeyList> => (await api.get('/user/passkeys')).data,
 

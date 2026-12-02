@@ -1607,7 +1607,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which alerts the account sees, and when its weekly email lands. */
+        /** Which alerts the account also receives as notifications, and when its weekly email lands. */
         get: {
             parameters: {
                 query?: never;
@@ -1698,6 +1698,46 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/user/alerts/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark alerts as seen, on every device of the account. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AlertsSeenInput"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2130,6 +2170,126 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/user/push-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The browsers where the account receives its alerts. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushDeviceList"];
+                    };
+                };
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
+        /** Receive the account's alerts in this browser, taking it from any other account. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PushDeviceInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushDevice"];
+                    };
+                };
+                /** @description `device_limit` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/user/push-devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop receiving the account's alerts in that browser. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    device_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description `push_device_not_found` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -7415,9 +7575,15 @@ export interface components {
             /** @enum {string} */
             severity: "info" | "warning" | "error";
             sites: components["schemas"]["NamedRef"][];
+            /** @description Not yet seen by the account */
+            new: boolean;
         };
         AlertList: {
             items: components["schemas"]["Alert"][];
+        };
+        AlertsSeenInput: {
+            /** @description Alerts the account has now seen; keys no longer live are ignored */
+            keys: string[];
         };
         InvitationAccept: {
             token: string;
@@ -7472,6 +7638,26 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        PushDevice: {
+            /** @description SHA-256 of the endpoint, in base64url */
+            id: string;
+            device_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_notified_at: string | null;
+        };
+        PushDeviceList: {
+            items: components["schemas"]["PushDevice"][];
+        };
+        PushKeys: {
+            p256dh: string;
+            auth: string;
+        };
+        PushDeviceInput: {
+            endpoint: string;
+            keys: components["schemas"]["PushKeys"];
+        };
         TotpEnrolment: {
             /** @description PNG data URI */
             qr_code: string;
@@ -7489,10 +7675,6 @@ export interface components {
         PushKey: {
             /** @description VAPID, for PushManager.subscribe */
             public_key: string;
-        };
-        PushKeys: {
-            p256dh: string;
-            auth: string;
         };
         PushSubscriptionInput: {
             notify_today_menu?: boolean;
@@ -8120,6 +8302,8 @@ export interface components {
             menu_days_ahead?: number;
             /** @description For the site's editors: how many days back `menu_window` reaches */
             menu_days_back?: number;
+            /** @description For the site's editors: Paris hour of the reminder of tomorrow's menu */
+            menu_reminder_hour?: number;
         };
         SiteLinkInput: {
             /** @enum {string} */
@@ -8156,6 +8340,7 @@ export interface components {
             links?: components["schemas"]["SiteLinkInput"][];
             menu_days_ahead?: number;
             menu_days_back?: number;
+            menu_reminder_hour?: number;
             /** @description 0 is Monday */
             service_days?: number[];
             /** @description Replaces every day's hours; a day left out has none */
@@ -8229,6 +8414,11 @@ export interface components {
             dish: components["schemas"]["PublicDish"];
             order: number;
             is_out_of_stock: boolean;
+            /**
+             * Format: date-time
+             * @description When it ran out, if it did
+             */
+            out_of_stock_at: string | null;
         };
         PublicCategory: {
             id: number;

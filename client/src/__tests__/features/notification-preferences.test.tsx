@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { NotificationPreferences } from '@/features/notifications/NotificationPreferences';
+import {
+  DigestPreferences,
+  PushPreferences,
+} from '@/features/notifications/NotificationPreferences';
 import type { NotifPreferences } from '@/lib/api/user';
 
 const PREFS: NotifPreferences = {
@@ -19,7 +22,7 @@ const PREFS: NotifPreferences = {
 };
 
 function switchesFor(...scopes: ('site' | 'org')[]): (string | null)[] {
-  render(<NotificationPreferences prefs={PREFS} scopes={scopes} onChange={() => {}} />);
+  render(<PushPreferences prefs={PREFS} scopes={scopes} onChange={() => {}} pushOn />);
   return screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'));
 }
 
@@ -32,8 +35,7 @@ describe('alert switches', () => {
       'Chute de fréquentation',
       'Satisfaction en baisse',
       'Votes suspects',
-      'Alerter si un jour férié approche',
-      'Résumé hebdomadaire par email',
+      'Un jour férié approche',
     ]);
   });
 
@@ -51,7 +53,21 @@ describe('alert switches', () => {
       'Satisfaction en baisse',
       'Votes suspects',
       'Site sans activité',
-      'Résumé hebdomadaire par email',
     ]);
+  });
+
+  it('waits for a device before any switch can be turned on', () => {
+    render(<PushPreferences prefs={PREFS} scopes={['site']} onChange={() => {}} pushOn={false} />);
+
+    const switches = screen.getAllByRole('switch');
+    expect(switches.every((toggle) => toggle.hasAttribute('disabled'))).toBe(true);
+    expect(switches.every((toggle) => toggle.getAttribute('aria-checked') === 'false')).toBe(true);
+    expect(screen.getByLabelText('Jours avant le jour férié').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('keeps the weekly email apart, whatever the devices', () => {
+    render(<DigestPreferences prefs={PREFS} onChange={() => {}} />);
+
+    expect(screen.getByRole('switch', { name: 'Résumé hebdomadaire par email' })).toBeDefined();
   });
 });

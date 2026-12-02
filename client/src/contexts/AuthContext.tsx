@@ -3,6 +3,7 @@ import { authApi } from '@/lib/api/auth';
 import { dropStoredTokens, hasSession, onSessionEnd } from '@/lib/api/session';
 import { userApi, type Account } from '@/lib/api/user';
 import { signalAcceptedPasskeys } from '@/lib/passkey-signals';
+import { disableThisDevice } from '@/lib/account-push';
 
 interface AuthContextType {
   user: Account | null;
@@ -51,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    // A shared computer must not keep receiving the alerts of whoever signed out.
+    await disableThisDevice();
     await authApi.logout();
     setUser(null);
   };

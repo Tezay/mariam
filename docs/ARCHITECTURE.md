@@ -198,11 +198,11 @@ Browser ──(1) subscribe──→ Backend ──(2) signed message──→ P
                           (3) delivery ─────────────────────────-─┘
 ```
 
-1. The visitor subscribes from the notifications panel of a site's page; the browser issues a
-   push endpoint. The backend accepts one only on a browser push service
+1. A visitor subscribes from the notifications panel of a site's page, a team member from
+   « Mon compte »; the browser issues a push endpoint. The backend accepts one only on a browser push service
    (`server/app/utils/push_endpoint.py`) and posts to no other host.
-2. The scheduler checks every minute what should go out, signs with the VAPID private key and
-   posts to the push service.
+2. The scheduler checks what should go out, every minute for the visitors and every quarter
+   hour for the accounts, signs with the VAPID private key and posts to the push service.
 3. The push service delivers to the device.
 4. The service worker receives the `push` event and displays the notification.
 
@@ -233,3 +233,10 @@ a page still running the previous build reloads when the new worker takes over.
 | Tomorrow's menu | Scheduler, at the user's chosen hour | `menu-tomorrow-{date}` |
 | Event, 7 days out | Scheduler | `event-{title}-7days` |
 | Event, next day | Scheduler | `event-{title}-tomorrow` |
+| An account's alert | Scheduler, once per alert, 8:00 to 21:00 | `{rule}_{date}`, the alert's key |
+
+The two audiences never share a subscription. A visitor's is anonymous, held by the worker of
+`/<org>/` (`push_subscriptions`); an account's belongs to it, held by the dashboard's worker
+of `/` (`account_push_subscriptions`). An account's notifications are the alerts of its bell
+it switched on: the job computes them, and a Redis key per account and alert keeps each from
+going out twice. Signing out removes the browser from the account.

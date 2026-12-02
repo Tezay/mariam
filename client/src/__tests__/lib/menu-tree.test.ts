@@ -9,6 +9,7 @@ function item(id: number, categoryId: number): MenuItem {
     dish: { id: id * 10, name: `Plat ${id}`, tags: [], certifications: [] },
     order: 0,
     is_out_of_stock: false,
+    out_of_stock_at: null,
   };
 }
 

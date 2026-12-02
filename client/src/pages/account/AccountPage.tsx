@@ -15,9 +15,11 @@ import { getApiErrorMessage } from '@/lib/api/errors';
 import { userApi, type NotifPreferences } from '@/lib/api/user';
 import { publicApi } from '@/lib/api/public';
 import {
-  NotificationPreferences,
+  DigestPreferences,
+  PushPreferences,
   type SaveState,
 } from '@/features/notifications/NotificationPreferences';
+import { DevicePush } from '@/features/notifications/DevicePush';
 import { notify } from '@/lib/toast';
 import { nowInstant } from '@/lib/date-utils';
 import { usePwaInstall } from '@/contexts/PwaInstallContext';
@@ -73,6 +75,7 @@ function NotificationSection() {
   ];
   const [prefs, setPrefs] = useState<NotifPreferences | null>(null);
   const [saveState, setSaveState] = useState<SaveState>(null);
+  const [pushOn, setPushOn] = useState(false);
 
   useEffect(() => {
     userApi
@@ -103,12 +106,20 @@ function NotificationSection() {
     <section className="space-y-3">
       <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
       <div className="rounded-xl border border-border bg-card p-4">
-        <NotificationPreferences
+        <DevicePush onDevicesChange={(count) => setPushOn(count > 0)} />
+      </div>
+      <div className="rounded-xl border border-border bg-card p-4">
+        <PushPreferences
           prefs={prefs}
           scopes={scopes}
           saveState={saveState}
           onChange={save}
+          pushOn={pushOn}
         />
+      </div>
+      <h2 className="pt-3 text-sm font-semibold text-foreground">Email</h2>
+      <div className="rounded-xl border border-border bg-card p-4">
+        <DigestPreferences prefs={prefs} saveState={saveState} onChange={save} />
       </div>
     </section>
   );

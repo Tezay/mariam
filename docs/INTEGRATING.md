@@ -7,7 +7,7 @@ An intranet, a portal or a bot reads a site's menus with no account, at
 |------|------|
 | Practical information: hours, payment methods, step-free access, address, contact | `GET S` |
 | Today's and tomorrow's menus, by category, the main dish in a highlighted category | `GET S/menus?from=<today>&to=<tomorrow>` |
-| Dietary tags and labels of each dish, out-of-stock dishes and their substitutes | in each menu: `dish.tags`, `dish.certifications`, `is_out_of_stock`, `substitutions` |
+| Dietary tags and labels of each dish, out-of-stock dishes and their substitutes | in each menu: `dish.tags`, `dish.certifications`, `is_out_of_stock` and `out_of_stock_at`, `substitutions` |
 | Every tag and label, with its name and logo | `GET /v1/taxonomy` |
 | Closures under way and to come | `GET S/closures` |
 

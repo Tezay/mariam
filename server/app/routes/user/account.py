@@ -9,6 +9,7 @@ from ...problems import Problem
 from ...schemas.user import (
     AccountSchema,
     AlertListSchema,
+    AlertsSeenInputSchema,
     NotificationPreferencesSchema,
     ProfilePatchSchema,
     UiPreferencesSchema,
@@ -16,7 +17,7 @@ from ...schemas.user import (
 from ...security import get_client_ip, limiter, seconds_until_reset, spend
 from ...services.access import accessible_restaurant_ids
 from ...services.account import change_email, notify_email_changed
-from ...services.alerts import live_alerts
+from ...services.alerts import live_alerts, mark_seen, with_novelty
 from ..auth._common import reopen_session
 from ..helpers import account_view, get_current_user, step_up_required
 from .blueprint import user_bp
@@ -144,7 +145,7 @@ def patch_ui_preferences(changes):
 @jwt_required()
 @user_bp.response(200, NotificationPreferencesSchema)
 def get_notification_preferences():
-    """Which alerts the account sees, and when its weekly email lands."""
+    """Which alerts the account also receives as notifications, and when its weekly email lands."""
     return get_current_user().get_notification_preferences()
 
 
@@ -170,4 +171,15 @@ def list_alerts():
     the organization for a supervisor. Each rule reaches the accounts it is for.
     """
     user = get_current_user()
-    return {'items': live_alerts(user, sorted(accessible_restaurant_ids(user)))}
+    return {'items': with_novelty(user, live_alerts(user, sorted(accessible_restaurant_ids(user))))}
+
+
+@user_bp.route('/alerts/seen', methods=['POST'])
+@jwt_required()
+@user_bp.arguments(AlertsSeenInputSchema)
+@user_bp.response(204)
+def mark_alerts_seen(body):
+    """Mark alerts as seen, on every device of the account."""
+    user = get_current_user()
+    mark_seen(user, set(body['keys']), live_alerts(user, sorted(accessible_restaurant_ids(user))))
+    db.session.commit()

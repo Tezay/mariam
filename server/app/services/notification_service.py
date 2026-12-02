@@ -87,13 +87,14 @@ def send_push_notification(subscription_info: dict, payload: dict) -> bool:
 
 def _remove_subscription(endpoint: str):
     from ..extensions import db
-    from ..models.push_subscription import PushSubscription
+    from ..models import AccountPushSubscription, PushSubscription
 
-    sub = PushSubscription.query.filter_by(endpoint=endpoint).first()
-    if sub:
-        db.session.delete(sub)
-        db.session.commit()
-        logger.info(f"Subscription {sub.id} removed")
+    for model in (PushSubscription, AccountPushSubscription):
+        sub = model.query.filter_by(endpoint=endpoint).first()
+        if sub:
+            db.session.delete(sub)
+            db.session.commit()
+            logger.info('%s %s removed', model.__name__, sub.id)
 
 
 def _format_menu_body(menu_items: list[dict]) -> str | None:

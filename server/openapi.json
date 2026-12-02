@@ -1431,7 +1431,7 @@
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
-        "summary": "Which alerts the account sees, and when its weekly email lands.",
+        "summary": "Which alerts the account also receives as notifications, and when its weekly email lands.",
         "tags": [
           "user"
         ]
@@ -1490,6 +1490,35 @@
         },
         "summary": "The account's active alerts, computed now.",
         "description": "On the sites the account may read: its own for a site's team, every site of\nthe organization for a supervisor. Each rule reaches the accounts it is for.",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/v1/user/alerts/seen": {
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertsSeenInput"
+              }
+            }
+          }
+        },
+        "summary": "Mark alerts as seen, on every device of the account.",
         "tags": [
           "user"
         ]
@@ -1883,6 +1912,110 @@
           "user"
         ]
       }
+    },
+    "/v1/user/push-devices": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeviceList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The browsers where the account receives its alerts.",
+        "tags": [
+          "user"
+        ]
+      },
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
+          "409": {
+            "description": "`device_limit`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDevice"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushDeviceInput"
+              }
+            }
+          }
+        },
+        "summary": "Receive the account's alerts in this browser, taking it from any other account.",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/v1/user/push-devices/{device_id}": {
+      "delete": {
+        "responses": {
+          "404": {
+            "description": "`push_device_not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Stop receiving the account's alerts in that browser.",
+        "tags": [
+          "user"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "device_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
     },
     "/v1/user/totp/enrolment": {
       "post": {
@@ -9115,11 +9248,16 @@
             "items": {
               "$ref": "#/components/schemas/NamedRef"
             }
+          },
+          "new": {
+            "type": "boolean",
+            "description": "Not yet seen by the account"
           }
         },
         "required": [
           "body",
           "key",
+          "new",
           "severity",
           "sites",
           "title"
@@ -9140,6 +9278,23 @@
           "items"
         ],
         "additionalProperties": false
+      },
+      "AlertsSeenInput": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Alerts the account has now seen; keys no longer live are ignored",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "keys"
+        ]
       },
       "InvitationAccept": {
         "type": "object",
@@ -9305,6 +9460,79 @@
           "new_password"
         ]
       },
+      "PushDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "SHA-256 of the endpoint, in base64url"
+          },
+          "device_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_notified_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "created_at",
+          "device_name",
+          "id",
+          "last_notified_at"
+        ],
+        "additionalProperties": false
+      },
+      "PushDeviceList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushDevice"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PushKeys": {
+        "type": "object",
+        "properties": {
+          "p256dh": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "auth",
+          "p256dh"
+        ]
+      },
+      "PushDeviceInput": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeys"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ]
+      },
       "TotpEnrolment": {
         "type": "object",
         "properties": {
@@ -9357,21 +9585,6 @@
           "public_key"
         ],
         "additionalProperties": false
-      },
-      "PushKeys": {
-        "type": "object",
-        "properties": {
-          "p256dh": {
-            "type": "string"
-          },
-          "auth": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "auth",
-          "p256dh"
-        ]
       },
       "PushSubscriptionInput": {
         "type": "object",
@@ -11580,6 +11793,10 @@
           "menu_days_back": {
             "type": "integer",
             "description": "For the site's editors: how many days back `menu_window` reaches"
+          },
+          "menu_reminder_hour": {
+            "type": "integer",
+            "description": "For the site's editors: Paris hour of the reminder of tomorrow's menu"
           }
         },
         "required": [
@@ -11769,6 +11986,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 90
+          },
+          "menu_reminder_hour": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 20
           },
           "service_days": {
             "type": "array",
@@ -12021,6 +12243,12 @@
           },
           "is_out_of_stock": {
             "type": "boolean"
+          },
+          "out_of_stock_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ran out, if it did",
+            "nullable": true
           }
         },
         "required": [
@@ -12028,7 +12256,8 @@
           "dish",
           "id",
           "is_out_of_stock",
-          "order"
+          "order",
+          "out_of_stock_at"
         ],
         "additionalProperties": false
       },

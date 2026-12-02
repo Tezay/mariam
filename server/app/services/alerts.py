@@ -32,7 +32,6 @@ def _threshold(name: str, default: float) -> float:
         return default
 
 
-TOMORROW_MENU_HOUR = 16
 TRAFFIC_BASELINE_WEEKS = 4
 SATISFACTION_DAYS = 7
 RENEWAL_WARNING_DAYS = 30
@@ -160,8 +159,6 @@ def _service_without_menu(context: Context) -> list[dict]:
 
 
 def _menu_tomorrow(context: Context) -> list[dict]:
-    if context.hour < TOMORROW_MENU_HOUR:
-        return []
     tomorrow = context.today + timedelta(days=1)
     serves = _serves(context, tomorrow)
     published = _published_menu_ids(context.site_ids, tomorrow)
@@ -172,7 +169,8 @@ def _menu_tomorrow(context: Context) -> list[dict]:
         [
             Finding(site.id, site.name, f"Le menu du {label} est encore vide.")
             for site in context.sites
-            if serves.get(site.id) and site.id not in published
+            if context.hour >= site.menu_reminder_hour
+            and serves.get(site.id) and site.id not in published
         ],
         context,
     )
@@ -354,6 +352,8 @@ class Rule:
     check: Callable[[Context], list[dict]]
     only: Audience | None = None
     digest: bool = True
+    # A state its rule restates each day: pushed again once a week at most.
+    weekly: bool = False
 
 
 # Kept in step with client/src/features/notifications/NotificationPreferences.tsx,
@@ -363,9 +363,9 @@ RULES = [
     Rule('notify_menu_during_service', _service_without_menu),
     Rule('notify_menu_tomorrow', _menu_tomorrow, only=Audience.SITE_TEAM),
     Rule('notify_traffic_drop', _traffic_drop),
-    Rule('notify_low_satisfaction', _low_satisfaction),
+    Rule('notify_low_satisfaction', _low_satisfaction, weekly=True),
     Rule('notify_vote_anomaly', _vote_anomaly),
-    Rule('notify_site_inactive', _site_inactive, only=Audience.SUPERVISOR),
+    Rule('notify_site_inactive', _site_inactive, only=Audience.SUPERVISOR, weekly=True),
     Rule('notify_holiday_approaching', _holidays, only=Audience.SITE_TEAM),
     # Its emails go to the site's admins alone, from their own job.
     Rule(None, _subscription, digest=False),
@@ -398,10 +398,13 @@ def build_context(
     )
 
 
-def live_alerts(user, site_ids: list[int], *, digest: bool = False) -> list[dict]:
+def live_alerts(
+    user, site_ids: list[int], *, digest: bool = False, push: bool = False
+) -> list[dict]:
     """Active alerts for these sites, worst first: the team's rules on the sites the
     account belongs to, the supervisor's on those it only supervises. `digest` keeps
-    the rules the weekly summary carries.
+    the rules the weekly summary carries. `push` keeps those the account switched on
+    for its browsers, each with the `push_key` that goes out once.
     """
     team = member_site_ids(user)
     alerts = []
@@ -416,9 +419,29 @@ def live_alerts(user, site_ids: list[int], *, digest: bool = False) -> list[dict
         for rule in RULES:
             if rule.only not in (None, audience) or (digest and not rule.digest):
                 continue
-            if rule.preference is None or context.prefs.get(rule.preference, True):
+            if not push:
                 alerts.extend(rule.check(context))
+            elif rule.preference and context.prefs.get(rule.preference, True):
+                alerts.extend(_with_push_key(alert, rule, context) for alert in rule.check(context))
 
     order = {'error': 0, 'warning': 1, 'info': 2}
     alerts.sort(key=lambda alert: order.get(alert['severity'], 3))
     return alerts
+
+
+def _with_push_key(alert: dict, rule: Rule, context: Context) -> dict:
+    if not rule.weekly:
+        return {**alert, 'push_key': alert['key']}
+    year, week, _ = context.today.isocalendar()
+    return {**alert, 'push_key': f"{alert['key'].partition(':')[0]}:{year}-W{week:02d}"}
+
+
+def with_novelty(user, alerts: list[dict]) -> list[dict]:
+    seen = set(user.alerts_seen or [])
+    return [{**alert, 'new': alert['key'] not in seen} for alert in alerts]
+
+
+def mark_seen(user, keys: set[str], live: list[dict]) -> None:
+    """Only live keys are kept: a key stops mattering once its alert is gone."""
+    live_keys = {alert['key'] for alert in live}
+    user.alerts_seen = sorted(live_keys & (set(user.alerts_seen or []) | keys))

@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The catalogue filters dishes rated, without a photo or not served for a while**, and sorts them by votes, liking and last service.
 - **A dish's page lists its last ten services.**
 - **`RATINGS_WATCH_VOTES`, `RATINGS_FIRST_SIGNAL_VOTES` and `RATINGS_SOLID_VOTES`** set the votes a dish needs to be watched, a first signal, solid.
+- **The team receives its alerts as notifications**, from 8:00 to 21:00, on the browsers it turns them on; each new browser is offered to.
+- **Each site chooses the hour of the reminder of tomorrow's menu**, 15:00 by default.
+- **The bell counts the alerts not yet seen**, on every device of the account.
+- **A dish that runs out records when**: « Épuisé à 12:40 » for the team, « Épuisé depuis 12:40 » on the site's page.
 
 ### Changed
 
@@ -20,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Every dish voted on shows its figure, with how far it can be trusted**, where those under five votes were hidden.
 - **The satisfaction tab becomes "Avis"**: bars by week past a month, the dishes to watch, the poster to collect more.
 - **The API also reads `PUBLIC_URL`**, for the address the poster prints.
+- **Tomorrow's menu alert starts at the site's reminder hour**, no longer at 16:00 for all.
+- **The bell and the weekly email show every alert**: the switches of « Mon compte » choose those that also arrive as notifications.
 
 ### Removed
 

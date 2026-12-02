@@ -147,6 +147,8 @@ class TestPublicPage:
         ({'menu_days_ahead': 29}, '/menu_days_ahead'),
         ({'menu_days_back': 91}, '/menu_days_back'),
         ({'menu_days_back': -1}, '/menu_days_back'),
+        ({'menu_reminder_hour': 11}, '/menu_reminder_hour'),
+        ({'menu_reminder_hour': 21}, '/menu_reminder_hour'),
         ({'links': [{**WEBSITE, 'url': 'http://www.crous-demo.fr'}]}, '/links/0/url'),
         ({'links': [{**WEBSITE, 'url': 'https://admin:secret@www.crous-demo.fr'}]}, '/links/0/url'),
         ({'links': [{**WEBSITE, 'label': None}]}, '/links/0/label'),
@@ -191,11 +193,16 @@ class TestPublicPage:
     def test_the_window_settings_and_photo_ids_are_for_the_sites_editors(self, app, client):
         _, path, headers = _site(app, client)
 
-        client.patch(path, json={'menu_days_ahead': 14, 'menu_days_back': 0}, headers=headers)
+        client.patch(
+            path, json={'menu_days_ahead': 14, 'menu_days_back': 0, 'menu_reminder_hour': 18},
+            headers=headers,
+        )
 
         member = client.get(path, headers=headers).get_json()
         assert (member['menu_days_ahead'], member['menu_days_back']) == (14, 0)
+        assert member['menu_reminder_hour'] == 18
         assert 'menu_days_ahead' not in client.get(path).get_json()
+        assert 'menu_reminder_hour' not in client.get(path).get_json()
 
 
 class TestSiteName:

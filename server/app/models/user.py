@@ -51,6 +51,8 @@ class User(db.Model):
 
     # Account-scoped so it survives a change of device, unlike localStorage.
     ui_preferences = db.Column(db.JSON, nullable=True, default=None)
+    # Keys of the live alerts the account has seen.
+    alerts_seen = db.Column(db.JSON, nullable=True, default=None)
 
     passkeys = db.relationship('Passkey', back_populates='user', lazy='dynamic', cascade='all, delete-orphan')
     memberships = db.relationship(

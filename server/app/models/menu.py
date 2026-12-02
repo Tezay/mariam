@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from ..extensions import db
 from ..utils.time import utc_now_naive
 
@@ -47,6 +49,7 @@ class MenuItem(db.Model):
     )
     order = db.Column(db.Integer, default=0)
     is_out_of_stock = db.Column(db.Boolean, nullable=False, default=False)
+    out_of_stock_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
         db.Index('ix_menu_items_menu_id_dish_id', 'menu_id', 'dish_id'),
@@ -63,7 +66,13 @@ class MenuItem(db.Model):
             'dish': self.dish.to_dict() if self.dish else None,
             'order': self.order,
             'is_out_of_stock': self.is_out_of_stock,
+            'out_of_stock_at': self.out_of_stock_at,
         }
+
+    def set_out_of_stock(self, value: bool) -> None:
+        if value != self.is_out_of_stock:
+            self.out_of_stock_at = datetime.now(UTC) if value else None
+        self.is_out_of_stock = value
 
     def __repr__(self):
         return f'<MenuItem cat={self.category_id} dish={self.dish_id}>'

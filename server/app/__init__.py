@@ -459,7 +459,7 @@ def _start_scheduler(app):
 
         scheduler = BackgroundScheduler(daemon=True, timezone='Europe/Paris')
 
-        # Push is the only job needing VAPID keys; the others run regardless.
+        # Push needs VAPID keys; the other jobs run regardless.
         if os.environ.get('VAPID_PRIVATE_KEY'):
             from .services.notification_service import check_and_send_notifications
             scheduler.add_job(
@@ -468,6 +468,14 @@ def _start_scheduler(app):
                 id='push_notifications',
                 name='Send the scheduled push notifications',
                 replace_existing=True, misfire_grace_time=60,
+            )
+            from .services.account_push import run_job as push_account_alerts
+            scheduler.add_job(
+                func=push_account_alerts,
+                trigger='cron', minute='*/15', args=[app],
+                id='account_push',
+                name="Push the accounts' alerts to their browsers",
+                replace_existing=True, misfire_grace_time=300,
             )
         else:
             app.logger.info('VAPID_PRIVATE_KEY unset — push notifications disabled')

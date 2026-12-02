@@ -122,7 +122,9 @@ function ItemRow({ item, isToggling, onToggle }: ItemRowProps) {
       {isOut && (
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
           <PackageX className="h-3 w-3" />
-          Épuisé
+          {item.out_of_stock_at
+            ? `Épuisé à ${formatParisTime(new Date(item.out_of_stock_at))}`
+            : 'Épuisé'}
         </span>
       )}
     </div>

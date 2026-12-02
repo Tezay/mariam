@@ -22,7 +22,7 @@ from conftest import auth_headers, get_token, join_site, make_category, make_res
 
 
 def _quiet(user, **overrides):
-    """Silence every rule but the ones under test."""
+    """Switch every rule off but the ones under test: `push=True` reads only those."""
     prefs = {key: False for key in user.get_notification_preferences() if key.startswith('notify_')}
     prefs.update(overrides)
     user.notification_preferences = prefs
@@ -114,7 +114,7 @@ class TestMenuRules:
         _serves_every_day(rid)
         _quiet(user, notify_menu_unpublished=True)
 
-        alerts = live_alerts(user, [rid])
+        alerts = live_alerts(user, [rid], push=True)
 
         assert [alert['key'].split(':')[0] for alert in alerts] == ['menu_unpublished']
 
@@ -125,15 +125,25 @@ class TestMenuRules:
         _published_menu(rid, paris_today(), make_category(app, rid))
         _quiet(user, notify_menu_unpublished=True)
 
-        assert live_alerts(user, [rid]) == []
+        assert live_alerts(user, [rid], push=True) == []
 
-    def test_a_disabled_preference_silences_it(self, app, client):
+    def test_a_switched_off_rule_stays_in_the_bell_but_is_not_pushed(self, app, client):
         rid = make_restaurant(app)
         user = db.session.get(User, make_user(app))
         _serves_every_day(rid)
         _quiet(user)
 
-        assert live_alerts(user, [rid]) == []
+        assert 'menu_unpublished' in [alert['key'].split(':')[0] for alert in live_alerts(user, [rid])]
+        assert live_alerts(user, [rid], push=True) == []
+
+    def test_a_state_restated_each_day_is_pushed_once_a_week(self, app, client):
+        _, first, second, director = _org_with_two_sites(app)
+        _quiet(director, notify_site_inactive=True)
+        year, week, _ = paris_today().isocalendar()
+
+        (alert,) = live_alerts(director, [first, second], push=True)
+
+        assert alert['push_key'] == f'site_inactive:{year}-W{week:02d}'
 
     def test_the_in_service_alert_does_not_need_the_daily_one(self, app, client):
         rid = make_restaurant(app)
@@ -142,7 +152,7 @@ class TestMenuRules:
         _in_service_all_day(rid)
         _quiet(user, notify_menu_during_service=True)
 
-        alerts = live_alerts(user, [rid])
+        alerts = live_alerts(user, [rid], push=True)
 
         assert [alert['key'].split(':')[0] for alert in alerts] == ['service_active']
 
@@ -157,7 +167,7 @@ class TestActivityRules:
             _views(rid, yesterday - timedelta(weeks=week), 200)
         _views(rid, yesterday, 20)
 
-        alerts = live_alerts(user, [rid])
+        alerts = live_alerts(user, [rid], push=True)
 
         assert len(alerts) == 1
         assert alerts[0]['key'].startswith('traffic_drop')
@@ -170,7 +180,7 @@ class TestActivityRules:
         for week in range(1, 5):
             _views(rid, yesterday - timedelta(weeks=week), 10)
 
-        assert live_alerts(user, [rid]) == []
+        assert live_alerts(user, [rid], push=True) == []
 
     def test_low_satisfaction_needs_enough_votes(self, app, client):
         rid = make_restaurant(app)
@@ -178,10 +188,10 @@ class TestActivityRules:
         _quiet(user, notify_low_satisfaction=True)
         _votes(rid, paris_today(), 10, rating=1)
 
-        assert live_alerts(user, [rid]) == []
+        assert live_alerts(user, [rid], push=True) == []
 
         _votes(rid, paris_today() - timedelta(days=1), 25, rating=1)
-        alerts = live_alerts(user, [rid])
+        alerts = live_alerts(user, [rid], push=True)
 
         assert len(alerts) == 1
         assert alerts[0]['key'].startswith('low_satisfaction')
@@ -195,7 +205,7 @@ class TestActivityRules:
         db.session.add(VisitorDailyUnique(restaurant_id=rid, date=yesterday, unique_visitors=10))
         db.session.commit()
 
-        alerts = live_alerts(user, [rid])
+        alerts = live_alerts(user, [rid], push=True)
 
         assert len(alerts) == 1
         assert alerts[0]['key'].startswith('vote_anomaly')
@@ -206,7 +216,7 @@ class TestOrgScope:
         _, first, second, director = _org_with_two_sites(app)
         _quiet(director, notify_site_inactive=True)
 
-        alerts = live_alerts(director, [first, second])
+        alerts = live_alerts(director, [first, second], push=True)
 
         assert len(alerts) == 1
         assert alerts[0]['title'].startswith('2 sites')
@@ -217,7 +227,7 @@ class TestOrgScope:
         make_restaurant(app, name='Ailleurs', code='RU_X')
         _quiet(director, notify_site_inactive=True)
 
-        alerts = live_alerts(director, [first, second])
+        alerts = live_alerts(director, [first, second], push=True)
 
         assert 'Ailleurs' not in [site['name'] for site in alerts[0]['sites']]
 
@@ -246,8 +256,8 @@ class TestAudience:
         _quiet(director, **{preference: True})
         _quiet(site_admin, **{preference: True})
 
-        assert live_alerts(site_admin, [first]) != []
-        assert live_alerts(director, [first, second]) == []
+        assert live_alerts(site_admin, [first], push=True) != []
+        assert live_alerts(director, [first, second], push=True) == []
 
     def test_a_silent_site_is_a_supervisors_matter(self, app, client):
         _, first, second, director = _org_with_two_sites(app)
@@ -257,15 +267,15 @@ class TestAudience:
         _quiet(director, notify_site_inactive=True)
         _quiet(site_admin, notify_site_inactive=True)
 
-        assert len(live_alerts(director, [first, second])) == 1
-        assert live_alerts(site_admin, [first]) == []
+        assert len(live_alerts(director, [first, second], push=True)) == 1
+        assert live_alerts(site_admin, [first], push=True) == []
 
     def test_a_supervisor_also_on_a_sites_team_hears_that_site_as_its_team(self, app, client):
         _, first, second, director = _org_with_two_sites(app)
         join_site(director.id, first, 'editor')
         _quiet(director, notify_site_inactive=True)
 
-        alerts = live_alerts(director, [first, second])
+        alerts = live_alerts(director, [first, second], push=True)
 
         assert [site['name'] for alert in alerts for site in alert['sites']] == ['Villejuif']
         assert alerts[0]['body'] == 'Villejuif'
@@ -276,7 +286,7 @@ class TestAudience:
         _in_service_all_day(second)
         _quiet(director, notify_menu_during_service=True)
 
-        alerts = live_alerts(director, [first, second])
+        alerts = live_alerts(director, [first, second], push=True)
 
         assert [alert['key'].split(':')[0] for alert in alerts] == ['service_active']
         assert [site['name'] for site in alerts[0]['sites']] == ['Créteil', 'Villejuif']
@@ -296,8 +306,7 @@ class TestEndpoint:
         assert 'menu_unpublished' in keys
 
     def test_a_supervisor_without_a_site_gets_its_alerts(self, app, client):
-        _, _, _, director = _org_with_two_sites(app)
-        _quiet(director, notify_site_inactive=True)
+        _org_with_two_sites(app)
 
         res = client.get(
             '/v1/user/alerts',
@@ -310,3 +319,39 @@ class TestEndpoint:
 
     def test_live_alerts_require_a_token(self, client):
         assert client.get('/v1/user/alerts').status_code == 401
+
+
+class TestNovelty:
+    def test_an_alert_is_new_until_seen(self, app, client):
+        rid = make_restaurant(app)
+        make_user(app)
+        _serves_every_day(rid)
+        token = get_token(client)
+        key = f'menu_unpublished:{paris_today()}'
+
+        before = client.get('/v1/user/alerts', headers=auth_headers(token)).get_json()['items']
+        seen = client.post(
+            '/v1/user/alerts/seen', json={'keys': [key]}, headers=auth_headers(token)
+        )
+        after = client.get('/v1/user/alerts', headers=auth_headers(token)).get_json()['items']
+
+        assert {alert['key']: alert['new'] for alert in before}[key] is True
+        assert seen.status_code == 204
+        assert {alert['key']: alert['new'] for alert in after}[key] is False
+
+    def test_only_live_alerts_are_remembered(self, app, client):
+        rid = make_restaurant(app)
+        user_id = make_user(app)
+        _serves_every_day(rid)
+        user = db.session.get(User, user_id)
+        user.alerts_seen = ['menu_unpublished:2020-01-01']
+        db.session.commit()
+
+        client.post(
+            '/v1/user/alerts/seen',
+            json={'keys': ['made-up', f'menu_unpublished:{paris_today()}']},
+            headers=auth_headers(get_token(client)),
+        )
+
+        db.session.refresh(user)
+        assert user.alerts_seen == [f'menu_unpublished:{paris_today()}']
