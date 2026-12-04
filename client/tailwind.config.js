@@ -101,6 +101,9 @@ export default {
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },
+      maxWidth: {
+        reading: '52rem',
+      },
       screens: {
         sidebar: '1024px',
         tv: '1920px',

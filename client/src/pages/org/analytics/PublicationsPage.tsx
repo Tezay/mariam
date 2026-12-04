@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { PublicationsView } from '@/features/analytics/PublicationsView';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
-import { PageHeader } from '../ui';
+import { Page } from '@/components/layout/Page';
 import { useOrgPage } from '@/contexts/PlaceContext';
 
 export function OrgPublicationsPage() {
@@ -16,12 +16,8 @@ export function OrgPublicationsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Publications"
-        description="Régularité de publication, ponctualité et complétude des menus."
-      />
+    <Page>
       <PublicationsView sites={sites} onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))} />
-    </div>
+    </Page>
   );
 }

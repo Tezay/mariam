@@ -1,9 +1,10 @@
 import { CatalogView } from '@/features/catalog/CatalogView';
+import { Page } from '@/components/layout/Page';
 
 export function CataloguePage() {
   return (
-    <div className="container-mariam py-6">
+    <Page>
       <CatalogView scope="site" />
-    </div>
+    </Page>
   );
 }

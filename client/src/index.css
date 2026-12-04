@@ -132,6 +132,23 @@
   --site-placeholder: 42 48 60;
 }
 
+/* ========================================
+   ILLUSTRATIONS : LE THÈME SOMBRE
+   Le thème clair est celui des fichiers SVG.
+   ======================================== */
+.dark {
+  --illu-bg: #1f2c4d;
+  --illu-surface: #2a3242;
+  --illu-edge: #141a26;
+  --illu-soft: #222a39;
+  --illu-brand: #6f95f0;
+  --illu-ink: #c5d2f1;
+  --illu-accent-edge: #9a6200;
+  --illu-sky: #4f86c9;
+  --illu-mint: #4fa586;
+  --illu-mint-edge: #2b7259;
+}
+
 .public-page {
   background-color: rgb(var(--site-page));
   color: rgb(var(--site-text));

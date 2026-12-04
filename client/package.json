@@ -79,6 +79,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
     "@react-router/dev": "7.18.4",
+    "@svgr/plugin-svgo": "^8.1.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@types/canvas-confetti": "^1.9.0",
@@ -103,6 +104,7 @@
     "typescript": "~5.6.2",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.6",
+    "vite-plugin-svgr": "^5.2.0",
     "vitest": "^5.1.0",
     "workbox-build": "^7.4.1"
   },

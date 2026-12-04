@@ -6,13 +6,13 @@ export const DASHBOARD_APPS = [
   {
     prefix: '/admin',
     manifest: '/manifest-admin.webmanifest',
-    name: 'Mariam - Gestion',
+    name: 'Mariam – Gestion',
     title: 'Gestion',
   },
   {
     prefix: '/org',
     manifest: '/manifest-org.webmanifest',
-    name: 'Mariam - Supervision',
+    name: 'Mariam – Supervision',
     title: 'Supervision',
   },
 ] as const;

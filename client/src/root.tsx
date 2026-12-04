@@ -9,7 +9,7 @@ import '@fontsource-variable/inter';
 import './index.css';
 
 export const meta: Route.MetaFunction = () => [
-  { title: 'Mariam - Menu du Jour' },
+  { title: 'Mariam – Menu du jour' },
   {
     name: 'description',
     content:

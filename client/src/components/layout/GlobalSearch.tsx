@@ -31,7 +31,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { useOptionalSiteRef } from '@/contexts/SiteContext';
 import { sitePath } from '@/lib/dashboard-routes';
-import { parisNow } from '@/lib/date-utils';
+import { longDate, parisNow } from '@/lib/date-utils';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { SETTINGS_SECTIONS } from '@/lib/settings-sections';
 import type { SiteTodo } from '@/lib/api/sites';
@@ -118,11 +118,7 @@ function parseDateFR(q: string): string | null {
 
 function nextMenuEntry(base: string, next: SiteTodo['next_service']): Entry[] {
   if (!next) return [];
-  const sub = new Date(`${next.date}T12:00:00`).toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
+  const sub = longDate(next.date);
   const day = `${base}/calendar?date=${next.date}`;
   if (next.status === 'missing') {
     return [

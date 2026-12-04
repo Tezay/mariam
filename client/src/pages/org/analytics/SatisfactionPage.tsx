@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { SatisfactionView } from '@/features/analytics/SatisfactionView';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
-import { PageHeader } from '../ui';
+import { Page } from '@/components/layout/Page';
 import { useOrgPage } from '@/contexts/PlaceContext';
 
 export function OrgSatisfactionPage() {
@@ -16,16 +16,12 @@ export function OrgSatisfactionPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Satisfaction"
-        description="Ce que les étudiants pensent des menus servis."
-      />
+    <Page>
       <SatisfactionView
         sites={sites}
         onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))}
         onDishClick={(dish) => navigate(orgPage(`/catalog?q=${encodeURIComponent(dish.name)}`))}
       />
-    </div>
+    </Page>
   );
 }

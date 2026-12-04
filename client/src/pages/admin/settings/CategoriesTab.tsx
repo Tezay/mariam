@@ -20,7 +20,7 @@ import { DndContext, closestCenter } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CategoryRow, SortableCatList, CategoryPatch } from './CategoryComponents';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** The dishes the server counted when it refused to leave them without a category. */
 function dishCount(error: unknown): number | null {
@@ -139,8 +139,10 @@ export function CategoriesTab() {
       </CardHeader>
       <CardContent>
         {catLoading ? (
-          <div className="flex justify-center py-4">
-            <Spinner className="size-8 text-primary" />
+          <div className="space-y-3">
+            {[0, 1, 2, 3].map((row) => (
+              <Skeleton key={row} className="h-12 rounded-lg" />
+            ))}
           </div>
         ) : (
           <div className="space-y-3">

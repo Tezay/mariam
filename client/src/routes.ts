@@ -16,6 +16,7 @@ export default [
     index('pages/public/org-route.tsx', { id: 'org' }),
     route(':site', 'pages/public/site-route.tsx', { id: 'site' }),
     route(':site/tv', 'pages/public/tv-route.tsx', { id: 'tv' }),
+    route(':site/*', 'pages/public/not-found-route.tsx', { id: 'site-not-found' }),
   ]),
   layout('routes/app-shell.tsx', { id: 'app-shell' }, [
     ...appShellPaths.map((path) => route(path, 'routes/app-page.tsx', { id: `app-${path}` })),

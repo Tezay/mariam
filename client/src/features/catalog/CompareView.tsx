@@ -8,6 +8,7 @@ import { dishesApi, type CatalogPeriod, type DishStats } from '@/lib/api/dishes'
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/dashboard/EmptyState';
+import { Page } from '@/components/layout/Page';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import type { ChartConfig } from '@/components/ui/chart';
 import { formatDayLabel, formatNumber, formatPercent } from '@/features/analytics/format';
@@ -75,7 +76,7 @@ export function CompareView() {
 
   if (ids.length < 2) {
     return (
-      <div className="container-mariam py-6">
+      <Page>
         <EmptyState
           icon={Scale}
           title="Rien à comparer"
@@ -86,12 +87,12 @@ export function CompareView() {
             </Button>
           }
         />
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="container-mariam space-y-6 py-6">
+    <Page>
       <div>
         <Button
           variant="ghost"
@@ -198,6 +199,6 @@ export function CompareView() {
           </div>
         </section>
       )}
-    </div>
+    </Page>
   );
 }

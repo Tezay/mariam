@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 200 150">
+  <path d="M98 16c30-2 62 8 76 30s10 54-8 74-58 26-88 20-56-22-60-50 10-56 34-66 26-8 46-8z" fill="#e8eefb"/>
+  <rect x="44" y="40" width="92" height="88" rx="14" fill="#c5d2f1"/>
+  <rect x="44" y="34" width="92" height="88" rx="14" fill="#ffffff"/>
+  <rect x="56" y="50" width="68" height="30" rx="8" fill="#6fa8e8"/>
+  <path d="M64 74l12-12 10 9 8-6 22 15H64z" fill="#093eaa" opacity=".85"/>
+  <rect x="56" y="90" width="56" height="6" rx="3" fill="#c5d2f1"/>
+  <rect x="56" y="102" width="40" height="6" rx="3" fill="#eef2fb"/>
+  <circle cx="90" cy="34" r="7" fill="#c97d00"/>
+  <circle cx="90" cy="32" r="7" fill="#f5a524"/>
+  <path d="M140 66l22-12v40l-22-12z" fill="#093eaa"/>
+  <rect x="132" y="66" width="10" height="16" rx="4" fill="#051f57"/>
+  <path d="M168 66c4 3 4 13 0 16" stroke="#093eaa" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path transform="translate(34 56) scale(0.9)" d="M0-7C1-2 2-1 7 0 2 1 1 2 0 7-1 2-2 1-7 0-2-1-1-2 0-7z" fill="#6fa8e8"/>
+  <circle cx="168" cy="108" r="3" fill="#6fc3a5"/>
+</svg>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
-import { addDays, parisToday } from '@/lib/date-utils';
+import { addDays, longDate, parisToday } from '@/lib/date-utils';
 import { categoriesApi } from '@/lib/api/categories';
 import type { Closure } from '@/lib/api/closures';
 import { News } from '@/lib/api/news';
@@ -89,14 +89,6 @@ function formatWeekLabel(monday: string): string {
 
 function formatMonthLabel(year: number, month: number): string {
   return `${FR_MONTHS_LONG[month]} ${year}`;
-}
-
-function formatDayLabel(dateStr: string): string {
-  return new Date(dateStr + 'T12:00:00').toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
 }
 
 export function CalendarPage() {
@@ -233,7 +225,7 @@ export function CalendarPage() {
 
   const toolbarLabel = useMemo(() => {
     if (desktopView === 'week') return formatWeekLabel(getMondayOfWeek(centerDate));
-    if (desktopView === 'day') return formatDayLabel(centerDate);
+    if (desktopView === 'day') return longDate(centerDate);
     if (desktopView === 'year') return String(curYear);
     return formatMonthLabel(curYear, curMonth);
     // eslint-disable-next-line react-hooks/exhaustive-deps

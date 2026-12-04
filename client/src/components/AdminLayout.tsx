@@ -16,6 +16,7 @@ import { subscriptionBanner } from '@/features/subscription/subscription-view';
 import { useSiteSubscription } from '@/features/subscription/useSubscription';
 import { SUPPORT_EMAIL } from '@/lib/runtime-config';
 import { publicPageUrl } from '@/lib/public-page';
+import { SETTINGS_SECTIONS } from '@/lib/settings-sections';
 import { useSetupSteps, useSiteTodo, useTodoRefresh } from '@/features/setup/useSiteTodo';
 import { SetupPanel, SetupTrigger } from '@/features/setup/SetupGuide';
 import {
@@ -39,6 +40,7 @@ const PAGES: [string, string][] = [
   ['/news', 'Actualités'],
   ['/closures', 'Fermetures'],
   ['/stats', 'Statistiques et avis'],
+  ...SETTINGS_SECTIONS.map(({ path, label }): [string, string] => [`/settings/${path}`, label]),
   ['/settings', 'Réglages'],
 ];
 

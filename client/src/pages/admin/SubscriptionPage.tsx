@@ -1,6 +1,7 @@
 import { BadgeCheck } from 'lucide-react';
 import { EmptyState } from '@/components/dashboard/EmptyState';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Page } from '@/components/layout/Page';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSiteRef } from '@/contexts/SiteContext';
 import {
@@ -14,6 +15,8 @@ import { SubscriptionOverview } from '@/features/subscription/SubscriptionOvervi
 import { references, supportText } from '@/features/subscription/subscription-view';
 import { useSiteSubscription } from '@/features/subscription/useSubscription';
 
+const DESCRIPTION = 'La période en cours, son renouvellement et ses références.';
+
 export function SubscriptionPage() {
   const site = useSiteRef();
   const { user } = useAuth();
@@ -24,14 +27,18 @@ export function SubscriptionPage() {
 
   if (isPending) {
     return (
-      <div className="container-mariam flex justify-center py-8">
-        <Spinner className="size-8 text-primary" />
-      </div>
+      <Page description={DESCRIPTION}>
+        <Skeleton className="h-40 rounded-xl" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Skeleton className="h-64 rounded-xl" />
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
+      </Page>
     );
   }
   if (isError || subscription.state === 'none') {
     return (
-      <div className="container-mariam max-w-4xl py-6">
+      <Page description={DESCRIPTION}>
         <EmptyState
           icon={BadgeCheck}
           title={isError ? "L'abonnement n'a pas pu être chargé" : 'Aucun abonnement enregistré'}
@@ -41,7 +48,7 @@ export function SubscriptionPage() {
               : "Aucune période d'abonnement n'est enregistrée pour ce site."
           }
         />
-      </div>
+      </Page>
     );
   }
 
@@ -53,7 +60,7 @@ export function SubscriptionPage() {
   const text = supportText(subscription, context);
 
   return (
-    <div className="container-mariam max-w-5xl space-y-6 py-6">
+    <Page description={DESCRIPTION}>
       <SubscriptionOverview subscription={subscription} siteName={siteName} supportText={text} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -67,6 +74,6 @@ export function SubscriptionPage() {
           <PastPeriods periods={subscription.past} />
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

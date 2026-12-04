@@ -66,6 +66,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
+import { Page } from '@/components/layout/Page';
 
 function NotificationSection() {
   const { user } = useAuth();
@@ -117,7 +118,7 @@ function NotificationSection() {
           pushOn={pushOn}
         />
       </div>
-      <h2 className="pt-3 text-sm font-semibold text-foreground">Email</h2>
+      <h2 className="pt-3 text-sm font-semibold text-foreground">Adresse e-mail</h2>
       <div className="rounded-xl border border-border bg-card p-4">
         <DigestPreferences prefs={prefs} saveState={saveState} onChange={save} />
       </div>
@@ -358,7 +359,7 @@ function AboutDialog({ places }: { places: string[] }) {
 
   const copyDiagnostics = async () => {
     const lines = [
-      'Mariam - informations de diagnostic',
+      'Mariam – informations de diagnostic',
       `Client : ${APP_VERSION}`,
       `Serveur : ${serverVersion ?? 'indisponible'}`,
       `Environnement : ${APP_ENVIRONMENT}`,
@@ -565,298 +566,296 @@ export function AccountPage() {
   };
 
   return (
-    <div className="container-mariam py-6">
-      <div className="mx-auto max-w-3xl space-y-8">
-        <div className="flex items-start gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
-            {(user?.username || user?.email || '?').charAt(0).toUpperCase()}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
-              {user?.username || user?.email || 'Mon compte'}
-            </h1>
-            <p className="mt-0.5 break-all text-sm text-muted-foreground">{user?.email}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {places.map((place) => (
-                <span
-                  key={place}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
-                >
-                  {place}
-                </span>
-              ))}
-            </div>
+    <Page width="reading">
+      <div className="flex items-start gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary">
+          {(user?.username || user?.email || '?').charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
+            {user?.username || user?.email || 'Mon compte'}
+          </h1>
+          <p className="mt-0.5 break-all text-sm text-muted-foreground">{user?.email}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {places.map((place) => (
+              <span
+                key={place}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
+              >
+                {place}
+              </span>
+            ))}
           </div>
-          <Button
-            variant="outline"
-            className="w-10 shrink-0 px-0 sm:w-auto sm:px-4"
-            aria-label="Modifier mon profil"
-            onClick={editProfile}
-          >
-            <Pencil className="h-4 w-4" />
-            <span className="hidden sm:inline">Modifier mon profil</span>
-          </Button>
         </div>
-        <ProfileDialog open={isProfileOpen} onOpenChange={setIsProfileOpen} />
+        <Button
+          variant="outline"
+          className="w-10 shrink-0 px-0 sm:w-auto sm:px-4"
+          aria-label="Modifier mon profil"
+          onClick={editProfile}
+        >
+          <Pencil className="h-4 w-4" />
+          <span className="hidden sm:inline">Modifier mon profil</span>
+        </Button>
+      </div>
+      <ProfileDialog open={isProfileOpen} onOpenChange={setIsProfileOpen} />
 
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">Compte</h2>
-          <dl className="divide-y divide-border rounded-xl border border-border bg-card">
-            <DetailRow icon={Mail} label="Email" value={user?.email} />
-            <DetailRow
-              icon={Calendar}
-              label="Compte activé le"
-              value={formatDate(user?.created_at || null)}
-            />
-            <DetailRow
-              icon={Clock}
-              label="Dernière connexion"
-              value={formatDate(user?.last_login || null)}
-            />
-          </dl>
-        </section>
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">Compte</h2>
+        <dl className="divide-y divide-border rounded-xl border border-border bg-card">
+          <DetailRow icon={Mail} label="Adresse e-mail" value={user?.email} />
+          <DetailRow
+            icon={Calendar}
+            label="Compte activé le"
+            value={formatDate(user?.created_at || null)}
+          />
+          <DetailRow
+            icon={Clock}
+            label="Dernière connexion"
+            value={formatDate(user?.last_login || null)}
+          />
+        </dl>
+      </section>
 
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">Sécurité</h2>
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">Sécurité</h2>
 
-          <SecurityLock>
-            <TotpManager />
+        <SecurityLock>
+          <TotpManager />
 
-            <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-              <div className="flex items-center gap-2">
-                <Fingerprint className="h-5 w-5 shrink-0 text-primary" />
-                <div>
-                  <p className="font-medium text-foreground">Passkeys (Touch ID, Face ID…)</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    Connectez-vous sans code, avec votre empreinte digitale ou visage.
-                  </p>
-                </div>
-              </div>
-              <PasskeyManager />
-            </div>
-
-            <div className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
+          <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+            <div className="flex items-center gap-2">
+              <Fingerprint className="h-5 w-5 shrink-0 text-primary" />
               <div>
-                <p className="font-medium text-foreground">Mot de passe</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Changez régulièrement votre mot de passe pour sécuriser votre compte.
+                <p className="font-medium text-foreground">Passkeys (Touch ID, Face ID…)</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Connectez-vous sans code, avec votre empreinte digitale ou visage.
                 </p>
               </div>
+            </div>
+            <PasskeyManager />
+          </div>
 
-              <Dialog
-                open={isDialogOpen}
-                onOpenChange={(open) => {
-                  setIsDialogOpen(open);
-                  if (!open) resetForm();
-                }}
-              >
-                <DialogTrigger asChild>
-                  <Button variant="outline" className="shrink-0 gap-2">
-                    <Key className="h-4 w-4" />
-                    Modifier
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Modifier le mot de passe</DialogTitle>
-                    <DialogDescription>
-                      {canUseBoth
-                        ? 'Entrez vos mots de passe, puis choisissez comment vérifier votre identité.'
-                        : hasMfa
-                          ? 'Entrez votre mot de passe actuel, le nouveau, et le code de votre application.'
-                          : 'Entrez votre mot de passe actuel et le nouveau, puis confirmez avec votre appareil.'}
-                    </DialogDescription>
-                  </DialogHeader>
+          <div className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center">
+            <div>
+              <p className="font-medium text-foreground">Mot de passe</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Changez régulièrement votre mot de passe pour sécuriser votre compte.
+              </p>
+            </div>
 
-                  <form
-                    method="post"
-                    onSubmit={withPasskey ? handleChangeWithPasskey : handleChangeWithTotp}
-                    className="grid gap-4"
-                  >
-                    {/* Tells a password manager which saved entry the new password replaces. */}
-                    <input
-                      type="email"
-                      autoComplete="username"
-                      value={user?.email ?? ''}
-                      readOnly
-                      hidden
-                    />
+            <Dialog
+              open={isDialogOpen}
+              onOpenChange={(open) => {
+                setIsDialogOpen(open);
+                if (!open) resetForm();
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button variant="outline" className="shrink-0 gap-2">
+                  <Key className="h-4 w-4" />
+                  Modifier
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Modifier le mot de passe</DialogTitle>
+                  <DialogDescription>
+                    {canUseBoth
+                      ? 'Entrez vos mots de passe, puis choisissez comment vérifier votre identité.'
+                      : hasMfa
+                        ? 'Entrez votre mot de passe actuel, le nouveau, et le code de votre application.'
+                        : 'Entrez votre mot de passe actuel et le nouveau, puis confirmez avec votre appareil.'}
+                  </DialogDescription>
+                </DialogHeader>
 
-                    {message && (
-                      <div
-                        className={`flex items-center gap-2 rounded-lg p-3 text-sm ${
-                          message.type === 'success'
-                            ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-                            : 'bg-destructive/10 text-destructive'
+                <form
+                  method="post"
+                  onSubmit={withPasskey ? handleChangeWithPasskey : handleChangeWithTotp}
+                  className="grid gap-4"
+                >
+                  {/* Tells a password manager which saved entry the new password replaces. */}
+                  <input
+                    type="email"
+                    autoComplete="username"
+                    value={user?.email ?? ''}
+                    readOnly
+                    hidden
+                  />
+
+                  {message && (
+                    <div
+                      className={`flex items-center gap-2 rounded-lg p-3 text-sm ${
+                        message.type === 'success'
+                          ? 'bg-green-500/10 text-green-600 dark:text-green-400'
+                          : 'bg-destructive/10 text-destructive'
+                      }`}
+                    >
+                      {message.type === 'success' ? (
+                        <Check className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                      )}
+                      {message.text}
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="currentPassword">Mot de passe actuel</Label>
+                      <PasswordInput
+                        id="currentPassword"
+                        autoComplete="current-password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="newPassword">Nouveau mot de passe</Label>
+                      <PasswordInput
+                        id="newPassword"
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        required
+                        minLength={12}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Min. 12 caractères, majuscule, minuscule, chiffre, symbole.
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="confirmPassword">Confirmer</Label>
+                      <PasswordInput
+                        id="confirmPassword"
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {canUseBoth && (
+                    <div className="flex overflow-hidden rounded-xl border border-border text-sm">
+                      <button
+                        type="button"
+                        onClick={() => setVerificationMethod('totp')}
+                        className={`flex-1 px-3 py-2 transition-colors ${
+                          verificationMethod === 'totp'
+                            ? 'bg-primary font-medium text-primary-foreground'
+                            : 'bg-muted/30 text-muted-foreground hover:bg-muted/60'
                         }`}
                       >
-                        {message.type === 'success' ? (
-                          <Check className="h-4 w-4 shrink-0" />
-                        ) : (
-                          <AlertCircle className="h-4 w-4 shrink-0" />
-                        )}
-                        {message.text}
-                      </div>
-                    )}
+                        Code application
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVerificationMethod('passkey')}
+                        className={`flex-1 border-l border-border px-3 py-2 transition-colors ${
+                          verificationMethod === 'passkey'
+                            ? 'bg-primary font-medium text-primary-foreground'
+                            : 'bg-muted/30 text-muted-foreground hover:bg-muted/60'
+                        }`}
+                      >
+                        Cet appareil
+                      </button>
+                    </div>
+                  )}
 
-                    <div className="space-y-3">
+                  {hasMfa && (!canUseBoth || verificationMethod === 'totp') && (
+                    <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label htmlFor="currentPassword">Mot de passe actuel</Label>
-                        <PasswordInput
-                          id="currentPassword"
-                          autoComplete="current-password"
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
+                        <Label htmlFor="mfaCode">Code à 6 chiffres</Label>
+                        <Input
+                          id="mfaCode"
+                          value={mfaCode}
+                          onChange={(e) =>
+                            setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                          }
+                          placeholder="000000"
+                          maxLength={6}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          className="text-center font-mono text-lg tracking-widest"
                           required
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="newPassword">Nouveau mot de passe</Label>
-                        <PasswordInput
-                          id="newPassword"
-                          autoComplete="new-password"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          required
-                          minLength={12}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          Min. 12 caractères, majuscule, minuscule, chiffre, symbole.
-                        </p>
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="confirmPassword">Confirmer</Label>
-                        <PasswordInput
-                          id="confirmPassword"
-                          autoComplete="new-password"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          required
-                        />
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setIsDialogOpen(false)}
+                        >
+                          Annuler
+                        </Button>
+                        <Button type="submit" disabled={isSubmitting || mfaCode.length !== 6}>
+                          {isSubmitting ? 'Enregistrement…' : 'Enregistrer'}
+                        </Button>
                       </div>
                     </div>
+                  )}
 
-                    {canUseBoth && (
-                      <div className="flex overflow-hidden rounded-xl border border-border text-sm">
-                        <button
+                  {withPasskey && (
+                    <div className="space-y-4">
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Fingerprint className="h-4 w-4 shrink-0 text-primary" />
+                        Votre appareil vous demandera de confirmer votre identité.
+                      </p>
+                      <div className="flex justify-end gap-2">
+                        <Button
                           type="button"
-                          onClick={() => setVerificationMethod('totp')}
-                          className={`flex-1 px-3 py-2 transition-colors ${
-                            verificationMethod === 'totp'
-                              ? 'bg-primary font-medium text-primary-foreground'
-                              : 'bg-muted/30 text-muted-foreground hover:bg-muted/60'
-                          }`}
+                          variant="ghost"
+                          onClick={() => setIsDialogOpen(false)}
                         >
-                          Code application
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setVerificationMethod('passkey')}
-                          className={`flex-1 border-l border-border px-3 py-2 transition-colors ${
-                            verificationMethod === 'passkey'
-                              ? 'bg-primary font-medium text-primary-foreground'
-                              : 'bg-muted/30 text-muted-foreground hover:bg-muted/60'
-                          }`}
+                          Annuler
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={
+                            isSubmitting || !currentPassword || !newPassword || !confirmPassword
+                          }
+                          className="gap-2"
                         >
-                          Cet appareil
-                        </button>
+                          <Fingerprint className="h-4 w-4" />
+                          {isSubmitting ? 'Vérification…' : 'Confirmer avec cet appareil'}
+                        </Button>
                       </div>
-                    )}
+                    </div>
+                  )}
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </SecurityLock>
+      </section>
 
-                    {hasMfa && (!canUseBoth || verificationMethod === 'totp') && (
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="mfaCode">Code à 6 chiffres</Label>
-                          <Input
-                            id="mfaCode"
-                            value={mfaCode}
-                            onChange={(e) =>
-                              setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                            }
-                            placeholder="000000"
-                            maxLength={6}
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            className="text-center font-mono text-lg tracking-widest"
-                            required
-                          />
-                        </div>
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => setIsDialogOpen(false)}
-                          >
-                            Annuler
-                          </Button>
-                          <Button type="submit" disabled={isSubmitting || mfaCode.length !== 6}>
-                            {isSubmitting ? 'Enregistrement…' : 'Enregistrer'}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
+      {/* Personal by nature, so they live with the account rather than with the site. */}
+      <NotificationSection />
 
-                    {withPasskey && (
-                      <div className="space-y-4">
-                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Fingerprint className="h-4 w-4 shrink-0 text-primary" />
-                          Votre appareil vous demandera de confirmer votre identité.
-                        </p>
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => setIsDialogOpen(false)}
-                          >
-                            Annuler
-                          </Button>
-                          <Button
-                            type="submit"
-                            disabled={
-                              isSubmitting || !currentPassword || !newPassword || !confirmPassword
-                            }
-                            className="gap-2"
-                          >
-                            <Fingerprint className="h-4 w-4" />
-                            {isSubmitting ? 'Vérification…' : 'Confirmer avec cet appareil'}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </form>
-                </DialogContent>
-              </Dialog>
-            </div>
-          </SecurityLock>
-        </section>
+      {!!user?.sites.length && (
+        <>
+          <AppInstallSection />
+          <TourSection />
+        </>
+      )}
 
-        {/* Personal by nature, so they live with the account rather than with the site. */}
-        <NotificationSection />
-
-        {!!user?.sites.length && (
-          <>
-            <AppInstallSection />
-            <TourSection />
-          </>
+      {/* Not role-gated, unlike the section above: every account is audited. */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
+        <PrivacyDialog tenant={tenant} />
+        {DOCUMENT_URLS.legalNotice && (
+          <a
+            href={DOCUMENT_URLS.legalNotice}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <FileText className="h-3.5 w-3.5 shrink-0" />
+            Mentions légales
+          </a>
         )}
-
-        {/* Not role-gated, unlike the section above: every account is audited. */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
-          <PrivacyDialog tenant={tenant} />
-          {DOCUMENT_URLS.legalNotice && (
-            <a
-              href={DOCUMENT_URLS.legalNotice}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <FileText className="h-3.5 w-3.5 shrink-0" />
-              Mentions légales
-            </a>
-          )}
-          <AboutDialog places={places} />
-        </div>
+        <AboutDialog places={places} />
       </div>
-    </div>
+    </Page>
   );
 }

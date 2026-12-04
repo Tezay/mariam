@@ -399,13 +399,17 @@ test('a page asks the API as the visitor the proxy named', async () => {
   for (const { headers } of apiRequests) assert.equal(headers['x-real-ip'], '203.0.113.7');
 });
 
-test('an unknown site answers 404, an unreachable API 503', async () => {
+test('an unknown site or page answers 404, an unreachable API 503', async () => {
   const unknown = await request('/demo/nope');
   assert.equal(unknown.status, 404);
-  assert.ok(unknown.body.includes('Restaurant introuvable.'));
+  assert.ok(unknown.body.includes('Restaurant introuvable'));
   const elsewhere = await request('/nope');
   assert.equal(elsewhere.status, 404);
-  assert.ok(elsewhere.body.includes('Page introuvable.'));
+  assert.ok(elsewhere.body.includes('Page introuvable'));
+  const below = await request('/demo/alpha/menu');
+  assert.equal(below.status, 404);
+  assert.ok(below.body.includes('href="/demo/alpha"'));
+  assert.equal((await request('/admin/demo/alpha/menu', onApp)).status, 200);
   tenant = { status: 500 };
   const unavailable = await request('/demo');
   assert.equal(unavailable.status, 503);

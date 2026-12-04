@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router';
-import { ArrowLeft, Building2, Users, CalendarClock, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Users, CalendarClock, CheckCircle2 } from 'lucide-react';
 import { membersApi, type Member } from '@/lib/api/members';
 import type { SiteRef } from '@/lib/api/client';
 import { SiteProvider } from '@/contexts/SiteContext';
@@ -13,6 +13,9 @@ import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
 import { useOrgRef } from '@/hooks/useOrgRef';
 import { StatTile, StatusPill, PrimaryButton } from './ui';
 import { EmptyState } from '@/components/dashboard/EmptyState';
+import { Page } from '@/components/layout/Page';
+import { NotFoundIllustration } from '@/components/illustrations';
+import { Skeleton } from '@/components/ui/skeleton';
 import { RoleBadge } from '@/components/dashboard/RoleBadge';
 import { menuStatusLabel } from '@/lib/menu-status';
 import { DataTable, type DataTableColumn } from '@/components/dashboard/DataTable';
@@ -27,7 +30,7 @@ import { useOrgSubscriptions } from '@/features/subscription/useSubscription';
 const SITE_USER_COLUMNS: DataTableColumn<Member>[] = [
   {
     key: 'email',
-    header: 'Email',
+    header: 'Adresse e-mail',
     render: (user) => <span className="font-medium">{user.email}</span>,
     sortValue: (user) => user.email,
   },
@@ -67,32 +70,46 @@ export function OrgSiteDetailPage() {
       .catch(() => setUsers([]));
   }, [ref]);
 
-  if (isPending) return <p className="text-sm text-muted-foreground">Chargement…</p>;
+  if (isPending) {
+    return (
+      <Page>
+        <Skeleton className="h-8 w-64" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-24 rounded-xl" />
+          ))}
+        </div>
+        <Skeleton className="h-48 rounded-xl" />
+      </Page>
+    );
+  }
   if (!site || !ref) {
     return (
-      <EmptyState
-        icon={Building2}
-        title="Site introuvable"
-        action={
-          <Link to={orgPage('/sites')}>
-            <PrimaryButton>Retour aux sites</PrimaryButton>
-          </Link>
-        }
-      />
+      <Page>
+        <EmptyState
+          illustration={<NotFoundIllustration />}
+          title="Site introuvable"
+          action={
+            <Link to={orgPage('/sites')}>
+              <PrimaryButton>Retour aux sites</PrimaryButton>
+            </Link>
+          }
+        />
+      </Page>
     );
   }
 
   return (
-    <div>
+    <Page>
       <Link
         to={orgPage('/sites')}
-        className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
         Sites
       </Link>
 
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
             {site.name}
@@ -115,22 +132,22 @@ export function OrgSiteDetailPage() {
       </div>
 
       <SiteProvider site={ref}>
-        <div className="mt-8">
+        <div>
           <h2 className="mb-3 text-sm font-medium text-foreground">Consultations du menu</h2>
           <TrafficView />
         </div>
 
-        <div className="mt-8">
+        <div>
           <h2 className="mb-3 text-sm font-medium text-foreground">Satisfaction</h2>
           <SatisfactionView />
         </div>
       </SiteProvider>
 
-      <div className="mt-8">
+      <div>
         <SiteWeekCalendar site={ref} />
       </div>
 
-      <div className="mt-8">
+      <div>
         <h2 className="mb-3 text-sm font-medium text-foreground">Comptes de ce site</h2>
         <DataTable
           rows={users}
@@ -148,6 +165,6 @@ export function OrgSiteDetailPage() {
           }
         />
       </div>
-    </div>
+    </Page>
   );
 }

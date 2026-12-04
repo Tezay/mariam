@@ -1,11 +1,10 @@
 import { CatalogView } from '@/features/catalog/CatalogView';
-import { PageHeader } from './ui';
+import { Page } from '@/components/layout/Page';
 
 export function OrgCatalogPage() {
   return (
-    <div>
-      <PageHeader title="Catalogue" description="Les plats servis dans votre organisation" />
+    <Page>
       <CatalogView scope="org" />
-    </div>
+    </Page>
   );
 }

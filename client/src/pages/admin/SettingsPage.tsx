@@ -1,7 +1,8 @@
 /** One save bar for the sections that share the site's settings; the others save as they go. */
 import { NavLink, Navigate, Outlet, useLocation, useOutletContext } from 'react-router';
 import { cn } from '@/lib/utils';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Page } from '@/components/layout/Page';
 import { useSitePage, useSiteRef } from '@/contexts/SiteContext';
 import { useSiteSubscription } from '@/features/subscription/useSubscription';
 import { statusBadge } from '@/features/subscription/subscription-view';
@@ -24,15 +25,11 @@ function useSettings() {
 export function SettingsLayout() {
   const state = useSettingsState();
   const sitePage = useSitePage();
-  const { pathname } = useLocation();
   const { data: subscription } = useSiteSubscription(useSiteRef());
   const hasSubscription = Boolean(subscription && subscription.state !== 'none');
 
   const sections = SETTINGS_SECTIONS.filter(
     (section) => section.path !== 'subscription' || hasSubscription
-  );
-  const current = sections.find((section) =>
-    pathname.startsWith(sitePage(`/settings/${section.path}`))
   );
 
   return (
@@ -72,21 +69,9 @@ export function SettingsLayout() {
       </nav>
 
       <div className="min-w-0 flex-1 md:overflow-y-auto">
-        {current?.description && (
-          <div className="container-mariam max-w-4xl pt-6">
-            <h1 className="text-2xl font-bold text-foreground">{current.label}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{current.description}</p>
-          </div>
-        )}
-        {state.isLoading ? (
-          <div className="flex justify-center py-8">
-            <Spinner className="size-8 text-primary" />
-          </div>
-        ) : (
-          <Outlet context={state} />
-        )}
+        <Outlet context={state} />
         <UnsavedChanges
-          className="container-mariam mb-6 max-w-4xl"
+          className="container-mariam mb-6 max-w-reading"
           hasChanges={state.hasChanges}
           isSaving={state.isSaving}
           onSave={state.saveAll}
@@ -96,14 +81,26 @@ export function SettingsLayout() {
   );
 }
 
-function Form({ children }: { children: React.ReactNode }) {
-  return <div className="container-mariam max-w-4xl space-y-6 py-6">{children}</div>;
+function Form({ description, children }: { description: string; children: React.ReactNode }) {
+  const { isLoading } = useSettings();
+  return (
+    <Page width="reading" description={description}>
+      {isLoading ? (
+        <>
+          <Skeleton className="h-72 rounded-xl" />
+          <Skeleton className="h-48 rounded-xl" />
+        </>
+      ) : (
+        children
+      )}
+    </Page>
+  );
 }
 
 export function InfosSection() {
   const state = useSettings();
   return (
-    <Form>
+    <Form description="Ce que les étudiants lisent pour trouver et contacter le restaurant.">
       <InfosTab state={state} />
       <AccessibiliteTab state={state} />
     </Form>
@@ -113,7 +110,7 @@ export function InfosSection() {
 export function HoursSection() {
   const state = useSettings();
   return (
-    <Form>
+    <Form description="Les jours et horaires de service, la capacité et le rappel du menu de demain.">
       <HorairesTab state={state} />
       <CapacityCard state={state} />
     </Form>
@@ -122,7 +119,7 @@ export function HoursSection() {
 
 export function CategoriesSection() {
   return (
-    <Form>
+    <Form description="Les rubriques du menu, dans l'ordre où les étudiants les lisent.">
       <CategoriesTab />
     </Form>
   );
@@ -130,7 +127,7 @@ export function CategoriesSection() {
 
 export function LabelsSection() {
   return (
-    <Form>
+    <Form description="Les étiquettes alimentaires et les labels que votre équipe utilise.">
       <TagsTab state={useSettings()} />
     </Form>
   );
@@ -138,7 +135,7 @@ export function LabelsSection() {
 
 export function HolidaysSection() {
   return (
-    <Form>
+    <Form description="Ce que le calendrier affiche, et les fermetures qu'il vous propose.">
       <CalendriersTab state={useSettings()} />
     </Form>
   );
@@ -146,7 +143,7 @@ export function HolidaysSection() {
 
 export function ReviewsSection() {
   return (
-    <Form>
+    <Form description="Le vote proposé aux étudiants sur le menu du jour.">
       <SatisfactionTab state={useSettings()} />
     </Form>
   );

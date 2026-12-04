@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { newsApi, type News, type NewsQuery } from '@/lib/api/news';
 import { notify } from '@/lib/toast';
-import { parisToday } from '@/lib/date-utils';
+import { longDate, parisToday } from '@/lib/date-utils';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -41,7 +41,10 @@ import {
   Megaphone,
   Pin,
 } from 'lucide-react';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/dashboard/EmptyState';
+import { NewsIllustration } from '@/components/illustrations';
+import { Page } from '@/components/layout/Page';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
 
 type Tab = 'all' | 'upcoming' | 'drafts';
@@ -62,21 +65,11 @@ function queryOf(tab: Tab): NewsQuery {
 
 function whenOf(item: News): string | null {
   if (item.date) {
-    return new Date(`${item.date}T00:00:00`).toLocaleDateString('fr-FR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
+    return longDate(item.date, { year: true });
   }
   if (item.published_at) {
-    const day = new Date(item.published_at).toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'Europe/Paris',
-    });
-    return `Publiée le ${day}`;
+    const day = parisToday(new Date(item.published_at));
+    return `Publiée le ${longDate(day, { weekday: false, year: true })}`;
   }
   return null;
 }
@@ -268,33 +261,25 @@ export function NewsPage() {
 
   if (error && !isLoading) {
     return (
-      <div className="container-mariam py-6">
+      <Page>
         <InlineError type={getErrorType(error)} onRetry={load} showLogo={false} />
-      </div>
+      </Page>
     );
   }
 
   const empty = TABS.find((entry) => entry.key === tab)!.empty;
 
   return (
-    <div className="container-mariam py-6">
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-start">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Actualités</h1>
-          <p className="max-w-xl text-sm text-muted-foreground">
-            Votre page publique montre les 6 premières actualités publiées : celles à la une
-            d'abord, puis les plus récentes.
-          </p>
-        </div>
-
-        {canEdit && (
-          <Button onClick={() => navigate(sitePage('/news/new'))} className="gap-2 self-start">
+    <Page
+      action={
+        canEdit && (
+          <Button onClick={() => navigate(sitePage('/news/new'))} className="gap-2">
             <Plus className="h-4 w-4" /> Nouvelle actualité
           </Button>
-        )}
-      </div>
-
-      <Tabs value={tab} onValueChange={changeTab} className="mb-6">
+        )
+      }
+    >
+      <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="grid w-full grid-cols-3 sm:inline-grid sm:w-auto">
           {TABS.map((entry) => (
             <TabsTrigger key={entry.key} value={entry.key} className="sm:px-5">
@@ -305,24 +290,28 @@ export function NewsPage() {
       </Tabs>
 
       {isLoading ? (
-        <div className="flex justify-center py-12">
-          <Spinner className="size-8 text-primary" />
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} className="h-56 rounded-xl" />
+          ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <Megaphone className="mb-4 h-16 w-16 text-muted-foreground/30" />
-          <h2 className="mb-1 text-lg font-medium text-foreground">{empty}</h2>
-          {canEdit && tab === 'all' && (
-            <>
-              <p className="mb-4 text-sm text-muted-foreground">
-                Annoncez un repas à thème, une animation ou une nouveauté du restaurant.
-              </p>
+        <EmptyState
+          illustration={<NewsIllustration />}
+          title={empty}
+          description={
+            tab === 'all' &&
+            "Annoncez un repas à thème ou une nouveauté\u00a0: elle paraît sur la page et l'écran TV."
+          }
+          action={
+            canEdit &&
+            tab === 'all' && (
               <Button onClick={() => navigate(sitePage('/news/new'))} className="gap-2">
-                <Plus className="h-4 w-4" /> Créer une actualité
+                <Plus className="h-4 w-4" /> Nouvelle actualité
               </Button>
-            </>
-          )}
-        </div>
+            )
+          }
+        />
       ) : (
         <>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{items.map(renderCard)}</div>
@@ -387,6 +376,6 @@ export function NewsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </Page>
   );
 }

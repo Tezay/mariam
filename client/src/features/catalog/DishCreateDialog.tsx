@@ -23,10 +23,12 @@ import { DuplicateNotice } from './ui/DuplicateNotice';
 /** Name and category only: photo, labels and certifications are set on the dish page. */
 export function DishCreateDialog({
   open,
+  initialName = '',
   categories,
   onClose,
 }: {
   open: boolean;
+  initialName?: string;
   categories: MenuCategory[];
   onClose: () => void;
 }) {
@@ -34,7 +36,7 @@ export function DishCreateDialog({
   const sitePage = useSitePage();
   const site = useSiteRef();
   const queryClient = useQueryClient();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [categoryId, setCategoryId] = useState<number | ''>('');
   const [duplicate, setDuplicate] = useState<DuplicateDish | null>(null);
 

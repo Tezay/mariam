@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Page } from '@/components/layout/Page';
 import { publicPageUrl } from '@/lib/public-page';
 import { MENU_DAYS_MAX, SERVICES, TEXT_MAX } from '@/lib/site-profile';
 import { UnsavedChanges } from './settings/UnsavedChanges';
@@ -62,24 +63,29 @@ export function PublicPagePage() {
 
   if (state.isLoading) {
     return (
-      <div className="container-mariam flex justify-center py-8">
-        <Spinner className="size-8 text-primary" />
-      </div>
+      <Page width="reading">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Skeleton key={index} className="h-64 rounded-xl" />
+        ))}
+      </Page>
     );
   }
 
   if (!form) {
     return (
-      <div className="container-mariam max-w-4xl py-6 text-sm text-muted-foreground">
-        La page n'a pas pu être chargée. Rechargez pour réessayer.
-      </div>
+      <Page width="reading">
+        <p className="text-sm text-muted-foreground">
+          La page n'a pas pu être chargée. Rechargez pour réessayer.
+        </p>
+      </Page>
     );
   }
 
   return (
-    <div className="container-mariam max-w-4xl space-y-6 py-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="text-sm text-muted-foreground">
+    <Page
+      width="reading"
+      description={
+        <>
           Ce que les étudiants découvrent de votre restaurant en ligne. L'adresse, les paiements et
           l'accessibilité se règlent dans{' '}
           <Link
@@ -89,15 +95,17 @@ export function PublicPagePage() {
             Informations et accès
           </Link>
           .
-        </p>
-        <Button asChild size="sm" variant="outline" className="shrink-0">
+        </>
+      }
+      action={
+        <Button asChild variant="outline">
           <a href={publicPageUrl(site.org, site.site)} target="_blank" rel="noopener noreferrer">
             <ExternalLink />
             Voir la page
           </a>
         </Button>
-      </div>
-
+      }
+    >
       <Card>
         <CardHeader>
           <CardTitle>Présentation</CardTitle>
@@ -259,6 +267,6 @@ export function PublicPagePage() {
       </Card>
 
       <UnsavedChanges hasChanges={state.hasChanges} isSaving={state.isSaving} onSave={state.save} />
-    </div>
+    </Page>
   );
 }

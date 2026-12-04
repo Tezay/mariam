@@ -185,6 +185,18 @@ dietary_tag_keywords        certification_keywords
 
 To add one: edit `taxonomy.py`, write an Alembic migration inserting the row, run `flask db upgrade`.
 
+## Illustrations
+
+The drawings of empty and error pages are SVG files in `client/src/assets/illustrations/`, one
+per drawing, edited in any vector tool and exported with presentation attributes (no `style`).
+They paint with the twelve colours of `palette.ts`, and draw the light theme.
+
+`vite.illustrations.ts` turns a file imported with `?react` into a component: SVGO cleans it
+(view box kept, ids prefixed), then each palette colour becomes its `--illu-*` variable, with
+the colour itself as fallback. `index.css` sets the variables for the dark theme only, so a
+drawing has no dark copy.
+`illustrations.test.tsx` refuses a colour outside the palette.
+
 ## Push notifications
 
 Web Push (RFC 8030) with VAPID authentication (RFC 8292).

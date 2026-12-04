@@ -13,15 +13,16 @@ const notFound = (data: unknown) => ({
 function show(data: unknown) {
   render(
     <MemoryRouter>
-      <PublicError error={notFound(data)} org="crous" />
+      <PublicError error={notFound(data)} org="crous" site="efrei" />
     </MemoryRouter>
   );
 }
 
 describe('the public error screen', () => {
   it.each([
-    ['organization', 'Page introuvable.', '/'],
-    ['site', 'Restaurant introuvable.', '/crous'],
+    ['organization', 'Page introuvable', '/'],
+    ['site', 'Restaurant introuvable', '/crous'],
+    ['page', 'Page introuvable', '/crous/efrei'],
   ])('a 404 carrying %j shows %j, with a way back', (data, text, back) => {
     show(data);
 

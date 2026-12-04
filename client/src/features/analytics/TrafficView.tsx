@@ -1,15 +1,11 @@
-import {
-  AlertTriangle,
-  Clock,
-  Eye,
-  Gauge,
-  MonitorPlay,
-  QrCode,
-  TrendingUp,
-  Users,
-} from 'lucide-react';
+import { AlertTriangle, Clock, Eye, Gauge, MonitorPlay, QrCode, Users } from 'lucide-react';
 import type { TrafficSiteRow } from '@/lib/api/analytics';
 import { EmptyState } from '@/components/dashboard/EmptyState';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatsIllustration } from '@/components/illustrations';
+import { useOptionalSiteRef } from '@/contexts/SiteContext';
+import { publicPageUrl } from '@/lib/public-page';
 import { DataTable, type DataTableColumn } from '@/components/dashboard/DataTable';
 import { KpiCard } from './ui/KpiCard';
 import { rateDelta } from './ui/delta';
@@ -84,6 +80,7 @@ function peakHourLabel(profile: { hour: number; views: number }[]): string {
 export function TrafficView({ sites = [], onSiteClick }: TrafficViewProps) {
   const { filters, query, setPeriod, setCustomRange, setSites } = useAnalyticsFilters();
   const { data, isLoading, isError } = useAnalyticsTraffic(query);
+  const site = useOptionalSiteRef();
 
   const totals = data?.totals;
   const capacityLine = data ? capacityReachedLine(data.capacity_reached) : null;
@@ -160,11 +157,28 @@ export function TrafficView({ sites = [], onSiteClick }: TrafficViewProps) {
             </p>
           )}
 
+          {isLoading && <Skeleton className="h-64 rounded-xl" />}
+
           {!isLoading && !hasTraffic && (
             <EmptyState
-              icon={TrendingUp}
+              illustration={<StatsIllustration />}
               title="Pas encore de consultations"
-              description="Les chiffres apparaîtront dès les premières consultations des pages publiques."
+              description={
+                "Affichez le QR code sur les tables ou l'écran TV\u00a0: les chiffres arrivent dès les premières visites."
+              }
+              action={
+                site && (
+                  <Button asChild variant="outline">
+                    <a
+                      href={publicPageUrl(site.org, site.site)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Voir la page étudiante
+                    </a>
+                  </Button>
+                )
+              }
             />
           )}
 

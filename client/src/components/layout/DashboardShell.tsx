@@ -13,6 +13,8 @@ import { MoreSheet } from '@/components/layout/MoreSheet';
 import { useScrollToHash } from '@/hooks/useScrollToHash';
 import { Topbar, type PageTitleMap } from '@/components/layout/Topbar';
 import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext';
+import { useOptionalPlace } from '@/contexts/PlaceContext';
+import { placePath } from '@/lib/dashboard-routes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PushOffer } from '@/features/notifications/PushOffer';
 import { cn } from '@/lib/utils';
@@ -29,8 +31,6 @@ export interface DashboardShellProps {
   accountPath: string;
   /** Rendered between the top bar and the page; without one, the offer of notifications. */
   banner?: ReactNode;
-  /** Omit so a page can manage its own padding. */
-  contentClassName?: string;
   /** At the bottom of the sidebar; `topbarExtra` stands in for it where the sidebar is hidden. */
   sidebarExtra?: ReactNode;
   topbarExtra?: ReactNode;
@@ -124,12 +124,12 @@ function DashboardShellContent({
   showNotifications,
   accountPath,
   banner,
-  contentClassName,
   sidebarExtra,
   topbarExtra,
 }: DashboardShellProps) {
   const { immersive } = useSidebar();
   const { pathname } = useLocation();
+  const place = useOptionalPlace()?.place;
   const [moreOpen, setMoreOpen] = useState(false);
   useScrollToHash();
 
@@ -153,13 +153,8 @@ function DashboardShellContent({
           {banner ?? (pathname !== accountPath && <PushOffer />)}
           <main className={cn('flex-1 overflow-auto', immersive ? 'pb-0' : 'pb-24 sidebar:pb-0')}>
             <Suspense fallback={<ContentSkeleton />}>
-              {contentClassName ? (
-                <div className={contentClassName}>
-                  <Outlet />
-                </div>
-              ) : (
-                <Outlet />
-              )}
+              {/* A page keeps its place's data in its state: another place starts it afresh. */}
+              <Outlet key={place && placePath(place)} />
             </Suspense>
           </main>
         </div>

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { IMAGE_ACCEPT } from '@/lib/image-files';
 import { cn } from '@/lib/utils';
+import { PhotoIllustration } from '@/components/illustrations';
 
 interface MediaFieldProps {
   label: string;
@@ -46,7 +47,8 @@ export function MediaField({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div
           className={cn(
-            'flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted',
+            'flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border',
+            url || shape === 'square' ? 'bg-muted' : 'bg-card',
             shape === 'square' ? 'h-24 w-24' : 'aspect-video w-full sm:w-64'
           )}
         >
@@ -59,6 +61,8 @@ export function MediaField({
                 shape === 'square' ? 'object-contain p-2' : 'object-cover'
               )}
             />
+          ) : shape === 'wide' ? (
+            <PhotoIllustration className="w-36" />
           ) : (
             <ImageIcon aria-hidden className="h-6 w-6 text-muted-foreground" />
           )}
@@ -73,7 +77,7 @@ export function MediaField({
               onClick={() => input.current?.click()}
             >
               {busy ? <Spinner /> : <Upload />}
-              {url ? 'Remplacer' : 'Envoyer une image'}
+              {url ? 'Remplacer' : shape === 'wide' ? 'Choisir une photo' : 'Envoyer une image'}
             </Button>
             {url && (
               <Button

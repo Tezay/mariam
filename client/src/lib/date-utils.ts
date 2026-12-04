@@ -42,6 +42,21 @@ export function parisYear(): number {
   return parisNow().getFullYear();
 }
 
+/**
+ * A calendar day in words, "lundi 1er décembre": French writes the first of
+ * the month as an ordinal, which Intl does not.
+ */
+export function longDate(day: string, { weekday = true, year = false } = {}): string {
+  const parts = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'UTC',
+    weekday: weekday ? 'long' : undefined,
+    day: 'numeric',
+    month: 'long',
+    year: year ? 'numeric' : undefined,
+  }).formatToParts(new Date(`${day}T12:00:00Z`));
+  return parts.map((p) => (p.type === 'day' && p.value === '1' ? '1er' : p.value)).join('');
+}
+
 export function formatParisTime(value: Date): string {
   return value.toLocaleTimeString('fr-FR', {
     timeZone: PARIS_TZ,
