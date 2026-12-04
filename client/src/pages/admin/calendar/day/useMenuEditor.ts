@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSiteRef } from '@/contexts/SiteContext';
 import { menusApi } from '@/lib/api/menus';
 import type { Menu, MenuDish } from '@/lib/api/menus';
@@ -73,6 +74,12 @@ function serializeItem(item: EditorItem): string {
 
 export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEditorReturn {
   const site = useSiteRef();
+  const queryClient = useQueryClient();
+  // Marked stale only: refetching now would reset the editor under the user's hands.
+  const markStale = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ['calendar-week'], refetchType: 'none' }),
+    [queryClient]
+  );
   const [items, setItems] = useState<EditorItem[]>(() => editorItems(menu));
   const [chefNote, setChefNoteState] = useState<string>(menu?.chef_note ?? '');
   const [originalItems, setOriginalItems] = useState<EditorItem[]>(() => editorItems(menu));
@@ -180,6 +187,7 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
       try {
         const savedMenu = await menusApi.put(site, date, buildSaveItems(items), chefNote || null);
         savedRef.current = true;
+        markStale();
         for (const [catId, dishes] of Object.entries(substitutions)) {
           const catIdNum = Number(catId);
           const origIds = (originalSubstitutions[catIdNum] ?? [])
@@ -214,7 +222,7 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
         setIsSaving(false);
       }
     },
-    [site, date, items, chefNote, substitutions, originalSubstitutions]
+    [site, date, items, chefNote, substitutions, originalSubstitutions, markStale]
   );
 
   const publishMenu = useCallback(async () => {
@@ -223,6 +231,7 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
     setSaveError(null);
     try {
       await menusApi.publish(site, date);
+      markStale();
       setMenuStatus('published');
       notify.success('Menu publié');
     } catch {
@@ -231,7 +240,7 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
     } finally {
       setIsPublishing(false);
     }
-  }, [site, date, items.length]);
+  }, [site, date, items.length, markStale]);
 
   const unpublishMenu = useCallback(async () => {
     if (!savedRef.current) return;
@@ -239,6 +248,7 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
     setSaveError(null);
     try {
       await menusApi.unpublish(site, date);
+      markStale();
       setMenuStatus('draft');
       notify.success('Menu dépublié');
     } catch {
@@ -247,7 +257,7 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
     } finally {
       setIsPublishing(false);
     }
-  }, [site, date]);
+  }, [site, date, markStale]);
 
   const reset = useCallback(() => {
     setItems([...originalItems]);

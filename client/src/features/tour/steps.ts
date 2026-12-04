@@ -4,7 +4,8 @@ export type TourName = 'orientation' | 'catalog' | 'stats';
 
 export interface TourContext {
   mobile: boolean;
-  canSeeStats: boolean;
+  /** Whether the setup guide has steps left to this account. */
+  withGuide: boolean;
 }
 
 /** Preference key that records a finished tour, so it is not replayed. */
@@ -13,14 +14,6 @@ export const TOUR_FLAGS: Record<TourName, 'tour_done' | 'tour_catalog_done' | 't
   catalog: 'tour_catalog_done',
   stats: 'tour_stats_done',
 };
-
-/**
- * The sidebar is rendered but hidden below the `sidebar:` breakpoint, so a step
- * aiming at it on a phone would spotlight nothing. Each scope scopes its links.
- */
-function navLink(page: string, mobile: boolean) {
-  return `${mobile ? '[data-tour="nav-mobile"]' : '[data-tour="nav"]'} a[href$="${page}"]`;
-}
 
 /**
  * Cards and table are both mounted, one hidden by a breakpoint, so a plain
@@ -33,15 +26,35 @@ function firstVisible(selector: string) {
     ) ?? null;
 }
 
-function orientation(mobile: boolean, canSeeStats: boolean): Step[] {
+function orientation(mobile: boolean, withGuide: boolean): Step[] {
   const steps: Step[] = [
     {
       target: mobile ? '[data-tour="nav-mobile"]' : '[data-tour="nav"]',
       title: 'Vos espaces de travail',
-      content:
-        'Tout part d’ici : composer les menus, suivre le service, gérer vos plats et lire vos statistiques.',
+      content: 'Les menus d’un côté, ce que voient les étudiants de l’autre.',
       placement: mobile ? 'top' : 'right',
     },
+  ];
+  if (withGuide) {
+    steps.push({
+      target: mobile ? '[data-tour="setup-mobile"]' : '[data-tour="setup"]',
+      title: 'Pour bien démarrer',
+      content:
+        'Les étapes pour préparer votre restaurant, dans l’ordre.',
+      placement: mobile ? 'bottom' : 'right',
+    });
+  }
+  // The search is hidden on a phone.
+  if (!mobile) {
+    steps.push({
+      target: '[data-tour="search"]',
+      title: 'Tout à portée de main',
+      content:
+        'Retrouvez un plat, une date ou une actualité, et lancez les actions courantes.',
+      placement: 'bottom',
+    });
+  }
+  steps.push(
     {
       target: '[data-tour="calendar-new"]',
       title: 'Composer un menu',
@@ -65,34 +78,8 @@ function orientation(mobile: boolean, canSeeStats: boolean): Step[] {
           content:
             'Un menu reste un brouillon tant que vous ne l’avez pas publié. Une fois publié, il apparaît sur la page consultée par les étudiants.',
           placement: 'bottom',
-        },
-    {
-      target: navLink('/service', mobile),
-      title: 'Pendant le service',
-      content:
-        'Un plat vient de manquer ? Signalez la rupture ici, elle s’affiche aussitôt côté étudiants.',
-      placement: mobile ? 'top' : 'right',
-    },
-    {
-      target: navLink('/catalogue', mobile),
-      title: 'Votre catalogue',
-      content:
-        'Vos plats réutilisables, avec leur photo, leurs labels et leurs certifications. Composer un menu revient à y piocher.',
-      placement: mobile ? 'top' : 'right',
-    },
-  ];
-
-  // An editor has no statistics entry, so the step would spotlight nothing.
-  if (canSeeStats) {
-    steps.push({
-      target: navLink('/stats', mobile),
-      title: 'Ce que ça donne',
-      content:
-        'Combien d’étudiants consultent le menu, et la note qu’ils lui donnent. Vous voyez rapidement ce qui plaît le plus.',
-      placement: mobile ? 'top' : 'right',
-    });
-  }
-
+        }
+  );
   return steps;
 }
 
@@ -140,8 +127,8 @@ function stats(): Step[] {
   ];
 }
 
-export function stepsFor(tour: TourName, { mobile, canSeeStats }: TourContext): Step[] {
+export function stepsFor(tour: TourName, { mobile, withGuide }: TourContext): Step[] {
   if (tour === 'catalog') return catalog();
   if (tour === 'stats') return stats();
-  return orientation(mobile, canSeeStats);
+  return orientation(mobile, withGuide);
 }

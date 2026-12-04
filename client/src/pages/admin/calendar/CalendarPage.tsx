@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { addDays, parisToday } from '@/lib/date-utils';
 import { categoriesApi } from '@/lib/api/categories';
@@ -115,18 +115,9 @@ export function CalendarPage() {
   const [mobileView, setMobileView] = useState<MobileView>('day');
   const [centerDate, setCenterDate] = useState(today);
 
-  const [searchParams] = useSearchParams();
-  useEffect(() => {
-    const dateParam = searchParams.get('date');
-    if (dateParam) {
-      setCenterDate(dateParam);
-      setDesktopView('day');
-      setMobileView('day');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const [categories, setCategories] = useState<MenuCategory[]>([]);
+  // The menu creation lays out its steps from the categories.
+  const [categoriesReady, setCategoriesReady] = useState(false);
   useEffect(() => {
     categoriesApi
       .list(site)
@@ -137,6 +128,7 @@ export function CalendarPage() {
           for (const sub of cat.subcategories ?? []) flat.push(sub);
         }
         setCategories(flat);
+        setCategoriesReady(true);
       })
       .catch(() => {});
   }, [site]);
@@ -324,6 +316,34 @@ export function CalendarPage() {
   const [onboardingDate, setOnboardingDate] = useState<string | null>(null);
   const topCategories = useMemo(() => categories.filter((c) => c.parent_id === null), [categories]);
 
+  // `?date=` opens a day, `&compose` its creation; read once per navigation, so
+  // the command palette reaches the calendar it is already on.
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const readNavigation = useRef<string | null>(null);
+  useEffect(() => {
+    if (readNavigation.current === location.key) return;
+    readNavigation.current = location.key;
+    const date = searchParams.get('date');
+    if (!date) return;
+    const compose = searchParams.has('compose');
+    guardedAction(() => {
+      setCenterDate(date);
+      setDesktopView('day');
+      setMobileView('day');
+      if (compose && canEdit) setOnboardingDate(date);
+    });
+    if (compose) {
+      setSearchParams(
+        (params) => {
+          params.delete('compose');
+          return params;
+        },
+        { replace: true }
+      );
+    }
+  }, [location.key, searchParams, setSearchParams, guardedAction, canEdit]);
+
   useEffect(() => {
     if (!onboardingDate) return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -355,7 +375,7 @@ export function CalendarPage() {
 
   return (
     <div className="flex h-[calc(100dvh-9rem)] flex-col overflow-hidden sidebar:h-[calc(100dvh-4rem)]">
-      {onboardingDate && (
+      {onboardingDate && categoriesReady && (
         <MenuOnboardingWizard
           date={onboardingDate}
           categories={topCategories}

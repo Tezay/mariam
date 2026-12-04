@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router';
-import { Building2, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeftRight, Building2, Check, ChevronsUpDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,12 +44,17 @@ function SmallChip({ chip }: { chip: Chip }) {
 }
 
 interface PlaceSwitcherProps {
-  collapsed?: boolean;
+  /**
+   * `full` names the place, `collapsed` shows its initial, `button` is an icon
+   * button shown only to an account with several places.
+   */
+  variant?: 'full' | 'collapsed' | 'button';
   /** Called once a place is chosen, to close the mobile menu around it. */
   onChoose?: () => void;
 }
 
-export function PlaceSwitcher({ collapsed = false, onChoose }: PlaceSwitcherProps) {
+export function PlaceSwitcher({ variant = 'full', onChoose }: PlaceSwitcherProps) {
+  const collapsed = variant === 'collapsed';
   const { user } = useAuth();
   const current = useOptionalPlace();
   const navigate = useNavigate();
@@ -62,6 +68,7 @@ export function PlaceSwitcher({ collapsed = false, onChoose }: PlaceSwitcherProp
   const switchable = placesOf(user).length > 1;
 
   if (!switchable) {
+    if (variant === 'button') return null;
     if (!collapsed) return <FullChip chip={chip} switchable={false} />;
     return (
       <Tooltip>
@@ -86,13 +93,24 @@ export function PlaceSwitcher({ collapsed = false, onChoose }: PlaceSwitcherProp
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="w-full rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`${chip.label} : ${chip.name}. Changer de restaurant ou d'organisation`}
-        >
-          {collapsed ? <SmallChip chip={chip} /> : <FullChip chip={chip} switchable />}
-        </button>
+        {variant === 'button' ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0 text-muted-foreground"
+            aria-label={`${chip.label} : ${chip.name}. Changer de restaurant ou d'organisation`}
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+          </Button>
+        ) : (
+          <button
+            type="button"
+            className="w-full rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`${chip.label} : ${chip.name}. Changer de restaurant ou d'organisation`}
+          >
+            {collapsed ? <SmallChip chip={chip} /> : <FullChip chip={chip} switchable />}
+          </button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side={collapsed ? 'right' : 'bottom'} className="w-64">
         {groups.map((group, index) => (

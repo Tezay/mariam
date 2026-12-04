@@ -87,7 +87,7 @@ class TestTheDailyJob:
         assert message['Subject'] == 'Abonnements : 2 échéances à venir'
         text = message.get_body(('plain',)).get_content()
         assert 'RU Test' in text and 'RU Nord' in text
-        assert '/admin/' in text and '/subscription' in text
+        assert '/admin/' in text and '/settings/subscription' in text
 
     def test_editors_supervisors_and_disabled_accounts_hear_nothing(self, app, smtp, no_lock, site):
         organization = db.session.get(Restaurant, site).organization

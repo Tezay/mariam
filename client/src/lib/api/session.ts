@@ -6,6 +6,7 @@ const CSRF_COOKIES = { access: '__Host-csrf-access', refresh: '__Host-csrf-refre
 
 const changeListeners = new Set<() => void>();
 const endListeners = new Set<() => void>();
+const writeListeners = new Set<() => void>();
 
 function notify(listeners: Set<() => void>): void {
   listeners.forEach((listener) => listener());
@@ -65,6 +66,16 @@ export function onSessionChange(listener: () => void): () => void {
 
 export function onSessionEnd(listener: () => void): () => void {
   return subscribe(endListeners, listener);
+}
+
+/** Called by the transport once a write of the session has succeeded. */
+export function signalWrite(): void {
+  notify(writeListeners);
+}
+
+/** What the session wrote may change what the page shows of it elsewhere. */
+export function onWrite(listener: () => void): () => void {
+  return subscribe(writeListeners, listener);
 }
 
 // What the release before the session cookies kept in storage. It can go with

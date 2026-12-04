@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { useSitePage } from '@/contexts/SiteContext';
 import {
   Plus,
   ChevronLeft,
@@ -209,6 +211,7 @@ export function CalendarToolbar({
 }: CalendarToolbarProps) {
   const desktopActiveIdx = DESKTOP_VIEWS.indexOf(desktopView);
   const mobileActiveIdx = MOBILE_VIEWS.indexOf(mobileView);
+  const sitePage = useSitePage();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
 
@@ -315,6 +318,13 @@ export function CalendarToolbar({
             </button>
           ))}
         </div>
+
+        <Button asChild size="sm" variant="outline" className="gap-1.5 rounded-xl">
+          <Link to={sitePage('/closures')} aria-label="Fermetures">
+            <CalendarOff className="h-4 w-4" />
+            <span className="hidden sm:inline">Fermetures</span>
+          </Link>
+        </Button>
 
         {canEdit && (
           <DropdownMenu open={dropdownOpen} onOpenChange={handleDropdownOpenChange}>

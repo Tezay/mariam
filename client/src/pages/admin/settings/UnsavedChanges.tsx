@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,14 +14,18 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
+// Sticky, not fixed: at the end of the page the bar takes its own place after
+// the last field instead of covering it.
 export function UnsavedChanges({
   hasChanges,
   isSaving,
   onSave,
+  className,
 }: {
   hasChanges: boolean;
   isSaving: boolean;
   onSave: () => void;
+  className?: string;
 }) {
   const location = useLocation();
   const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
@@ -55,9 +60,8 @@ export function UnsavedChanges({
   return (
     <>
       {hasChanges && (
-        <>
-          <div aria-hidden className="h-20 sidebar:hidden" />
-          <div className="fixed inset-x-3 bottom-[4.75rem] z-30 flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur animate-in fade-in slide-in-from-bottom-2 sidebar:static sidebar:inset-x-auto sidebar:bottom-auto sidebar:z-auto sidebar:mt-8 sidebar:shadow-sm">
+        <div className={cn('sticky bottom-[4.75rem] z-30 mt-8 sidebar:bottom-4', className)}>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 shadow-lg animate-in fade-in slide-in-from-bottom-2">
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
               <span className="hidden sm:inline">Modifications non enregistrées</span>
@@ -68,7 +72,7 @@ export function UnsavedChanges({
               {isSaving ? 'Enregistrement…' : 'Enregistrer'}
             </Button>
           </div>
-        </>
+        </div>
       )}
 
       <AlertDialog

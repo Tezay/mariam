@@ -4,13 +4,13 @@
  * Navigation, breakpoints and mobile behaviour live here once so the two
  * dashboards cannot drift apart; callers only supply their nav and options.
  */
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X } from 'lucide-react';
-import { Logo } from '@/components/Logo';
+import { Ellipsis } from 'lucide-react';
 import { Sidebar, type SidebarNavItem } from '@/components/layout/Sidebar';
-import { PlaceSwitcher } from '@/components/layout/PlaceSwitcher';
+import { MoreSheet } from '@/components/layout/MoreSheet';
+import { useScrollToHash } from '@/hooks/useScrollToHash';
 import { Topbar, type PageTitleMap } from '@/components/layout/Topbar';
 import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,8 +20,8 @@ import { cn } from '@/lib/utils';
 export interface DashboardShellProps {
   navItems: SidebarNavItem[];
   homePath: string;
-  /** Omit to hide the floating mobile nav entirely. */
-  bottomNavPaths?: string[];
+  /** The pages of the phone's bottom bar; « Plus » opens the others. */
+  bottomNavPaths: string[];
   pageTitles: PageTitleMap;
   fallbackTitle: string;
   showSearch?: boolean;
@@ -31,6 +31,9 @@ export interface DashboardShellProps {
   banner?: ReactNode;
   /** Omit so a page can manage its own padding. */
   contentClassName?: string;
+  /** At the bottom of the sidebar; `topbarExtra` stands in for it where the sidebar is hidden. */
+  sidebarExtra?: ReactNode;
+  topbarExtra?: ReactNode;
 }
 
 function ContentSkeleton() {
@@ -47,79 +50,27 @@ function ContentSkeleton() {
   );
 }
 
-function MobileDrawer({
-  navItems,
-  isOpen,
-  onClose,
-}: {
-  navItems: SidebarNavItem[];
-  isOpen: boolean;
-  onClose: () => void;
-}) {
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            className="fixed inset-0 z-40 bg-black/50 sidebar:hidden"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            onClick={onClose}
-          />
-          <motion.aside
-            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-card sidebar:hidden"
-            initial={{ x: -288 }}
-            animate={{ x: 0 }}
-            exit={{ x: -288 }}
-            transition={{ type: 'tween', duration: 0.2, ease: 'easeInOut' }}
-          >
-            <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
-              <Logo className="h-8 w-auto" />
-              <button
-                onClick={onClose}
-                className="ml-auto rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                aria-label="Fermer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+const BOTTOM_ITEM =
+  'flex w-16 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[10px] leading-tight transition-colors';
 
-            <div className="shrink-0 px-3 pt-3">
-              <PlaceSwitcher onChoose={onClose} />
-            </div>
-
-            <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={onClose}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
-                      isActive
-                        ? 'bg-primary/10 font-medium text-primary'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                    )
-                  }
-                >
-                  <span className="shrink-0">{item.icon}</span>
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {item.badge}
-                </NavLink>
-              ))}
-            </nav>
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
+function bottomItemClass(isActive: boolean) {
+  return cn(
+    BOTTOM_ITEM,
+    isActive
+      ? 'bg-primary/10 text-primary'
+      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
   );
 }
 
-function MobileBottomNav({ items }: { items: SidebarNavItem[] }) {
+function MobileBottomNav({
+  items,
+  moreOpen,
+  onMore,
+}: {
+  items: SidebarNavItem[];
+  moreOpen: boolean;
+  onMore: () => void;
+}) {
   return (
     <motion.nav
       data-tour="nav-mobile"
@@ -136,24 +87,29 @@ function MobileBottomNav({ items }: { items: SidebarNavItem[] }) {
           key={item.to}
           to={item.to}
           end={item.end}
-          className={({ isActive }) =>
-            cn(
-              // Fixed width: every destination gets the same target, whatever
-              // the label length.
-              'flex w-[72px] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[10px] leading-tight transition-colors',
-              isActive
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-            )
-          }
+          // Fixed width: every destination gets the same target, whatever the label length.
+          className={({ isActive }) => bottomItemClass(isActive && !moreOpen)}
         >
           <span className="relative">
             {item.icon}
-            {item.badge && <span className="absolute -right-0.5 -top-0.5">{item.badge}</span>}
+            {item.badge && (
+              <span className="absolute -right-2 -top-1.5 rounded-full ring-2 ring-background">
+                {item.badge}
+              </span>
+            )}
           </span>
           <span className="w-full truncate text-center">{item.shortLabel ?? item.label}</span>
         </NavLink>
       ))}
+      <button
+        type="button"
+        onClick={onMore}
+        aria-expanded={moreOpen}
+        className={bottomItemClass(moreOpen)}
+      >
+        <Ellipsis className="h-5 w-5" />
+        <span>Plus</span>
+      </button>
     </motion.nav>
   );
 }
@@ -169,18 +125,21 @@ function DashboardShellContent({
   accountPath,
   banner,
   contentClassName,
+  sidebarExtra,
+  topbarExtra,
 }: DashboardShellProps) {
-  const { isMobileOpen, setMobileOpen, immersive } = useSidebar();
+  const { immersive } = useSidebar();
   const { pathname } = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
+  useScrollToHash();
 
-  const bottomNavItems = bottomNavPaths
-    ? navItems.filter((item) => bottomNavPaths.includes(item.to))
-    : [];
+  const bottomNavItems = navItems.filter((item) => bottomNavPaths.includes(item.to));
+  const moreItems = navItems.filter((item) => !bottomNavPaths.includes(item.to));
 
   return (
     <>
       <div className="flex h-screen overflow-hidden bg-background">
-        <Sidebar navItems={navItems} homePath={homePath} />
+        <Sidebar navItems={navItems} homePath={homePath} extra={sidebarExtra} />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar
@@ -189,14 +148,10 @@ function DashboardShellContent({
             showSearch={showSearch}
             showNotifications={showNotifications}
             accountPath={accountPath}
+            extra={topbarExtra}
           />
           {banner ?? (pathname !== accountPath && <PushOffer />)}
-          <main
-            className={cn(
-              'flex-1 overflow-auto',
-              immersive || !bottomNavItems.length ? 'pb-0' : 'pb-24 sidebar:pb-0'
-            )}
-          >
+          <main className={cn('flex-1 overflow-auto', immersive ? 'pb-0' : 'pb-24 sidebar:pb-0')}>
             <Suspense fallback={<ContentSkeleton />}>
               {contentClassName ? (
                 <div className={contentClassName}>
@@ -210,15 +165,21 @@ function DashboardShellContent({
         </div>
       </div>
 
-      <MobileDrawer
-        navItems={navItems}
-        isOpen={isMobileOpen}
-        onClose={() => setMobileOpen(false)}
-      />
-
       <AnimatePresence>
-        {!immersive && bottomNavItems.length > 0 && <MobileBottomNav items={bottomNavItems} />}
+        {!immersive && (
+          <MobileBottomNav
+            items={bottomNavItems}
+            moreOpen={moreOpen}
+            onMore={() => setMoreOpen(true)}
+          />
+        )}
       </AnimatePresence>
+      <MoreSheet
+        items={moreItems}
+        accountPath={accountPath}
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
+      />
     </>
   );
 }

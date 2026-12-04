@@ -1,10 +1,11 @@
 import { motion } from 'framer-motion';
-import { NavLink } from 'react-router';
+import { NavLink, useMatch, useResolvedPath } from 'react-router';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Logo } from '@/components/Logo';
 import { useSidebar } from '@/contexts/SidebarContext';
 import { cn } from '@/lib/utils';
 import { PlaceSwitcher } from './PlaceSwitcher';
+import { HELP_URL, withHeadings } from './nav-sections';
 import { ExternalLink, HelpCircle } from 'lucide-react';
 
 export interface SidebarNavItem {
@@ -15,6 +16,13 @@ export interface SidebarNavItem {
   end?: boolean;
   /** Shorter label for the floating mobile nav, where width is tight. */
   shortLabel?: string;
+  /** The group it is listed under; items of one group must follow each other. */
+  section?: string;
+  /** Listed at the bottom of the sidebar, with the help. */
+  footer?: boolean;
+  /** Listed only in the « Plus » sheet of a phone. */
+  moreOnly?: boolean;
+  external?: boolean;
 }
 
 // Must match the `sidebar` screen of tailwind.config.js.
@@ -23,45 +31,50 @@ export const SIDEBAR_SCREEN = '(min-width: 1024px)';
 interface SidebarProps {
   navItems: SidebarNavItem[];
   homePath?: string;
+  /** Shown above the footer items. */
+  extra?: React.ReactNode;
 }
 
-function SidebarItem({
-  item,
-  isCollapsed,
-  onClick,
-}: {
-  item: SidebarNavItem;
-  isCollapsed: boolean;
-  onClick?: () => void;
-}) {
+function navLinkClass(isActive: boolean): string {
+  return isActive
+    ? 'bg-muted font-semibold text-foreground'
+    : 'text-muted-foreground hover:bg-muted hover:text-foreground';
+}
+
+/** Out of the layout once collapsed, so the icon sits in the middle, still read aloud. */
+function ItemLabel({ isCollapsed, children }: { isCollapsed: boolean; children: React.ReactNode }) {
+  return (
+    <motion.span
+      animate={{ opacity: isCollapsed ? 0 : 1 }}
+      transition={{ duration: 0.1 }}
+      className={cn('truncate whitespace-nowrap', isCollapsed ? 'sr-only' : 'flex-1')}
+    >
+      {children}
+    </motion.span>
+  );
+}
+
+function SidebarItem({ item, isCollapsed }: { item: SidebarNavItem; isCollapsed: boolean }) {
+  // The tooltip's Slot would turn a className callback into a string: the match
+  // is read here, and the link gets a plain class.
+  const isActive = useMatch({ path: useResolvedPath(item.to).pathname, end: item.end ?? false });
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <NavLink
           to={item.to}
           end={item.end}
-          onClick={onClick}
-          className={({ isActive }) =>
-            cn(
-              'relative flex select-none items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
-              isCollapsed && 'justify-center px-2',
-              isActive
-                ? 'bg-primary/10 font-medium text-primary'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-            )
-          }
+          className={cn(
+            'relative flex select-none items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
+            isCollapsed && 'justify-center px-2',
+            navLinkClass(isActive !== null)
+          )}
         >
           <span className="flex h-5 w-5 shrink-0 items-center justify-center">{item.icon}</span>
-          <motion.span
-            animate={{ opacity: isCollapsed ? 0 : 1 }}
-            transition={{ duration: 0.1 }}
-            className="flex-1 overflow-hidden truncate whitespace-nowrap"
-          >
-            {item.label}
-          </motion.span>
+          <ItemLabel isCollapsed={isCollapsed}>{item.label}</ItemLabel>
           {!isCollapsed && item.badge && <span className="shrink-0">{item.badge}</span>}
           {isCollapsed && item.badge && (
-            <span className="absolute right-1.5 top-1.5 origin-top-right scale-75">
+            <span className="absolute right-1 top-1 rounded-full ring-2 ring-card">
               {item.badge}
             </span>
           )}
@@ -76,8 +89,9 @@ function SidebarItem({
   );
 }
 
-export function Sidebar({ navItems, homePath = '/admin' }: SidebarProps) {
+export function Sidebar({ navItems, homePath = '/admin', extra }: SidebarProps) {
   const { isCollapsed } = useSidebar();
+  const listed = navItems.filter((item) => !item.moreOnly);
 
   return (
     <motion.aside
@@ -106,33 +120,52 @@ export function Sidebar({ navItems, homePath = '/admin' }: SidebarProps) {
 
       <TooltipProvider delayDuration={300}>
         <div className={cn('shrink-0 px-2 pt-2', isCollapsed && 'px-1')}>
-          <PlaceSwitcher collapsed={isCollapsed} />
+          <PlaceSwitcher variant={isCollapsed ? 'collapsed' : 'full'} />
         </div>
 
         <nav data-tour="nav" className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden p-2">
-          {navItems.map((item) => (
-            <SidebarItem key={item.to} item={item} isCollapsed={isCollapsed} />
+          {withHeadings(listed.filter((item) => !item.footer)).map(({ item, heading }) => (
+            <div key={item.to}>
+              {heading &&
+                (isCollapsed ? (
+                  <div className="mx-2 my-2 border-t border-border" />
+                ) : (
+                  <p className="px-3 pb-1 pt-4 text-xs font-medium text-muted-foreground">
+                    {heading}
+                  </p>
+                ))}
+              <SidebarItem item={item} isCollapsed={isCollapsed} />
+            </div>
           ))}
         </nav>
 
-        <div className="shrink-0 border-t border-border p-2">
+        {extra && <div className={cn('shrink-0 p-2', isCollapsed && 'px-1')}>{extra}</div>}
+
+        <div className="shrink-0 space-y-0.5 border-t border-border p-2">
+          {listed
+            .filter((item) => item.footer)
+            .map((item) => (
+              <SidebarItem key={item.to} item={item} isCollapsed={isCollapsed} />
+            ))}
           <Tooltip>
             <TooltipTrigger asChild>
               <a
-                href="https://mariam.app/docs/"
+                href={HELP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className={cn(
+                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
+                  isCollapsed && 'justify-center px-2',
+                  navLinkClass(false)
+                )}
               >
                 <HelpCircle className="h-5 w-5 shrink-0" />
-                <motion.span
-                  animate={{ opacity: isCollapsed ? 0 : 1 }}
-                  transition={{ duration: 0.1 }}
-                  className="flex items-center gap-1.5 overflow-hidden whitespace-nowrap"
-                >
-                  Aide
-                  <ExternalLink className="h-3 w-3 shrink-0" />
-                </motion.span>
+                <ItemLabel isCollapsed={isCollapsed}>
+                  <span className="flex items-center gap-1.5">
+                    Aide
+                    <ExternalLink className="h-3 w-3 shrink-0" />
+                  </span>
+                </ItemLabel>
               </a>
             </TooltipTrigger>
             {isCollapsed && (

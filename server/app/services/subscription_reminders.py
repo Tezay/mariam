@@ -67,7 +67,7 @@ def reminder_mail(ends: list[tuple[Restaurant, EndAhead]]) -> dict:
             'name': site.name,
             'date': format_date_fr(end.ends_on),
             'reason': end.reason,
-            'url': f'{frontend_base_url()}/admin/{site.organization.slug}/{site.slug}/subscription',
+            'url': f'{frontend_base_url()}/admin/{site.organization.slug}/{site.slug}/settings/subscription',
         }
         for site, end in ends
     ])

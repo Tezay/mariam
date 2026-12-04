@@ -9,17 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A setup guide in the sidebar**: the steps left to set up a site, in order, each ticked as soon as it is done.
+- **ctrl+K opens a command palette**: a dish, a piece of news, a closure or a day, and the usual actions, the next menu first.
+- **The calendar counts this week's days without a published menu**, and leads to the closures.
 - **A printable poster brings students to the site's page**: an A4 sheet or an A5 table tent, its QR scans counted apart.
 - **The catalogue filters dishes rated, without a photo or not served for a while**, and sorts them by votes, liking and last service.
 - **A dish's page lists its last ten services.**
 - **`RATINGS_WATCH_VOTES`, `RATINGS_FIRST_SIGNAL_VOTES` and `RATINGS_SOLID_VOTES`** set the votes a dish needs to be watched, a first signal, solid.
 - **The team receives its alerts as notifications**, from 8:00 to 21:00, on the browsers it turns them on; each new browser is offered to.
 - **Each site chooses the hour of the reminder of tomorrow's menu**, 15:00 by default.
-- **The bell counts the alerts not yet seen**, on every device of the account.
+- **The bell counts the alerts not yet seen**, on every device of the account, then keeps their number in grey.
 - **A dish that runs out records when**: « Épuisé à 12:40 » for the team, « Épuisé depuis 12:40 » on the site's page.
 
 ### Changed
 
+- **On a phone, « Plus » replaces the side menu**; a top bar button switches between places.
+- **The sidebar groups its pages under Menus and Étudiants**; Réglages gathers settings, team, subscription and activity log.
+- **The site's settings have one page per section**; the old addresses lead to them.
+- **The save bar of the settings stays in view** while the page scrolls.
+- **The first guided tour presents the setup guide and the search.**
 - **Votes read as the share that liked, not as a mean out of 3**; a dish with few votes stays near its site's share.
 - **Every dish voted on shows its figure, with how far it can be trusted**, where those under five votes were hidden.
 - **The satisfaction tab becomes "Avis"**: bars by week past a month, the dishes to watch, the poster to collect more.

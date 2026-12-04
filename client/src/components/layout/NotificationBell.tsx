@@ -99,15 +99,24 @@ export function NotificationBell() {
   }, [open, markSeen]);
 
   const unseen = liveAlerts.filter((alert) => alert.new).length;
+  const count = unseen || liveAlerts.length;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative h-9 w-9" aria-label="Notifications">
           <Bell className="h-4 w-4" />
-          {unseen > 0 && (
-            <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold leading-none text-destructive-foreground">
-              {unseen > 9 ? '9+' : unseen}
+          {count > 0 && (
+            <span
+              data-testid="bell-count"
+              className={cn(
+                'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none ring-2 ring-card',
+                unseen
+                  ? 'bg-destructive text-destructive-foreground'
+                  : 'bg-muted text-muted-foreground'
+              )}
+            >
+              {count > 9 ? '9+' : count}
             </span>
           )}
         </Button>

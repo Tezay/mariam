@@ -35,9 +35,15 @@ const AdminLayout = lazy(() =>
 const UsersPage = lazy(() =>
   import('./pages/admin/UsersPage').then((m) => ({ default: m.UsersPage }))
 );
-const SettingsPage = lazy(() =>
-  import('./pages/admin/SettingsPage').then((m) => ({ default: m.SettingsPage }))
-);
+const settings = () => import('./pages/admin/SettingsPage');
+const SettingsLayout = lazy(() => settings().then((m) => ({ default: m.SettingsLayout })));
+const InfosSection = lazy(() => settings().then((m) => ({ default: m.InfosSection })));
+const HoursSection = lazy(() => settings().then((m) => ({ default: m.HoursSection })));
+const CategoriesSection = lazy(() => settings().then((m) => ({ default: m.CategoriesSection })));
+const LabelsSection = lazy(() => settings().then((m) => ({ default: m.LabelsSection })));
+const HolidaysSection = lazy(() => settings().then((m) => ({ default: m.HolidaysSection })));
+const ReviewsSection = lazy(() => settings().then((m) => ({ default: m.ReviewsSection })));
+const Moved = lazy(() => settings().then((m) => ({ default: m.Moved })));
 const SubscriptionPage = lazy(() =>
   import('./pages/admin/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage }))
 );
@@ -333,45 +339,29 @@ function App() {
             <Route path="catalogue/:id" element={<DishDetailPage />} />
             <Route path="stats" element={<StatsPage />} />
             <Route
-              path="users"
-              element={
-                <AdminRoute>
-                  <UsersPage />
-                </AdminRoute>
-              }
-            />
-            <Route
               path="settings"
               element={
                 <AdminRoute>
-                  <SettingsPage />
+                  <SettingsLayout />
                 </AdminRoute>
               }
-            />
-            <Route
-              path="subscription"
-              element={
-                <AdminRoute>
-                  <SubscriptionPage />
-                </AdminRoute>
-              }
-            />
-            <Route
-              path="public-page"
-              element={
-                <AdminRoute>
-                  <PublicPagePage />
-                </AdminRoute>
-              }
-            />
-            <Route
-              path="audit-logs"
-              element={
-                <AdminRoute>
-                  <AuditLogsPage />
-                </AdminRoute>
-              }
-            />
+            >
+              <Route index element={<Navigate to="infos" replace />} />
+              <Route path="infos" element={<InfosSection />} />
+              <Route path="hours" element={<HoursSection />} />
+              <Route path="student-page" element={<PublicPagePage />} />
+              <Route path="categories" element={<CategoriesSection />} />
+              <Route path="labels" element={<LabelsSection />} />
+              <Route path="holidays" element={<HolidaysSection />} />
+              <Route path="reviews" element={<ReviewsSection />} />
+              <Route path="team" element={<UsersPage />} />
+              <Route path="subscription" element={<SubscriptionPage />} />
+              <Route path="activity" element={<AuditLogsPage />} />
+            </Route>
+            <Route path="users" element={<Moved to="/settings/team" />} />
+            <Route path="subscription" element={<Moved to="/settings/subscription" />} />
+            <Route path="public-page" element={<Moved to="/settings/student-page" />} />
+            <Route path="audit-logs" element={<Moved to="/settings/activity" />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 

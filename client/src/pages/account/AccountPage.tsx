@@ -103,7 +103,7 @@ function NotificationSection() {
   };
 
   return (
-    <section className="space-y-3">
+    <section id="notifications" className="scroll-mt-4 space-y-3">
       <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
       <div className="rounded-xl border border-border bg-card p-4">
         <DevicePush onDevicesChange={(count) => setPushOn(count > 0)} />

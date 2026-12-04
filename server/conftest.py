@@ -210,6 +210,9 @@ class FakeRedis:
     def hgetall(self, key):
         return {k: str(v) for k, v in self.hashes.get(key, {}).items()}
 
+    def hkeys(self, key):
+        return list(self.hashes.get(key, {}))
+
     def sadd(self, key, *values):
         self.sets.setdefault(key, set()).update(str(v) for v in values)
         return len(values)

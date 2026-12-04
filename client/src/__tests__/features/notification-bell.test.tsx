@@ -50,11 +50,21 @@ beforeEach(() => {
 });
 
 describe('the bell', () => {
-  it('counts only the alerts not yet seen', async () => {
+  it('counts only the alerts not yet seen, in red', async () => {
     renderAt();
 
     const bell = screen.getByRole('button', { name: 'Notifications' });
     await waitFor(() => expect(bell.textContent).toBe('1'));
+    expect(screen.getByTestId('bell-count').className).toContain('bg-destructive');
+  });
+
+  it('counts every alert once all are seen, without the red', async () => {
+    listAlerts.mockResolvedValue([SEEN]);
+    renderAt();
+
+    const bell = screen.getByRole('button', { name: 'Notifications' });
+    await waitFor(() => expect(bell.textContent).toBe('1'));
+    expect(screen.getByTestId('bell-count').className).not.toContain('bg-destructive');
   });
 
   it('marks what it shows as seen when it opens', async () => {
@@ -64,7 +74,8 @@ describe('the bell', () => {
 
     await waitFor(() => expect(markAlertsSeen).toHaveBeenCalledWith([UNSEEN.key]));
     expect(screen.getAllByLabelText('Nouveau')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Notifications' }).textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Notifications' }).textContent).toBe('2');
+    expect(screen.getByTestId('bell-count').className).not.toContain('bg-destructive');
   });
 
   it('marks the alert a notification opened, then drops it from the address', async () => {

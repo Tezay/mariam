@@ -33,13 +33,15 @@ from ..schemas.sites import (
     SitePhotoSchema,
     SitePhotoUploadSchema,
     SiteSchema,
+    TodoSchema,
     VotePosterQuerySchema,
 )
 from ..security import limiter, public_limit
 from ..services.menu_window import visible_range
 from ..services.storage import storage
+from ..services.todo import todo_view
 from ..utils.time import paris_today
-from .helpers import audit, editor_required, site_admin_required, store_image
+from .helpers import audit, editor_required, get_current_user, site_admin_required, store_image
 from .scope import SESSION_OPTIONAL, finish_public_read, member_site, readable_site
 
 sites_bp = Blueprint('sites', __name__, description="A site: its public page and its settings")
@@ -429,6 +431,14 @@ def _live_status(restaurant: Restaurant) -> dict:
     status = ServiceLiveStatus.query.filter_by(restaurant_id=restaurant.id, day=paris_today()).first()
     reached_at = status.capacity_reached_at if status else None
     return {'capacity_reached': reached_at is not None, 'reached_at': reached_at}
+
+
+@sites_bp.route('/<site>/todo', methods=['GET'])
+@jwt_required()
+@sites_bp.response(200, TodoSchema)
+def get_todo(org: str, site: str):
+    """What is left to do on the site: the menus due soon, the next service day, the setup."""
+    return todo_view(member_site(org, site), get_current_user())
 
 
 @sites_bp.route('/<site>/live-status', methods=['GET'])

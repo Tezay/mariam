@@ -186,7 +186,10 @@ function PosterCard({ firstSignal, solid }: { firstSignal: number; solid: number
   };
 
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+    <section
+      id="poster"
+      className="scroll-mt-4 space-y-3 rounded-xl border border-border bg-card p-4"
+    >
       <div>
         <h2 className="text-sm font-semibold text-foreground">Obtenir plus d'avis</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -326,7 +329,7 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
               action={
                 ownSite ? (
                   <Button asChild variant="outline" size="sm">
-                    <Link to={sitePath(site, '/settings')}>Ouvrir les réglages</Link>
+                    <Link to={sitePath(site, '/settings/reviews')}>Ouvrir les réglages</Link>
                   </Button>
                 ) : undefined
               }

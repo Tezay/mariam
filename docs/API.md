@@ -651,6 +651,7 @@ writes.
 | `PUT` | `S/photos/order` | `{photo_ids}`: every photo once, in the new order (`422 image_order_invalid` otherwise) |
 | `GET` | `S/calendar-settings` | What the calendar shows besides menus: public holidays, school holidays and their zone |
 | `PATCH` | `S/calendar-settings` | Change them; `admin` role |
+| `GET` | `S/todo` | What is left to the site's members: `menus_due`, the service days without a published menu (the rest of the week, and tomorrow), `next_service`, the first service day after today with its menu status (or `null`), and `setup`, the steps of the setup in order (`done`, and `admin` when only an admin takes it) |
 | `GET` | `S/live-status` | Today's service, for anyone: `{capacity_reached, reached_at}` |
 | `PUT` | `S/live-status` | `{capacity_reached}`, by the site's admins and editors; it lapses with the day, in Paris time |
 | `GET` | `S/vote-poster` | A PDF to print, whose QR code opens the site's page: `layout` `a4` (default) or `tent`, an A4 sheet folded into an A5 table tent; `409 vote_disabled` while the site collects no vote |

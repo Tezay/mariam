@@ -1,7 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { API_URL } from '../runtime-config';
 import { isConfirmationRequired } from './errors';
-import { csrfToken, endSession, forgetConfirmation, hasSession } from './session';
+import { csrfToken, endSession, forgetConfirmation, hasSession, signalWrite } from './session';
 
 export const PUBLIC_API_TIMEOUT_MS = 20000;
 
@@ -40,7 +40,10 @@ function renewSession(): Promise<void> {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (WRITES.has(response.config.method ?? '')) signalWrite();
+    return response;
+  },
   async (error: AxiosError) => {
     const request = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
