@@ -24,10 +24,12 @@ import {
   LogOut,
   ExternalLink,
   ChevronDown,
-  Menu as MenuIcon,
+  ArrowUpRight,
 } from 'lucide-react';
 import { placeName } from '@/lib/dashboard-routes';
 import { publicPageUrl } from '@/lib/public-page';
+import { cn } from '@/lib/utils';
+import { PlaceSwitcher } from './PlaceSwitcher';
 
 export type PageTitleMap = Array<[string, string]>;
 
@@ -38,6 +40,8 @@ interface TopbarProps {
   showSearch?: boolean;
   showNotifications?: boolean;
   accountPath: string;
+  /** Shown before the bell. */
+  extra?: React.ReactNode;
 }
 
 function usePageTitle(pageTitles: PageTitleMap, fallback: string): string {
@@ -48,19 +52,23 @@ function usePageTitle(pageTitles: PageTitleMap, fallback: string): string {
   return fallback;
 }
 
+// A finger needs taller rows than a pointer.
+const MENU_ITEM = 'gap-2.5 py-2.5 text-[15px] sidebar:gap-2 sidebar:py-1.5 sidebar:text-sm';
+
 export function Topbar({
   pageTitles,
   fallbackTitle,
   showSearch = false,
   showNotifications = false,
   accountPath,
+  extra,
 }: TopbarProps) {
   const { user, logout } = useAuth();
   const place = useOptionalPlace();
   const role = place?.role;
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const { toggle, setMobileOpen } = useSidebar();
+  const { toggle } = useSidebar();
   const navigate = useNavigate();
   const title = usePageTitle(pageTitles, fallbackTitle);
 
@@ -86,16 +94,9 @@ export function Topbar({
         <PanelLeft className="h-4 w-4" />
       </Button>
 
-      {/* Mobile: hamburger */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8 text-muted-foreground sidebar:hidden"
-        onClick={() => setMobileOpen(true)}
-        aria-label="Ouvrir le menu"
-      >
-        <MenuIcon className="h-4 w-4" />
-      </Button>
+      <div className="-mr-1.5 sidebar:hidden">
+        <PlaceSwitcher variant="button" />
+      </div>
 
       {/* Page title */}
       <div className="min-w-0">
@@ -110,12 +111,26 @@ export function Topbar({
       {/* Spacer */}
       <div className="flex-1" />
 
+      {place?.place.kind === 'site' && (
+        <a
+          href={publicPageUrl(place.place.org, place.place.site)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hidden items-center gap-1 text-sm font-medium text-primary hover:underline md:flex"
+        >
+          Voir la page étudiante
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </a>
+      )}
+
       {/* Search - hidden on small mobile */}
       {showSearch && (
         <div className="hidden sm:flex">
           <GlobalSearch />
         </div>
       )}
+
+      {extra}
 
       {showNotifications && <NotificationBell />}
 
@@ -132,8 +147,8 @@ export function Topbar({
             <ChevronDown className="hidden h-3 w-3 text-muted-foreground md:block" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel>
+        <DropdownMenuContent align="end" className="w-64 sidebar:w-56">
+          <DropdownMenuLabel className="py-2.5 sidebar:py-1.5">
             <div>
               <p className="text-sm font-medium">{user?.username || user?.email}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">{roleLabel(role)}</p>
@@ -149,7 +164,7 @@ export function Topbar({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="cursor-pointer gap-2"
+                className={cn('cursor-pointer', MENU_ITEM)}
               >
                 <ExternalLink className="h-4 w-4" />
                 Voir la page publique
@@ -157,19 +172,22 @@ export function Topbar({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild>
-            <NavLink to={accountPath} className="cursor-pointer gap-2">
+            <NavLink to={accountPath} className={cn('cursor-pointer', MENU_ITEM)}>
               <User className="h-4 w-4" />
               Mon compte
             </NavLink>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setTheme(isDark ? 'light' : 'dark')} className="gap-2">
+          <DropdownMenuItem
+            onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            className={MENU_ITEM}
+          >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             {isDark ? 'Mode clair' : 'Mode sombre'}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={handleLogout}
-            className="gap-2 text-destructive focus:text-destructive"
+            className={cn(MENU_ITEM, 'text-destructive focus:text-destructive')}
           >
             <LogOut className="h-4 w-4" />
             Se déconnecter

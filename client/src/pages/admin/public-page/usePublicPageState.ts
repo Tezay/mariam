@@ -61,7 +61,7 @@ export function usePublicPageState() {
     try {
       applySite(await sitesApi.update(site, patch));
       setShowLinkProblems(false);
-      notify.success('Page publique enregistrée');
+      notify.success('Page étudiante enregistrée');
     } catch (error) {
       notify.error(getApiErrorMessage(error, "L'enregistrement a échoué. Réessayez."));
     } finally {

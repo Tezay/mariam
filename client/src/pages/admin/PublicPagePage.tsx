@@ -80,13 +80,13 @@ export function PublicPagePage() {
     <div className="container-mariam max-w-4xl space-y-6 py-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          Ce que les étudiants découvrent de votre restaurant en ligne. L'adresse, les horaires, les
-          paiements et l'accessibilité se règlent dans{' '}
+          Ce que les étudiants découvrent de votre restaurant en ligne. L'adresse, les paiements et
+          l'accessibilité se règlent dans{' '}
           <Link
-            to={sitePage('/settings')}
+            to={sitePage('/settings/infos')}
             className="text-primary underline-offset-4 hover:underline"
           >
-            Mon restaurant
+            Informations et accès
           </Link>
           .
         </p>
@@ -209,7 +209,7 @@ export function PublicPagePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="quality" className="scroll-mt-4">
         <CardHeader>
           <CardTitle>Qualité des produits</CardTitle>
           <CardDescription>

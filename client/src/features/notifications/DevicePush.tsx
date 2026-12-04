@@ -3,7 +3,12 @@ import { Link } from 'react-router';
 import { BellRing, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { disableThisDevice, enableThisDevice, thisDeviceId } from '@/lib/account-push';
+import {
+  disableThisDevice,
+  enableFailure,
+  enableThisDevice,
+  thisDeviceId,
+} from '@/lib/account-push';
 import { detectPlatform, isPwaInstalled } from '@/lib/app-install';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { userApi, type PushDevice } from '@/lib/api/user';
@@ -55,9 +60,7 @@ export function DevicePush({ onDevicesChange }: { onDevicesChange?: (count: numb
       setDevices(await userApi.listPushDevices());
     } catch (err) {
       setBlocked(blocker());
-      const fallback =
-        err instanceof Error ? err.message : 'Les notifications ne sont pas activées.';
-      notify.error(getApiErrorMessage(err, fallback));
+      notify.error(enableFailure(err));
     } finally {
       setBusy(false);
     }
@@ -83,15 +86,17 @@ export function DevicePush({ onDevicesChange }: { onDevicesChange?: (count: numb
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <BellRing className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-foreground">Sur cet appareil</p>
-          <p className="text-xs text-muted-foreground">
-            {active
-              ? 'Activées : les alertes du menu arrivent aussi en notification.'
-              : 'Recevez les alertes du menu même quand Mariam est fermé.'}
-          </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 gap-3">
+          <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-foreground">Sur cet appareil</p>
+            <p className="text-xs text-muted-foreground">
+              {active
+                ? 'Activées : vos alertes arrivent aussi en notification.'
+                : 'Recevez vos alertes même quand Mariam est fermé.'}
+            </p>
+          </div>
         </div>
         {active ? (
           <Button variant="outline" size="sm" onClick={disable} disabled={busy}>
@@ -99,7 +104,7 @@ export function DevicePush({ onDevicesChange }: { onDevicesChange?: (count: numb
           </Button>
         ) : (
           !blocked && (
-            <Button size="sm" onClick={enable} disabled={busy} className="gap-2">
+            <Button size="sm" onClick={enable} disabled={busy} className="w-full gap-2 sm:w-auto">
               {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Recevoir les notifications sur cet appareil
             </Button>

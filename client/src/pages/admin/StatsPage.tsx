@@ -4,7 +4,7 @@
  * needs to know whether the organization has one site or thirty.
  */
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { AnalyticsTabs, type AnalyticsTab } from '@/features/analytics/ui/AnalyticsTabs';
 import { PublicationsView } from '@/features/analytics/PublicationsView';
 import { SatisfactionView } from '@/features/analytics/SatisfactionView';
@@ -15,7 +15,10 @@ import { useSitePage } from '@/contexts/SiteContext';
 export function StatsPage() {
   const navigate = useNavigate();
   const sitePage = useSitePage();
-  const [tab, setTab] = useState<AnalyticsTab>('traffic');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<AnalyticsTab>(
+    params.get('tab') === 'avis' ? 'satisfaction' : 'traffic'
+  );
 
   return (
     <div className="container-mariam space-y-6 py-6">

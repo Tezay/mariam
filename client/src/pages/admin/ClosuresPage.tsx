@@ -30,9 +30,11 @@ import {
   ChevronLeft,
   ChevronRight,
   XCircle,
+  ArrowLeft,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { useSiteRef } from '@/contexts/SiteContext';
+import { useSitePage, useSiteRef } from '@/contexts/SiteContext';
+import { Link } from 'react-router';
 
 interface ClosureFormData {
   isSingleDay: boolean;
@@ -85,6 +87,7 @@ function formatDateRange(start: string, end: string): string {
 
 export function ClosuresPage() {
   const site = useSiteRef();
+  const sitePage = useSitePage();
   const role = useOptionalPlace()?.role;
   const canEdit = role === 'admin' || role === 'editor';
   const today = parisToday();
@@ -231,6 +234,13 @@ export function ClosuresPage() {
 
   return (
     <div className="container-mariam space-y-6 py-6">
+      <Link
+        to={sitePage('/calendar')}
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Calendrier
+      </Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <CalendarOff className="h-6 w-6 text-muted-foreground" />

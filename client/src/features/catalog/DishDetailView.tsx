@@ -380,7 +380,10 @@ export function DishDetailView({ dishId }: { dishId: number }) {
         ) : (
           stats && (
             <div className="rounded-xl border border-border bg-card p-4">
-              <ReviewPanel satisfaction={stats.satisfaction} settingsPath={sitePage('/settings')} />
+              <ReviewPanel
+                satisfaction={stats.satisfaction}
+                settingsPath={sitePage('/settings/reviews')}
+              />
             </div>
           )
         )}

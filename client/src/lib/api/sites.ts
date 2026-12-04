@@ -17,6 +17,7 @@ export type CalendarSettingsPatch = Schemas['CalendarSettingsPatch'];
 export type SitePhoto = Schemas['SitePhoto'];
 export type LiveStatus = Schemas['LiveStatus'];
 export type PosterLayout = 'a4' | 'tent';
+export type SiteTodo = Schemas['Todo'];
 
 const UPLOAD = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 30000 };
 
@@ -72,6 +73,8 @@ export const sitesApi = {
   deletePhoto: async (ref: SiteRef, id: number): Promise<void> => {
     await api.delete(`${sitePath(ref)}/photos/${id}`);
   },
+
+  todo: async (ref: SiteRef): Promise<SiteTodo> => (await api.get(`${sitePath(ref)}/todo`)).data,
 
   votePoster: async (ref: SiteRef, layout: PosterLayout): Promise<Blob> =>
     (await api.get(`${sitePath(ref)}/vote-poster`, { params: { layout }, responseType: 'blob' }))

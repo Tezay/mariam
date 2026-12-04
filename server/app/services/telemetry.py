@@ -323,6 +323,18 @@ def live_uniques(site_ids, day: date) -> dict[int, int]:
         return {}
 
 
+def live_page_kinds(site_id: int, day: date) -> set[str]:
+    """The kinds of the site's pages viewed on a day still held in Redis, before the flush."""
+    client = get_redis()
+    if client is None:
+        return set()
+    try:
+        fields = client.hkeys(_views_key(_owner_token(site_id, None), day)) or []
+    except Exception:
+        return set()
+    return {field.partition(':')[2] for field in fields}
+
+
 def run_flush_job(app) -> None:
     if acquire_job_lock(f'mariam:tel_flush_lock:{paris_now():%Y%m%d%H%M}', 240):
         flush_view_counters(app)

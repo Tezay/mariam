@@ -4846,6 +4846,49 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/orgs/{org}/sites/{site}/todo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+                site: string;
+            };
+            cookie?: never;
+        };
+        /** What is left to do on the site: the menus due soon, the next service day, the setup. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    org: string;
+                    site: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/sites/{site}/live-status": {
         parameters: {
             query?: never;
@@ -8389,6 +8432,27 @@ export interface components {
             show_school_vacations?: boolean;
             /** @enum {string|null} */
             school_vacation_zone?: "A" | "B" | "C" | null;
+        };
+        NextService: {
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            status: "published" | "draft" | "missing" | "closed";
+        };
+        SetupStep: {
+            /** @enum {string} */
+            key: "service_hours" | "categories" | "catalogue" | "first_menu" | "contact" | "capacity" | "presentation" | "egalim" | "team" | "push" | "tv" | "poster";
+            done: boolean;
+            /** @description Only the site's admins take it */
+            admin: boolean;
+        };
+        Todo: {
+            /** @description Service days without a published menu: the rest of this week, and tomorrow */
+            menus_due: string[];
+            /** @description The first service day after today, and its menu; null without one in 60 days */
+            next_service: components["schemas"]["NextService"] | (Record<string, never> | null);
+            /** @description The steps of the setup, in the order they are taken */
+            setup: components["schemas"]["SetupStep"][];
         };
         LiveStatus: {
             capacity_reached: boolean;

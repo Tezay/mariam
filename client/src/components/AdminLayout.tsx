@@ -15,45 +15,44 @@ import { TourHost } from '@/features/tour/TourHost';
 import { subscriptionBanner } from '@/features/subscription/subscription-view';
 import { useSiteSubscription } from '@/features/subscription/useSubscription';
 import { SUPPORT_EMAIL } from '@/lib/runtime-config';
+import { publicPageUrl } from '@/lib/public-page';
+import { useSetupSteps, useSiteTodo, useTodoRefresh } from '@/features/setup/useSiteTodo';
+import { SetupPanel, SetupTrigger } from '@/features/setup/SetupGuide';
 import {
   CalendarDays,
   ChartColumn,
   ChefHat,
   BookOpen,
   Newspaper,
-  Users,
   Settings,
-  Shield,
-  Globe,
   Lock,
-  BadgeCheck,
   CalendarClock,
+  Eye,
+  UserPlus,
   X,
 } from 'lucide-react';
 
 const PAGES: [string, string][] = [
   ['/calendar', 'Calendrier'],
-  ['/service', 'Service en cours'],
+  ['/service', 'Service'],
   ['/catalogue', 'Catalogue'],
   ['/news', 'Actualités'],
   ['/closures', 'Fermetures'],
-  ['/stats', 'Statistiques'],
-  ['/users', 'Utilisateurs'],
-  ['/settings', 'Mon restaurant'],
-  ['/subscription', 'Abonnement'],
-  ['/public-page', 'Page publique'],
-  ['/audit-logs', "Logs d'audit"],
+  ['/stats', 'Statistiques et avis'],
+  ['/settings', 'Réglages'],
 ];
 
 const BOTTOM_NAV_PAGES = ['/calendar', '/service', '/catalogue', '/stats'];
-
-const ADMIN_ONLY_PAGES = ['/users', '/settings', '/subscription', '/public-page', '/audit-logs'];
 
 export function AdminLayout() {
   const { user } = useAuth();
   const site = useSiteRef();
   const { role } = usePlace();
   const { pathname } = useLocation();
+  useTodoRefresh();
+  const { data: todo } = useSiteTodo(site);
+  const steps = useSetupSteps(todo, site, role);
+  const [guideOpen, setGuideOpen] = useState(false);
   const base = sitePath(site);
   const [serviceHours, setServiceHours] = useState<ServiceHours>({});
   const [duringService, setDuringService] = useState(false);
@@ -92,60 +91,86 @@ export function AdminLayout() {
     </span>
   ) : undefined;
 
+  const missing = todo?.menus_due.length ?? 0;
+  const calendarBadge =
+    missing > 0 ? (
+      <span
+        title={`${missing} ${missing > 1 ? 'jours' : 'jour'} sans menu publié`}
+        className="flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-amber-100 px-1 text-[11px] font-semibold leading-none text-amber-800 dark:bg-amber-400 dark:text-amber-950"
+      >
+        {missing}
+      </span>
+    ) : undefined;
+
   const navItems: SidebarNavItem[] = [
-    { to: `${base}/calendar`, label: 'Calendrier', icon: <CalendarDays className="h-5 w-5" /> },
+    {
+      to: `${base}/calendar`,
+      label: 'Calendrier',
+      icon: <CalendarDays className="h-5 w-5" />,
+      badge: calendarBadge,
+      section: 'Menus',
+    },
     {
       to: `${base}/service`,
-      label: 'Service en cours',
-      shortLabel: 'Service',
+      label: 'Service',
       icon: <ChefHat className="h-5 w-5" />,
       badge: servicePulse,
+      section: 'Menus',
     },
-    { to: `${base}/catalogue`, label: 'Catalogue', icon: <BookOpen className="h-5 w-5" /> },
-    { to: `${base}/news`, label: 'Actualités', icon: <Newspaper className="h-5 w-5" /> },
+    {
+      to: `${base}/catalogue`,
+      label: 'Catalogue',
+      icon: <BookOpen className="h-5 w-5" />,
+      section: 'Menus',
+    },
+    {
+      to: `${base}/news`,
+      label: 'Actualités',
+      icon: <Newspaper className="h-5 w-5" />,
+      section: 'Étudiants',
+    },
     {
       to: `${base}/stats`,
-      label: 'Statistiques',
+      label: 'Statistiques et avis',
       shortLabel: 'Stats',
       icon: <ChartColumn className="h-5 w-5" />,
+      section: 'Étudiants',
     },
-    { to: `${base}/users`, label: 'Utilisateurs', icon: <Users className="h-5 w-5" /> },
     {
-      to: `${base}/settings`,
-      label: 'Mon restaurant',
-      shortLabel: 'Restaurant',
-      icon: <Settings className="h-5 w-5" />,
+      to: publicPageUrl(site.org, site.site),
+      label: 'Voir la page étudiante',
+      icon: <Eye className="h-5 w-5" />,
+      section: 'Étudiants',
+      moreOnly: true,
+      external: true,
     },
-    ...(subscription && subscription.state !== 'none'
+    ...(role === 'admin'
       ? [
           {
-            to: `${base}/subscription`,
-            label: 'Abonnement',
-            icon: <BadgeCheck className="h-5 w-5" />,
+            to: `${base}/settings`,
+            label: 'Réglages',
+            icon: <Settings className="h-5 w-5" />,
+            section: 'Administration',
+            footer: true,
+          },
+          {
+            to: `${base}/settings/team`,
+            label: "Inviter quelqu'un",
+            icon: <UserPlus className="h-5 w-5" />,
+            section: 'Administration',
+            moreOnly: true,
           },
         ]
       : []),
-    {
-      to: `${base}/public-page`,
-      label: 'Page publique',
-      shortLabel: 'Page',
-      icon: <Globe className="h-5 w-5" />,
-    },
-    { to: `${base}/audit-logs`, label: "Logs d'audit", icon: <Shield className="h-5 w-5" /> },
   ];
 
-  const adminOnly = ADMIN_ONLY_PAGES.map((page) => base + page);
-  const filteredNavItems = navItems.filter(
-    (item) => !adminOnly.includes(item.to) || role === 'admin'
-  );
   const pageTitles: PageTitleMap = [
     ...PAGES.map(([page, title]): [string, string] => [base + page, title]),
     [ACCOUNT_PATH, 'Mon compte'],
-    [base, 'Calendrier'],
   ];
 
   const renewal =
-    subscription && !renewalHidden && pathname !== `${base}/subscription`
+    subscription && !renewalHidden && !pathname.startsWith(`${base}/settings/subscription`)
       ? subscriptionBanner(subscription)
       : null;
   const banner = siteDisabled ? (
@@ -178,7 +203,7 @@ export function AdminLayout() {
       <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
       <p className="min-w-0 flex-1">
         {renewal}{' '}
-        <Link to={`${base}/subscription`} className="font-medium underline">
+        <Link to={`${base}/settings/subscription`} className="font-medium underline">
           Voir l'abonnement
         </Link>
       </p>
@@ -195,11 +220,12 @@ export function AdminLayout() {
 
   // One of its steps points at the calendar's own toolbar.
   const onCalendar = pathname === base || pathname.startsWith(`${base}/calendar`);
+  const withGuide = steps.some((step) => !step.done);
 
   return (
     <>
       <DashboardShell
-        navItems={filteredNavItems}
+        navItems={navItems}
         homePath={base}
         bottomNavPaths={BOTTOM_NAV_PAGES.map((page) => base + page)}
         pageTitles={pageTitles}
@@ -208,8 +234,25 @@ export function AdminLayout() {
         showNotifications
         accountPath={ACCOUNT_PATH}
         banner={banner}
+        sidebarExtra={
+          withGuide && (
+            <SetupTrigger steps={steps} place="sidebar" onOpen={() => setGuideOpen(true)} />
+          )
+        }
+        topbarExtra={
+          withGuide && (
+            <SetupTrigger steps={steps} place="topbar" onOpen={() => setGuideOpen(true)} />
+          )
+        }
       />
-      <TourHost tour="orientation" enabled={onCalendar} canSeeStats={role === 'admin'} />
+      {(withGuide || guideOpen) && (
+        <SetupPanel steps={steps} open={guideOpen} onOpenChange={setGuideOpen} />
+      )}
+      <TourHost
+        tour="orientation"
+        enabled={onCalendar && todo !== undefined}
+        withGuide={withGuide}
+      />
     </>
   );
 }

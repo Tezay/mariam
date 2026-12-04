@@ -1,3 +1,5 @@
+import { isAxiosError } from 'axios';
+import { getApiErrorMessage } from './api/errors';
 import { subscriptionId } from './api/push-subscriptions';
 import { userApi } from './api/user';
 import { browserSubscription, subscribeBrowser, subscriptionKeys } from './push';
@@ -27,4 +29,12 @@ export async function disableThisDevice(): Promise<void> {
   if (!subscription) return;
   await userApi.removePushDevice(await subscriptionId(subscription.endpoint)).catch(() => {});
   await subscription.unsubscribe().catch(() => false);
+}
+
+/** The browser's refusals come worded for the person; the API's, by its problem or by this. */
+export function enableFailure(err: unknown): string {
+  if (isAxiosError(err)) {
+    return getApiErrorMessage(err, "Les notifications n'ont pas pu être activées. Réessayez.");
+  }
+  return err instanceof Error ? err.message : "Les notifications n'ont pas pu être activées.";
 }

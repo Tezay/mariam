@@ -11,6 +11,8 @@ from ..data.site_profile import (
 )
 from ..models.menu_vote import VOTE_ICON_PRESETS
 from ..services.menu_window import DAYS_AHEAD_MAX, DAYS_BACK_MAX, REMINDER_HOURS
+from ..services.service_calendar import MENU_STATUSES
+from ..services.todo import SETUP_STEPS
 from .common import FileUploadSchema, HttpsUrl, PlainText, RequestSchema, SiteName
 from .public import PublicSitePhotoSchema, PublicSiteSchema
 
@@ -197,4 +199,30 @@ class VotePosterQuerySchema(Schema):
         load_default='a4',
         validate=validate.OneOf(['a4', 'tent']),
         metadata={'description': "An A4 poster, or an A4 sheet folded into an A5 table tent"},
+    )
+
+
+class SetupStepSchema(Schema):
+    key = fields.Str(required=True, validate=validate.OneOf([key for key, _ in SETUP_STEPS]))
+    done = fields.Bool(required=True)
+    admin = fields.Bool(required=True, metadata={'description': "Only the site's admins take it"})
+
+
+class NextServiceSchema(Schema):
+    date = fields.Date(required=True)
+    status = fields.Str(required=True, validate=validate.OneOf(MENU_STATUSES))
+
+
+class TodoSchema(Schema):
+    menus_due = fields.List(
+        fields.Date(), required=True,
+        metadata={'description': 'Service days without a published menu: the rest of this week, and tomorrow'},
+    )
+    next_service = fields.Nested(
+        NextServiceSchema, required=True, allow_none=True,
+        metadata={'description': 'The first service day after today, and its menu; null without one in 60 days'},
+    )
+    setup = fields.List(
+        fields.Nested(SetupStepSchema), required=True,
+        metadata={'description': 'The steps of the setup, in the order they are taken'},
     )

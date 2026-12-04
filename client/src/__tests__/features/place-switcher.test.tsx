@@ -15,12 +15,16 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function renderOn(sites: Account['sites'], organizations: Account['organizations'] = []) {
+function renderOn(
+  sites: Account['sites'],
+  organizations: Account['organizations'] = [],
+  variant: 'full' | 'button' = 'full'
+) {
   account = { sites, organizations } as Account;
   render(
     <MemoryRouter initialEntries={['/admin/crous/nord']}>
       <PlaceProvider value={{ place: { kind: 'site', org: 'crous', site: 'nord' }, role: 'admin' }}>
-        <PlaceSwitcher />
+        <PlaceSwitcher variant={variant} />
       </PlaceProvider>
       <Routes>
         <Route path="*" element={<Where />} />
@@ -48,6 +52,27 @@ describe('the place switcher', () => {
 
     await userEvent.click(screen.getByRole('button'));
     expect(screen.getByText('Supervision')).toBeDefined();
+    await userEvent.click(screen.getByText('Sud'));
+
+    expect(screen.getByTestId('where').textContent).toBe('/admin/crous/sud');
+  });
+
+  it('offers the top bar button only to an account with several places', () => {
+    renderOn([{ slug: 'nord', name: 'Nord', role: 'admin', organization: crous }], [], 'button');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('switches from the top bar button', async () => {
+    renderOn(
+      [
+        { slug: 'nord', name: 'Nord', role: 'admin', organization: crous },
+        { slug: 'sud', name: 'Sud', role: 'editor', organization: crous },
+      ],
+      [],
+      'button'
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /Changer de restaurant/ }));
     await userEvent.click(screen.getByText('Sud'));
 
     expect(screen.getByTestId('where').textContent).toBe('/admin/crous/sud');

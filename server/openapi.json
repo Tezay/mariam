@@ -5063,6 +5063,49 @@
         ]
       }
     },
+    "/v1/orgs/{org}/sites/{site}/todo": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Todo"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "What is left to do on the site: the menus due soon, the next service day, the setup.",
+        "tags": [
+          "sites"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "site",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
     "/v1/orgs/{org}/sites/{site}/live-status": {
       "get": {
         "responses": {
@@ -12161,6 +12204,102 @@
             "nullable": true
           }
         }
+      },
+      "NextService": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "published",
+              "draft",
+              "missing",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "SetupStep": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "service_hours",
+              "categories",
+              "catalogue",
+              "first_menu",
+              "contact",
+              "capacity",
+              "presentation",
+              "egalim",
+              "team",
+              "push",
+              "tv",
+              "poster"
+            ]
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "admin": {
+            "type": "boolean",
+            "description": "Only the site's admins take it"
+          }
+        },
+        "required": [
+          "admin",
+          "done",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "Todo": {
+        "type": "object",
+        "properties": {
+          "menus_due": {
+            "type": "array",
+            "description": "Service days without a published menu: the rest of this week, and tomorrow",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "next_service": {
+            "description": "The first service day after today, and its menu; null without one in 60 days",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextService"
+              },
+              {
+                "type": "object",
+                "nullable": true
+              }
+            ]
+          },
+          "setup": {
+            "type": "array",
+            "description": "The steps of the setup, in the order they are taken",
+            "items": {
+              "$ref": "#/components/schemas/SetupStep"
+            }
+          }
+        },
+        "required": [
+          "menus_due",
+          "next_service",
+          "setup"
+        ],
+        "additionalProperties": false
       },
       "LiveStatus": {
         "type": "object",

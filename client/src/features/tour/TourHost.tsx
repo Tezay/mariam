@@ -8,11 +8,11 @@ const ProductTour = lazy(() => import('./ProductTour'));
 export function TourHost({
   tour,
   enabled,
-  canSeeStats = true,
+  withGuide = false,
 }: {
   tour: TourName;
   enabled: boolean;
-  canSeeStats?: boolean;
+  withGuide?: boolean;
 }) {
   const { running, mobile, finish } = useTour(tour, enabled);
 
@@ -20,7 +20,7 @@ export function TourHost({
 
   return (
     <Suspense fallback={null}>
-      <ProductTour tour={tour} context={{ mobile, canSeeStats }} onFinish={finish} />
+      <ProductTour tour={tour} context={{ mobile, withGuide }} onFinish={finish} />
     </Suspense>
   );
 }

@@ -6,7 +6,7 @@ import axios, {
 } from 'axios';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { api, publicAxios } from '@/lib/api/client';
-import { onSessionEnd } from '@/lib/api/session';
+import { onSessionEnd, onWrite } from '@/lib/api/session';
 import { stubCookies, stubLocalStorage } from '../session-fixtures';
 
 const SESSION = '__Host-csrf-access=access-csrf; __Host-csrf-refresh=refresh-csrf';
@@ -121,6 +121,31 @@ describe('a cookie session', () => {
 
     expect(refresh).not.toHaveBeenCalled();
     expect(ended).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a write of the session', () => {
+  it('is told once it succeeds, a read is not', async () => {
+    stubCookies(SESSION);
+    const wrote = vi.fn();
+    const stopListening = onWrite(wrote);
+
+    await api.get('/user', { adapter: answer });
+    await api.put('/user/profile', {}, { adapter: answer });
+    const invalid = (config: InternalAxiosRequestConfig) =>
+      Promise.reject(
+        new AxiosError('Unprocessable', AxiosError.ERR_BAD_REQUEST, config, null, {
+          status: 422,
+          statusText: 'UNPROCESSABLE ENTITY',
+          data: {},
+          headers: {},
+          config,
+        })
+      );
+    await api.post('/user/passkeys', {}, { adapter: invalid }).catch(() => {});
+    stopListening();
+
+    expect(wrote).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BellRing, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { enableThisDevice, thisDeviceId } from '@/lib/account-push';
+import { enableFailure, enableThisDevice, thisDeviceId } from '@/lib/account-push';
 import { detectPlatform, isPwaInstalled } from '@/lib/app-install';
 import { isPushSupported } from '@/lib/push';
 import { notify } from '@/lib/toast';
@@ -57,7 +57,7 @@ export function PushOffer() {
       notify.success('Notifications activées sur cet appareil');
       setShown(false);
     } catch (err) {
-      notify.error(err instanceof Error ? err.message : 'Les notifications ne sont pas activées.');
+      notify.error(enableFailure(err));
     } finally {
       setBusy(false);
     }
