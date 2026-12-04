@@ -5,7 +5,8 @@
 import { Link } from 'react-router';
 import { Building2, ChevronRight } from 'lucide-react';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
-import { PageHeader } from './ui';
+import { Page } from '@/components/layout/Page';
+import { Skeleton } from '@/components/ui/skeleton';
 import { AddSiteButton } from './AddSiteButton';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { useOrgPage } from '@/contexts/PlaceContext';
@@ -21,15 +22,13 @@ export function OrgSitesPage() {
   const subscriptionOf = new Map(subscriptions?.map((item) => [item.site, item]));
 
   return (
-    <div>
-      <PageHeader
-        title="Sites"
-        description="Les restaurants de votre organisation"
-        action={<AddSiteButton />}
-      />
-
+    <Page action={<AddSiteButton />}>
       {sites === null ? (
-        <p className="text-sm text-muted-foreground">Chargement…</p>
+        <div className="space-y-2">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-16 rounded-xl" />
+          ))}
+        </div>
       ) : sites.length === 0 ? (
         <EmptyState
           icon={Building2}
@@ -68,6 +67,6 @@ export function OrgSitesPage() {
           })}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

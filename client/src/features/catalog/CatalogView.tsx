@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, BookOpen, ImageOff } from 'lucide-react';
+import { AlertTriangle, ImageOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { dishesApi, type DishSort } from '@/lib/api/dishes';
-import { categoriesApi } from '@/lib/api/categories';
 import { orgApi, type OrgCatalogSort } from '@/lib/api/org';
-import { publicApi } from '@/lib/api/public';
 import { EmptyState } from '@/components/dashboard/EmptyState';
+import { CatalogueIllustration, SearchIllustration } from '@/components/illustrations';
 import { useOptionalSiteRef } from '@/contexts/SiteContext';
 import { useOrgRef } from '@/hooks/useOrgRef';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -23,6 +22,7 @@ import {
   type CatalogScope,
 } from './catalog-row';
 import { useCatalogFilters } from './hooks/useCatalogFilters';
+import { useCatalogueMeta } from './hooks/useCatalogueMeta';
 import { isAscending, nextSort } from './rules';
 import { useRubberBand } from '@/hooks/useRubberBand';
 import { TourHost } from '@/features/tour/TourHost';
@@ -58,7 +58,8 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
   const [photoHintHiddenAt, setPhotoHintHiddenAt] = useState(() =>
     Number(localStorage.getItem(PHOTO_HINT_KEY) ?? 0)
   );
-  const [createOpen, setCreateOpen] = useState(false);
+  // The name the creation starts from; null while it is closed.
+  const [createName, setCreateName] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [groupName, setGroupName] = useState<string | null>(null);
   // A dish page sends its own id here to open the selection already started.
@@ -76,22 +77,7 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
     localStorage.setItem(VIEW_KEY, mode);
   };
 
-  const { data: meta } = useQuery({
-    queryKey: ['catalogue-meta'],
-    queryFn: async () => {
-      const [catData, taxonomy] = await Promise.all([
-        site ? categoriesApi.list(site) : Promise.resolve([]),
-        publicApi.getTaxonomy(),
-      ]);
-      return {
-        categories: catData,
-        allTags: taxonomy.dietary_tag_categories.flatMap((group) => group.tags),
-        allCerts: taxonomy.certification_categories.flatMap((group) => group.certifications),
-      };
-    },
-    staleTime: 5 * 60_000,
-    enabled: !isOrg,
-  });
+  const meta = useCatalogueMeta(isOrg ? null : site);
 
   const shared = {
     q: query || undefined,
@@ -112,6 +98,7 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
   const siteQuery = useInfiniteQuery({
     queryKey: [
       'catalogue',
+      site,
       query,
       filters.sort,
       filters.order,
@@ -251,16 +238,42 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
   const compare = (keys: string[]) => navigate(`${base}/catalogue/compare?ids=${keys.join(',')}`);
 
   const ascending = isAscending(filters.sort, filters.order);
-  const empty = (
+  const empty = query ? (
     <EmptyState
-      icon={BookOpen}
-      title={query || activeCount > 0 ? 'Aucun plat trouvé' : 'Aucun plat au catalogue'}
-      description={
-        query || activeCount > 0
-          ? 'Aucun plat ne correspond à cette recherche.'
-          : isOrg
-            ? 'Les plats apparaîtront ici dès que vos sites en créeront.'
-            : 'Créez votre premier plat pour composer vos menus.'
+      illustration={<SearchIllustration />}
+      title={`Aucun plat ne correspond à «\u00a0${query}\u00a0»`}
+      description={isOrg ? "Vérifiez l'orthographe." : "Vérifiez l'orthographe, ou créez ce plat."}
+      action={!isOrg && <Button onClick={() => setCreateName(query)}>Créer ce plat</Button>}
+    />
+  ) : activeCount > 0 ? (
+    <EmptyState
+      illustration={<SearchIllustration />}
+      title="Aucun plat avec ces filtres"
+      description="Retirez un filtre pour élargir la liste."
+      action={
+        <Button variant="outline" onClick={clear}>
+          Effacer les filtres
+        </Button>
+      }
+    />
+  ) : isOrg ? (
+    <EmptyState
+      illustration={<CatalogueIllustration />}
+      title="Le catalogue est vide"
+      description="Les plats apparaîtront ici dès que vos sites en créeront."
+    />
+  ) : (
+    <EmptyState
+      illustration={<CatalogueIllustration />}
+      title="Votre catalogue est vide"
+      description="Importez vos plats depuis un tableur, ou ajoutez-les au fil des menus."
+      action={
+        <>
+          <Button onClick={() => setImportOpen(true)}>Importer un fichier</Button>
+          <Button variant="outline" onClick={() => setCreateName('')}>
+            Ajouter un plat
+          </Button>
+        </>
       }
     />
   );
@@ -350,7 +363,7 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
         onViewChange={chooseView}
         selecting={selected !== null}
         onToggleSelect={isOrg ? undefined : () => setSelected(selected ? null : new Set())}
-        onCreate={isOrg ? undefined : () => setCreateOpen(true)}
+        onCreate={isOrg ? undefined : () => setCreateName('')}
         onImport={isOrg ? undefined : () => setImportOpen(true)}
         onExport={isOrg ? undefined : exportCsv}
       />
@@ -422,9 +435,11 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
         <>
           {bulk?.dialogs}
           <DishCreateDialog
-            open={createOpen}
+            key={createName ?? ''}
+            open={createName !== null}
+            initialName={createName ?? ''}
             categories={meta?.categories ?? []}
-            onClose={() => setCreateOpen(false)}
+            onClose={() => setCreateName(null)}
           />
           <CatalogueImportDialog
             open={importOpen}

@@ -1,6 +1,7 @@
 import { AlertTriangle, CalendarCheck, Clock, ImageIcon, Timer } from 'lucide-react';
 import type { PublicationSiteRow } from '@/lib/api/analytics';
 import { EmptyState } from '@/components/dashboard/EmptyState';
+import { Skeleton } from '@/components/ui/skeleton';
 import { KpiCard } from './ui/KpiCard';
 import { PeriodSelector } from './ui/PeriodSelector';
 import { SitePicker, type SiteOption } from './ui/SitePicker';
@@ -127,6 +128,8 @@ export function PublicationsView({ sites = [], onSiteClick }: PublicationsViewPr
               hint="des plats illustrés"
             />
           </div>
+
+          {isLoading && <Skeleton className="h-64 rounded-xl" />}
 
           {!isLoading && data && data.matrix.length > 0 && (
             <section className="space-y-3">

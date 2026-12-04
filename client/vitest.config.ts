@@ -1,8 +1,10 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import path from 'path';
+import { illustrations } from './vite.illustrations';
 
 // Apart from vite.config.ts: the React Router plugin there does not run under Vitest.
 export default defineConfig({
+  plugins: [illustrations()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Page } from '@/components/layout/Page';
 import { Switch } from '@/components/ui/switch';
 import {
   ArrowLeft,
@@ -346,7 +347,7 @@ export function NewsEditPage() {
 
   if (loading) {
     return (
-      <div className="container-mariam flex max-w-4xl flex-col gap-6 py-6">
+      <Page width="reading">
         <div className="flex items-center gap-3">
           <Skeleton className="h-9 w-9 rounded-xl" />
           <Skeleton className="h-6 w-40" />
@@ -359,13 +360,13 @@ export function NewsEditPage() {
           </div>
           <Skeleton className="h-64 rounded-xl lg:w-72" />
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="container-mariam max-w-4xl py-4 sm:py-6">
-      <div className="sticky top-0 z-10 -mx-4 mb-6 flex items-center gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-sm sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+    <Page width="reading">
+      <div className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-sm sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         <button
           type="button"
           onClick={() => navigate(sitePage('/news'))}
@@ -634,6 +635,6 @@ export function NewsEditPage() {
           </Button>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

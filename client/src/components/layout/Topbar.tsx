@@ -100,7 +100,7 @@ export function Topbar({
 
       {/* Page title */}
       <div className="min-w-0">
-        <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
+        <h1 className="truncate text-base font-semibold text-foreground">{title}</h1>
         {place && user && (
           <p className="truncate text-xs text-muted-foreground sidebar:hidden">
             {placeName(user, place.place)}

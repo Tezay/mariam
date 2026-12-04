@@ -11,6 +11,7 @@ import { SatisfactionView } from '@/features/analytics/SatisfactionView';
 import { TrafficView } from '@/features/analytics/TrafficView';
 import { TourHost } from '@/features/tour/TourHost';
 import { useSitePage } from '@/contexts/SiteContext';
+import { Page } from '@/components/layout/Page';
 
 export function StatsPage() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export function StatsPage() {
   );
 
   return (
-    <div className="container-mariam space-y-6 py-6">
+    <Page>
       <AnalyticsTabs value={tab} onChange={setTab} />
 
       {tab === 'traffic' && <TrafficView />}
@@ -33,6 +34,6 @@ export function StatsPage() {
       {tab === 'publications' && <PublicationsView />}
 
       <TourHost tour="stats" enabled={tab === 'traffic'} />
-    </div>
+    </Page>
   );
 }

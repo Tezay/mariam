@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Each site chooses the hour of the reminder of tomorrow's menu**, 15:00 by default.
 - **The bell counts the alerts not yet seen**, on every device of the account, then keeps their number in grey.
 - **A dish that runs out records when**: « Épuisé à 12:40 » for the team, « Épuisé depuis 12:40 » on the site's page.
+- **Empty pages, the 404 and the 403 show a drawing and the next step**; a search that finds nothing offers to create the dish.
 
 ### Changed
 
@@ -38,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The API also reads `PUBLIC_URL`**, for the address the poster prints.
 - **Tomorrow's menu alert starts at the site's reminder hour**, no longer at 16:00 for all.
 - **The bell and the weekly email show every alert**: the switches of « Mon compte » choose those that also arrive as notifications.
+- **Pages open with their main action**; the title stays in the top bar.
+- **Pages load with their outline** where a spinner turned.
+- **The first of the month reads « 1er »**; « Adresse e-mail », « tableau de bord », « Journal d'activité » throughout.
 
 ### Removed
 

@@ -1,5 +1,12 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { addDays, formatParisTime, parisNow, parisToday, parisYear } from '@/lib/date-utils';
+import {
+  addDays,
+  formatParisTime,
+  longDate,
+  parisNow,
+  parisToday,
+  parisYear,
+} from '@/lib/date-utils';
 
 describe('parisToday', () => {
   it('returns a valid YYYY-MM-DD string', () => {
@@ -57,5 +64,16 @@ describe('the Paris clock is independent of the machine', () => {
 
   it('formats an instant as Paris wall-clock', () => {
     expect(formatParisTime(new Date('2026-09-06T23:30:00Z'))).toBe('01:30');
+  });
+});
+
+describe('longDate', () => {
+  it('writes the first of the month as an ordinal', () => {
+    expect(longDate('2026-12-01')).toBe('mardi 1er décembre');
+    expect(longDate('2026-12-11')).toBe('vendredi 11 décembre');
+  });
+
+  it('adds the year or drops the weekday on request', () => {
+    expect(longDate('2027-01-01', { weekday: false, year: true })).toBe('1er janvier 2027');
   });
 });

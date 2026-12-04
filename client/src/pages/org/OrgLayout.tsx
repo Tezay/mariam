@@ -48,7 +48,7 @@ function navItems(base: string): SidebarNavItem[] {
     { to: `${base}/sites`, label: 'Sites', icon: <Building2 className="h-5 w-5" /> },
     { to: `${base}/catalog`, label: 'Catalogue', icon: <BookOpen className="h-5 w-5" /> },
     { to: `${base}/users`, label: 'Utilisateurs', icon: <Users className="h-5 w-5" /> },
-    { to: `${base}/audit`, label: 'Journal', icon: <ScrollText className="h-5 w-5" /> },
+    { to: `${base}/audit`, label: "Journal d'activité", icon: <ScrollText className="h-5 w-5" /> },
   ];
 }
 
@@ -59,7 +59,7 @@ const PAGES: [string, string][] = [
   ['/sites', 'Sites'],
   ['/catalog', 'Catalogue'],
   ['/users', 'Utilisateurs'],
-  ['/audit', 'Journal'],
+  ['/audit', "Journal d'activité"],
 ];
 
 const BOTTOM_NAV_PAGES = ['', '/analytics/traffic', '/sites', '/users'];
@@ -85,7 +85,6 @@ export function OrgLayout() {
       fallbackTitle="Organisation"
       showNotifications
       accountPath={ACCOUNT_PATH}
-      contentClassName="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8"
     />
   );
 }

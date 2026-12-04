@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { TrafficView } from '@/features/analytics/TrafficView';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
-import { PageHeader } from '../ui';
+import { Page } from '@/components/layout/Page';
 import { useOrgPage } from '@/contexts/PlaceContext';
 
 export function OrgTrafficPage() {
@@ -16,12 +16,8 @@ export function OrgTrafficPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Consultations du menu"
-        description="Ouvertures des pages de menu en ligne, hors fréquentation sur place."
-      />
+    <Page>
       <TrafficView sites={sites} onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))} />
-    </div>
+    </Page>
   );
 }

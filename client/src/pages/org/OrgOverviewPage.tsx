@@ -15,7 +15,7 @@ import type { OrgSite } from '@/lib/api/org';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { MenuStatusBadge } from '@/components/dashboard/MenuStatusBadge';
 import { MENU_STATUS_RANK } from '@/lib/menu-status';
-import { PageHeader } from './ui';
+import { Page } from '@/components/layout/Page';
 import { AddSiteButton } from './AddSiteButton';
 import { KpiCard } from '@/features/analytics/ui/KpiCard';
 import { rateDelta } from '@/features/analytics/ui/delta';
@@ -150,24 +150,20 @@ export function OrgOverviewPage() {
       (closedToday > 0 ? ` (${closedToday} ${plural(closedToday, 'fermé')})` : '');
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Vue d'ensemble"
-        description="L'activité de tous vos sites en un coup d'œil."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <PeriodSelector
-              period={filters.period}
-              start={filters.start}
-              end={filters.end}
-              onPeriodChange={setPeriod}
-              onCustomRange={setCustomRange}
-            />
-            <SitePicker sites={siteOptions} selected={filters.sites} onChange={setSites} />
-          </div>
-        }
-      />
-
+    <Page
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <PeriodSelector
+            period={filters.period}
+            start={filters.start}
+            end={filters.end}
+            onPeriodChange={setPeriod}
+            onCustomRange={setCustomRange}
+          />
+          <SitePicker sites={siteOptions} selected={filters.sites} onChange={setSites} />
+        </div>
+      }
+    >
       {missingToday.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
@@ -272,6 +268,6 @@ export function OrgOverviewPage() {
           }
         />
       </section>
-    </div>
+    </Page>
   );
 }

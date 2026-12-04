@@ -15,6 +15,8 @@ import { sitesApi, type PosterLayout } from '@/lib/api/sites';
 import { Button } from '@/components/ui/button';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { EmptyState } from '@/components/dashboard/EmptyState';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ReviewsIllustration } from '@/components/illustrations';
 import { DataTable, type DataTableColumn } from '@/components/dashboard/DataTable';
 import { ReliabilityBadge } from '@/features/rating/ReliabilityBadge';
 import { ADJUSTED_HINT } from '@/features/rating/reading';
@@ -336,16 +338,30 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
             />
           )}
 
-          {!isLoading && settings && !voteOff && (
-            <PosterCard firstSignal={settings.first_signal_votes} solid={settings.solid_votes} />
-          )}
+          {isLoading && <Skeleton className="h-64 rounded-xl" />}
 
           {!isLoading && !voteOff && !hasVotes && (
             <EmptyState
-              icon={SmilePlus}
+              illustration={<ReviewsIllustration />}
               title="Pas encore d'avis"
-              description="Les résultats apparaîtront dès les premiers avis sur la page publique."
+              description={
+                site
+                  ? "Posez l'affiche du vote sur les tables\u00a0: son QR code ouvre directement la question."
+                  : 'Les avis paraîtront ici dès les premiers votes des étudiants.'
+              }
+              action={
+                site &&
+                settings && (
+                  <Button asChild>
+                    <a href="#poster">Imprimer l'affiche</a>
+                  </Button>
+                )
+              }
             />
+          )}
+
+          {!isLoading && settings && !voteOff && (
+            <PosterCard firstSignal={settings.first_signal_votes} solid={settings.solid_votes} />
           )}
 
           {!isLoading && data && hasVotes && (

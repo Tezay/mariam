@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import type { MenuCategory } from '@/lib/api/categories';
@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
+import { longDate } from '@/lib/date-utils';
 import { useOnboardingState } from './useOnboardingState';
 import { useFlyToPreview } from './useFlyToPreview';
 import { useVisualViewportHeight } from './useVisualViewportHeight';
@@ -63,15 +64,7 @@ export function MenuOnboardingWizard({
     return () => setImmersive(false);
   }, [setImmersive]);
 
-  const dateLabel = useMemo(
-    () =>
-      new Intl.DateTimeFormat('fr-FR', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-      }).format(new Date(`${date}T12:00:00`)),
-    [date]
-  );
+  const dateLabel = longDate(date);
 
   const handleSelectWithFly = (dish: Dish, sourceEl: HTMLElement | null) => {
     const groupIdx = step.kind === 'category' ? step.groupIdx : 0;

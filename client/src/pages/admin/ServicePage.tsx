@@ -8,9 +8,12 @@ import { closuresApi } from '@/lib/api/closures';
 import { sitesApi, type ServiceHours } from '@/lib/api/sites';
 import { publicPageUrl } from '@/lib/public-page';
 import { backendWeekday, isInServiceHours } from '@/lib/utils';
-import { formatParisTime, nowInstant, parisNow, parisToday } from '@/lib/date-utils';
+import { formatParisTime, longDate, nowInstant, parisNow, parisToday } from '@/lib/date-utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/dashboard/EmptyState';
+import { ClosuresIllustration, ServiceIllustration } from '@/components/illustrations';
+import { Page } from '@/components/layout/Page';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { TagIcon } from '@/components/TagIcon';
@@ -19,8 +22,6 @@ import {
   Clock,
   Pencil,
   AlertTriangle,
-  CalendarDays,
-  CalendarOff,
   Maximize2,
   Minimize2,
   ExternalLink,
@@ -28,25 +29,7 @@ import {
 } from 'lucide-react';
 import { CapacityCard } from './service/CapacityCard';
 
-const DAY_NAMES = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-const MONTH_NAMES = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
-
-function formatTodayLabel(date: Date): string {
-  return `${DAY_NAMES[date.getDay()]} ${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`;
-}
+const DAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
 function nextServiceSlot(serviceHours: ServiceHours): string | null {
   const now = parisNow();
@@ -61,12 +44,8 @@ function nextServiceSlot(serviceHours: ServiceHours): string | null {
     const openMin = oh * 60 + om;
     if (offset > 0 || curMin < openMin) {
       const dayLabel =
-        offset === 0
-          ? "aujourd'hui"
-          : offset === 1
-            ? 'demain'
-            : DAY_NAMES[(dayIdx + 1) % 7].toLowerCase();
-      return `Prochain service : ${dayLabel} à ${slot.open}`;
+        offset === 0 ? "aujourd'hui" : offset === 1 ? 'demain' : DAY_NAMES[(dayIdx + 1) % 7];
+      return `Prochain service\u00a0: ${dayLabel} à ${slot.open}`;
     }
   }
   return null;
@@ -151,7 +130,9 @@ function SummaryCard({
   return (
     <div className="space-y-3 rounded-xl border border-border bg-card p-4">
       <div>
-        <p className="text-sm font-semibold text-foreground">{formatTodayLabel(parisNow())}</p>
+        <p className="text-sm font-semibold text-foreground first-letter:uppercase">
+          {longDate(parisToday())}
+        </p>
         {lastUpdated && (
           <p className="mt-0.5 text-xs text-muted-foreground/70">
             Mis à jour à {formatParisTime(lastUpdated)}
@@ -417,8 +398,8 @@ export function ServicePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <Page>
+        <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
           <div className="order-2 space-y-6 lg:order-1">
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="space-y-2">
@@ -434,40 +415,31 @@ export function ServicePage() {
             <Skeleton className="h-32 w-full rounded-xl" />
           </div>
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+    <Page>
       <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
         <div className="order-2 min-w-0 lg:order-1">
           {closure.closed && !published ? (
-            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border py-16 text-center">
-              <CalendarOff className="h-10 w-10 text-muted-foreground/40" />
-              <div>
-                <p className="font-medium text-foreground">Restaurant fermé aujourd'hui</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {closure.reason ?? "Aucun service n'est prévu ce jour."}
-                </p>
-              </div>
-            </div>
+            <EmptyState
+              illustration={<ClosuresIllustration />}
+              title="Restaurant fermé aujourd'hui"
+              description={closure.reason ?? "Aucun service n'est prévu ce jour."}
+            />
           ) : !published ? (
-            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border py-16 text-center">
-              <CalendarDays className="h-10 w-10 text-muted-foreground/40" />
-              <div>
-                <p className="font-medium text-foreground">Aucun menu publié aujourd'hui</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Publiez le menu du jour depuis le calendrier.
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => navigate(sitePage(`/calendar?date=${today}`))}
-              >
-                Aller au calendrier
-              </Button>
-            </div>
+            <EmptyState
+              illustration={<ServiceIllustration />}
+              title="Aucun menu publié aujourd'hui"
+              description="Publiez le menu du jour pour suivre les ruptures et la capacité pendant le service."
+              action={
+                <Button onClick={() => navigate(sitePage(`/calendar?date=${today}`))}>
+                  Ouvrir le calendrier
+                </Button>
+              }
+            />
           ) : (
             <div className="space-y-6">
               {[...categories]
@@ -503,6 +475,6 @@ export function ServicePage() {
           />
         </aside>
       </div>
-    </div>
+    </Page>
   );
 }

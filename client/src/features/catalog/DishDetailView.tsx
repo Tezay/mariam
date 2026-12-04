@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, ImagePlus, Pencil, Scale, Trash2 } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Pencil, Scale, Trash2 } from 'lucide-react';
 import { TagIcon } from '@/components/TagIcon';
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
 import { dishesApi, type CatalogPeriod } from '@/lib/api/dishes';
-import { categoriesApi } from '@/lib/api/categories';
-import { publicApi } from '@/lib/api/public';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/dashboard/EmptyState';
+import { NotFoundIllustration } from '@/components/illustrations';
+import { Page } from '@/components/layout/Page';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertDialog,
@@ -36,6 +37,7 @@ import { DishFields } from './ui/DishFields';
 import { categoryPath, pathLabel } from './categories';
 import { duplicateFrom, type DuplicateDish } from './duplicate';
 import { DuplicateNotice } from './ui/DuplicateNotice';
+import { useCatalogueMeta } from './hooks/useCatalogueMeta';
 import { countChanges, draftOf, type DishDraft } from './dish-draft';
 
 const USAGE_CHART: ChartConfig = {
@@ -94,21 +96,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
     queryKey: ['dish', dishId, 'stats', period],
     queryFn: () => dishesApi.getStats(site, dishId, period),
   });
-  const { data: meta } = useQuery({
-    queryKey: ['catalogue-meta'],
-    queryFn: async () => {
-      const [catData, taxonomy] = await Promise.all([
-        categoriesApi.list(site),
-        publicApi.getTaxonomy(),
-      ]);
-      return {
-        categories: catData,
-        allTags: taxonomy.dietary_tag_categories.flatMap((group) => group.tags),
-        allCerts: taxonomy.certification_categories.flatMap((group) => group.certifications),
-      };
-    },
-    staleTime: 5 * 60_000,
-  });
+  const meta = useCatalogueMeta(site);
 
   const dish = dishQuery.data;
 
@@ -169,23 +157,26 @@ export function DishDetailView({ dishId }: { dishId: number }) {
 
   if (dishQuery.isPending) {
     return (
-      <div className="container-mariam flex flex-col gap-6 py-6">
+      <Page>
         <Skeleton className="h-6 w-48" />
         <Skeleton className="h-44 w-full rounded-xl" />
         <Skeleton className="h-48 w-full rounded-xl" />
-      </div>
+      </Page>
     );
   }
 
   if (!dish || !draft || !baseline) {
     return (
-      <div className="container-mariam flex min-h-64 flex-col items-center justify-center gap-4 py-6">
-        <BookOpen className="h-12 w-12 text-muted-foreground/30" />
-        <p className="text-muted-foreground">Plat introuvable</p>
-        <Button variant="outline" onClick={() => navigate(sitePage('/catalogue'))}>
-          <ArrowLeft className="h-4 w-4" /> Retour au catalogue
-        </Button>
-      </div>
+      <Page>
+        <EmptyState
+          illustration={<NotFoundIllustration />}
+          title="Plat introuvable"
+          description="Il a peut-être été supprimé du catalogue."
+          action={
+            <Button onClick={() => navigate(sitePage('/catalogue'))}>Retour au catalogue</Button>
+          }
+        />
+      </Page>
     );
   }
 
@@ -198,7 +189,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
   const served = dish.usage_count > 0;
 
   return (
-    <div className="container-mariam flex flex-col gap-8 py-6">
+    <Page>
       <Button
         variant="ghost"
         size="sm"
@@ -500,6 +491,6 @@ export function DishDetailView({ dishId }: { dishId: number }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </Page>
   );
 }

@@ -3,6 +3,7 @@ import { reactRouter } from '@react-router/dev/vite';
 import license from 'rollup-plugin-license';
 import path from 'path';
 import fs from 'fs';
+import { illustrations } from './vite.illustrations';
 
 // compose.yaml points them at the backend and storage containers.
 const apiProxyTarget = process.env.API_PROXY_TARGET || 'http://localhost:5000';
@@ -26,6 +27,7 @@ function getDevHttpsConfig() {
 export default defineConfig({
   plugins: [
     reactRouter(),
+    illustrations(),
     {
       ...license({
         thirdParty: {

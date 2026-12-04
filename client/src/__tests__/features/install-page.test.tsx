@@ -30,13 +30,13 @@ describe('the install page', () => {
   it('installs the app its address names', () => {
     open('/org/install', SUPERVISION);
 
-    expect(screen.getByRole('heading', { name: 'Installez Mariam - Supervision' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Installez Mariam – Supervision' })).toBeDefined();
   });
 
   it('sends an account to the app it holds a place in', () => {
     open('/org/install');
 
-    expect(screen.getByRole('heading', { name: 'Installez Mariam - Gestion' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Installez Mariam – Gestion' })).toBeDefined();
   });
 
   it('tells a site team what the app does on its phone', () => {

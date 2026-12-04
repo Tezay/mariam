@@ -59,7 +59,9 @@ import {
   KeyRound,
   Link as LinkIcon,
 } from 'lucide-react';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Page } from '@/components/layout/Page';
+import { TeamIllustration } from '@/components/illustrations';
 import { SUPPORT_EMAIL } from '@/lib/runtime-config';
 
 const INVITATION_CONFIRMATION = { description: 'Pour inviter un nouvel utilisateur.' };
@@ -331,24 +333,24 @@ export function UsersPage() {
   );
 
   return (
-    <div className="container-mariam py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Utilisateurs</h1>
-          <p className="text-muted-foreground">
-            Invitez toute votre équipe : un même compte peut travailler sur plusieurs de vos
-            restaurants.
-          </p>
-        </div>
+    <Page
+      description={
+        !isOrgScope &&
+        'Invitez votre équipe\u00a0: un même compte peut travailler sur plusieurs restaurants.'
+      }
+      action={
         <Button onClick={openInvitation} className="gap-2">
           <UserPlus className="h-4 w-4" />
-          Inviter
+          Inviter quelqu'un
         </Button>
-      </div>
-
+      }
+    >
       {isLoading ? (
-        <div className="flex justify-center py-12">
-          <Spinner className="size-8 text-primary" />
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-40" />
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-12 rounded-lg" />
+          ))}
         </div>
       ) : (
         <div className="space-y-6">
@@ -396,11 +398,20 @@ export function UsersPage() {
                 <EmptyState
                   icon={UsersIcon}
                   title="Aucun compte"
-                  description="Invitez un premier compte pour donner accès au dashboard."
+                  description="Invitez un premier compte pour donner accès au tableau de bord."
                 />
               }
             />
           </section>
+
+          {!isOrgScope && siteUsers.length <= 1 && invitations.length === 0 && (
+            <EmptyState
+              illustration={<TeamIllustration />}
+              title="Vous êtes seul dans l'équipe"
+              description="Invitez un collègue pour partager la préparation des menus."
+              action={<Button onClick={openInvitation}>Inviter quelqu'un</Button>}
+            />
+          )}
 
           {SUPPORT_EMAIL && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -418,7 +429,7 @@ export function UsersPage() {
           {invitations.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
+                <CardTitle className="flex items-center gap-2">
                   <LinkIcon className="h-5 w-5" />
                   Invitations en attente ({invitations.length})
                 </CardTitle>
@@ -577,7 +588,7 @@ export function UsersPage() {
           }}
         />
       )}
-    </div>
+    </Page>
   );
 }
 

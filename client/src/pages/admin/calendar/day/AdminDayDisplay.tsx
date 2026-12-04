@@ -5,6 +5,8 @@ import type { News } from '@/lib/api/news';
 import type { Menu } from '@/lib/api/menus';
 import type { MenuCategory } from '@/lib/api/categories';
 import { cn } from '@/lib/utils';
+import { EmptyState } from '@/components/dashboard/EmptyState';
+import { CalendarIllustration } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -308,9 +310,13 @@ export function AdminDayDisplay({
                   events.length > 0 ? 'pt-2' : 'pt-8'
                 )}
               >
-                <p className="mb-2 text-sm font-medium text-muted-foreground">
-                  Que souhaitez-vous faire ?
-                </p>
+                <CalendarIllustration />
+                <div className="mb-2 text-center">
+                  <h3 className="text-base font-semibold text-foreground">Aucun menu ce jour</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Composez-le, reprenez un jour déjà servi ou importez un fichier.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => onStartOnboarding?.(date)}
@@ -360,9 +366,7 @@ export function AdminDayDisplay({
                 </button>
               </div>
             ) : events.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                <p className="text-sm text-muted-foreground">Aucun menu pour ce jour.</p>
-              </div>
+              <EmptyState illustration={<CalendarIllustration />} title="Aucun menu ce jour" />
             ) : null)}
 
           {hasMenu && (

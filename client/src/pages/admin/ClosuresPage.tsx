@@ -26,13 +26,14 @@ import {
   MoreVertical,
   Pencil,
   Trash2,
-  CalendarOff,
   ChevronLeft,
   ChevronRight,
-  XCircle,
   ArrowLeft,
 } from 'lucide-react';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/dashboard/EmptyState';
+import { ClosuresIllustration } from '@/components/illustrations';
+import { Page } from '@/components/layout/Page';
 import { useSitePage, useSiteRef } from '@/contexts/SiteContext';
 import { Link } from 'react-router';
 
@@ -233,7 +234,17 @@ export function ClosuresPage() {
   };
 
   return (
-    <div className="container-mariam space-y-6 py-6">
+    <Page
+      description="Les jours où le restaurant ferme, annoncés aux étudiants à l'avance."
+      action={
+        canEdit && (
+          <Button onClick={() => openCreate()} className="gap-2">
+            <Plus className="h-4 w-4" />
+            Nouvelle fermeture
+          </Button>
+        )
+      }
+    >
       <Link
         to={sitePage('/calendar')}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -241,27 +252,15 @@ export function ClosuresPage() {
         <ArrowLeft className="h-4 w-4" />
         Calendrier
       </Link>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <CalendarOff className="h-6 w-6 text-muted-foreground" />
-          <div>
-            <h1 className="text-xl font-bold text-foreground">Fermetures exceptionnelles</h1>
-            <p className="text-sm text-muted-foreground">
-              Vacances, jours fériés, travaux, grèves…
-            </p>
-          </div>
-        </div>
-        {canEdit && (
-          <Button onClick={() => openCreate()} className="shrink-0 gap-2">
-            <Plus className="h-4 w-4" />
-            Nouvelle fermeture
-          </Button>
-        )}
-      </div>
 
       {isLoading && (
-        <div className="flex justify-center py-16">
-          <Spinner className="size-8 text-primary" />
+        <div className="flex flex-col gap-6 md:flex-row">
+          <Skeleton className="h-96 rounded-2xl md:w-80 lg:w-96" />
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
+          </div>
         </div>
       )}
       {!isLoading && Boolean(error) && (
@@ -363,21 +362,19 @@ export function ClosuresPage() {
             </h2>
 
             {closuresInMonth.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border py-12 text-center">
-                <XCircle className="h-8 w-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">Aucune fermeture ce mois-ci.</p>
-                {canEdit && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openCreate()}
-                    className="gap-2"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Ajouter
-                  </Button>
-                )}
-              </div>
+              <EmptyState
+                illustration={<ClosuresIllustration />}
+                title={`Aucune fermeture en ${FR_MONTHS[calMonth].toLowerCase()}`}
+                description="Déclarez un jour ou une période, ou créez d'un coup les jours fériés et les vacances."
+                action={
+                  canEdit && (
+                    <Button onClick={() => openCreate()} className="gap-2">
+                      <Plus className="h-4 w-4" />
+                      Nouvelle fermeture
+                    </Button>
+                  )
+                }
+              />
             ) : (
               <div className="flex flex-col gap-2">
                 {closuresInMonth
@@ -578,6 +575,6 @@ export function ClosuresPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

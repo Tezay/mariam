@@ -31,7 +31,9 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/dashboard/EmptyState';
+import { Page } from '@/components/layout/Page';
 
 const PER_PAGE = 50;
 
@@ -153,7 +155,7 @@ export function AuditLogsPage() {
 
   const handleExport = async () => {
     const confirmed = await confirmIdentity({
-      title: "Exporter le journal d'audit",
+      title: "Exporter le journal d'activité",
       description:
         'Le fichier contient les adresses e-mail et les adresses IP des comptes. Confirmez votre identité pour le télécharger.',
       confirmLabel: 'Exporter',
@@ -184,7 +186,7 @@ export function AuditLogsPage() {
 
   if (mfaRequired) {
     return (
-      <div className="container-mariam max-w-2xl py-12">
+      <Page width="reading">
         <Card className="border-amber-500/30 bg-amber-500/5">
           <CardHeader>
             <div className="flex items-center gap-3">
@@ -194,7 +196,7 @@ export function AuditLogsPage() {
                   Authentification à deux facteurs requise
                 </CardTitle>
                 <CardDescription className="text-amber-700 dark:text-amber-400">
-                  L'accès aux logs d'audit nécessite l'activation de l'A2F pour des raisons de
+                  L'accès au journal d'activité demande l'activation de l'A2F, pour des raisons de
                   sécurité.
                 </CardDescription>
               </div>
@@ -202,9 +204,9 @@ export function AuditLogsPage() {
           </CardHeader>
           <CardContent>
             <p className="mb-4 text-sm text-amber-800 dark:text-amber-300">
-              Les logs d'audit contiennent des informations sensibles (adresses IP, actions
-              utilisateurs, etc.). Pour y accéder, vous devez d'abord activer l'authentification à
-              deux facteurs sur votre compte.
+              Le journal d'activité contient des informations sensibles (adresses IP, actions des
+              comptes, etc.). Pour y accéder, activez d'abord l'authentification à deux facteurs sur
+              votre compte.
             </p>
             <Button onClick={() => navigate(ACCOUNT_PATH)} className="gap-2">
               <Shield className="h-4 w-4" />
@@ -212,30 +214,21 @@ export function AuditLogsPage() {
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="container-mariam py-6">
-      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <Shield className="h-6 w-6 text-primary" />
-            <h1 className="text-2xl font-bold text-foreground">Logs d'audit</h1>
-          </div>
-          <p className="text-muted-foreground">
-            Historique des actions sensibles et événements de sécurité
-          </p>
-        </div>
-
+    <Page
+      description={!isOrgScope && 'Les actions sensibles et les événements de sécurité du site.'}
+      action={
         <Button onClick={handleExport} disabled={isExporting} variant="outline" className="gap-2">
           <Download className="h-4 w-4" />
-          {isExporting ? 'Export...' : 'Exporter CSV'}
+          {isExporting ? 'Export…' : 'Exporter'}
         </Button>
-      </div>
-
-      <Card className="mb-6">
+      }
+    >
+      <Card>
         <CardContent className="pt-6">
           <div className="flex flex-col gap-4 md:flex-row">
             <div className="flex-1">
@@ -244,7 +237,7 @@ export function AuditLogsPage() {
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
                 <Input
                   id="search"
-                  placeholder="Email, action, IP..."
+                  placeholder="Adresse e-mail, action, IP…"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10"
@@ -296,16 +289,13 @@ export function AuditLogsPage() {
       </Card>
 
       {isLoading ? (
-        <div className="flex justify-center py-12">
-          <Spinner className="size-8 text-primary" />
+        <div className="space-y-2">
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} className="h-11 rounded-lg" />
+          ))}
         </div>
       ) : logs.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <AlertTriangle className="mx-auto mb-4 h-12 w-12 opacity-50" />
-            <p>Aucun log trouvé</p>
-          </CardContent>
-        </Card>
+        <EmptyState icon={AlertTriangle} title="Aucune action enregistrée" />
       ) : (
         <>
           <Card>
@@ -425,6 +415,6 @@ export function AuditLogsPage() {
           </div>
         </div>
       )}
-    </div>
+    </Page>
   );
 }
