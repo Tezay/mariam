@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **React Router 7.18.5**, closing a denial of service and a prototype pollution rated high.
+
 ### Added
 
 - **A setup guide in the sidebar**: the steps left to set up a site, in order, each ticked as soon as it is done.
