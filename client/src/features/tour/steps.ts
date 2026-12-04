@@ -39,8 +39,7 @@ function orientation(mobile: boolean, withGuide: boolean): Step[] {
     steps.push({
       target: mobile ? '[data-tour="setup-mobile"]' : '[data-tour="setup"]',
       title: 'Pour bien démarrer',
-      content:
-        'Les étapes pour préparer votre restaurant, dans l’ordre.',
+      content: 'Les étapes pour préparer votre restaurant, dans l’ordre.',
       placement: mobile ? 'bottom' : 'right',
     });
   }
@@ -49,8 +48,7 @@ function orientation(mobile: boolean, withGuide: boolean): Step[] {
     steps.push({
       target: '[data-tour="search"]',
       title: 'Tout à portée de main',
-      content:
-        'Retrouvez un plat, une date ou une actualité, et lancez les actions courantes.',
+      content: 'Retrouvez un plat, une date ou une actualité, et lancez les actions courantes.',
       placement: 'bottom',
     });
   }
