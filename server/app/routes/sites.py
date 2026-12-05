@@ -5,7 +5,7 @@ from flask import Response
 from flask_jwt_extended import jwt_required
 from sqlalchemy.dialects.postgresql import insert
 
-from ..data.site_profile import SERVICES
+from ..data.site_profile import FORMULAS, SERVICES
 from ..extensions import db
 from ..models import (
     AuditLog,
@@ -91,6 +91,7 @@ def site_view(restaurant: Restaurant, member: bool) -> dict:
         'access_info': restaurant.access_info,
         'quality_commitments': restaurant.quality_commitments,
         'service_capacity': restaurant.service_capacity,
+        'formulas': restaurant.formulas or [],
         'services': restaurant.services or [],
         'links': restaurant.links or [],
         'service_days': config['service_days'],
@@ -183,6 +184,8 @@ def patch_site(body, org: str, site: str):
     for field in SITE_FIELDS:
         if field in body:
             setattr(restaurant, field, body[field])
+    if 'formulas' in body:
+        restaurant.formulas = [formula for formula in FORMULAS if formula in body['formulas']]
     if 'services' in body:
         restaurant.services = [service for service in SERVICES if service in body['services']]
     if 'links' in body:

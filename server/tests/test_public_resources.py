@@ -61,10 +61,11 @@ class TestOrganization:
         db.session.add(Organization(name='Autre Crous', slug='autre-crous'))
         db.session.commit()
 
-        assert client.get('/v1/orgs').get_json() == {'items': [
-            {'slug': 'autre-crous', 'name': 'Autre Crous'},
-            {'slug': 'crous-test', 'name': 'Crous Test'},
-        ]}
+        orgs = client.get('/v1/orgs').get_json()['items']
+        assert [(org['slug'], org['name']) for org in orgs] == [
+            ('autre-crous', 'Autre Crous'),
+            ('crous-test', 'Crous Test'),
+        ]
 
     def test_an_inactive_organization_is_not_found(self, client):
         _site(_org(is_active=False))

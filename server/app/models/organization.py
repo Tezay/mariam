@@ -11,6 +11,7 @@ Hierarchy: Organization -> Restaurant -> (Menu, Event, User, ...).
 
 from ..extensions import db
 from ..utils.time import utc_now_naive
+from .search import ORG_TEXT, trigram_index
 
 # Names the service keeps for its own hosts and pages.
 RESERVED_ORG_SLUGS = frozenset({
@@ -23,6 +24,7 @@ class Organization(db.Model):
     """Client organization grouping one or more restaurants (sites)."""
 
     __tablename__ = 'organizations'
+    __table_args__ = (trigram_index('ix_organizations_search_text', ORG_TEXT),)
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(150), nullable=False)

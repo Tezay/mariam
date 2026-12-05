@@ -10,6 +10,7 @@ import { useSiteRef } from '@/contexts/SiteContext';
 import {
   sitesApi,
   type CalendarSettings,
+  type Formula,
   type PaymentMethod,
   type ServiceHours,
   type Site,
@@ -39,6 +40,7 @@ function formOf(site: Site): RestaurantFormState {
     email: site.email ?? '',
     phone: site.phone ?? '',
     serviceCapacity: site.service_capacity != null ? String(site.service_capacity) : '',
+    formulas: site.formulas,
     paymentMethods: site.payment_methods ?? ['izly', 'cb'],
     pmrAccess: site.pmr_access ?? null,
     voteEnabled: site.vote_enabled,
@@ -76,6 +78,7 @@ export function useSettingsState() {
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [serviceCapacity, setServiceCapacity] = useState('');
+  const [formulas, setFormulas] = useState<Formula[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>(['izly', 'cb']);
   const [pmrAccess, setPmrAccess] = useState<boolean | null>(null);
 
@@ -106,6 +109,7 @@ export function useSettingsState() {
     email,
     phone,
     serviceCapacity,
+    formulas,
     paymentMethods,
     pmrAccess,
     voteEnabled,
@@ -139,6 +143,7 @@ export function useSettingsState() {
     setEmail(form.email);
     setPhone(form.phone);
     setServiceCapacity(form.serviceCapacity);
+    setFormulas(form.formulas);
     setPaymentMethods(form.paymentMethods);
     setPmrAccess(form.pmrAccess);
     setVoteEnabled(form.voteEnabled);
@@ -210,6 +215,7 @@ export function useSettingsState() {
               email: email || null,
               phone: phone || null,
               service_capacity: serviceCapacity ? Number(serviceCapacity) : null,
+              formulas,
               payment_methods: paymentMethods,
               pmr_access: pmrAccess,
               tag_ids: enabledTags,
@@ -261,6 +267,7 @@ export function useSettingsState() {
     serviceDays,
     serviceHours,
     serviceCapacity,
+    formulas,
     paymentMethods,
     pmrAccess,
     enabledTags,
@@ -316,6 +323,8 @@ export function useSettingsState() {
     setPhoneError,
     serviceCapacity,
     setServiceCapacity,
+    formulas,
+    setFormulas,
     paymentMethods,
     setPaymentMethods,
     voteEnabled,

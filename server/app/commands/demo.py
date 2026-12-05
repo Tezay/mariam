@@ -66,6 +66,7 @@ _DEMO_SITES = [
         'ratings': [12, 28, 60],
         'skip_days': (),
         'capacity': 450,
+        'formulas': ['restaurant', 'quick_service'],
     },
     {
         'name': 'Cafétéria des Sciences',
@@ -75,6 +76,8 @@ _DEMO_SITES = [
         'ratings': [18, 34, 48],
         'skip_days': (4,),
         'capacity': 220,
+        'formulas': ['cafeteria'],
+        'address': ('4 Place Jussieu 75005 Paris', 'Paris', '75005', 48.8467, 2.3553),
     },
     {
         'name': 'RU Campus Nord',
@@ -84,6 +87,9 @@ _DEMO_SITES = [
         'ratings': [34, 36, 30],
         'skip_days': (1, 3),
         'capacity': 160,
+        'formulas': ['restaurant', 'cafeteria'],
+        'address': ('99 Avenue Jean-Baptiste Clément 93430 Villetaneuse', 'Villetaneuse', '93430',
+                    48.9563, 2.3412),
     },
 ]
 _DEMO_OPEN_TIME = '11:30'
@@ -189,6 +195,10 @@ def _ensure_demo_restaurant(organization: Organization, site: dict) -> Restauran
     restaurant.service_days = list(DEFAULT_SERVICE_DAYS)
     restaurant.service_capacity = site['capacity']
     restaurant.payment_methods = ['izly', 'cb']
+    restaurant.formulas = site['formulas']
+    if 'address' in site:
+        (restaurant.address_label, restaurant.address_city, restaurant.address_postcode,
+         restaurant.address_lat, restaurant.address_lon) = site['address']
     db.session.flush()
     _ensure_service_hours(restaurant.id)
     return restaurant

@@ -3,7 +3,16 @@ import type { Menu } from './menus';
 import type { Closure } from './closures';
 import type { News } from './news';
 import type { Quality } from './quality';
-import type { LiveStatus, PublicOrg, PublicSiteSummary, Site } from './sites';
+import type {
+  LiveStatus,
+  OrgNews,
+  OrgOverview,
+  OrgSummary,
+  PublicOrg,
+  PublicSiteSummary,
+  Site,
+  SiteResultList,
+} from './sites';
 import { hostsOf } from '../hosts.server';
 
 type Env = Record<string, string | undefined>;
@@ -47,8 +56,29 @@ async function getJson<T>(request: Request, path: string): Promise<T | null> {
   return response ? ((await response.json()) as T) : null;
 }
 
-export async function fetchOrgs(request: Request): Promise<PublicOrg[]> {
-  const list = await getJson<{ items: PublicOrg[] }>(request, '/orgs');
+export async function fetchOrgs(request: Request): Promise<OrgSummary[]> {
+  const list = await getJson<{ items: OrgSummary[] }>(request, '/orgs');
+  return list?.items ?? [];
+}
+
+export async function fetchSiteSearch(
+  request: Request,
+  query: URLSearchParams
+): Promise<SiteResultList> {
+  return (
+    (await getJson<SiteResultList>(request, `/sites?${query}`)) ?? { items: [], total_count: 0 }
+  );
+}
+
+export async function fetchOrgOverview(request: Request, org: string): Promise<OrgOverview | null> {
+  return getJson<OrgOverview>(request, `/orgs/${encodeURIComponent(org)}/overview`);
+}
+
+export async function fetchOrgNews(request: Request, org: string): Promise<OrgNews[]> {
+  const list = await getJson<{ items: OrgNews[] }>(
+    request,
+    `/orgs/${encodeURIComponent(org)}/news`
+  );
   return list?.items ?? [];
 }
 

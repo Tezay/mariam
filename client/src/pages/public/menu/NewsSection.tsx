@@ -127,7 +127,9 @@ export function TodayEvent({ item, today }: { item: News; today: string }) {
   );
 }
 
-function NewsCard({ item, today }: { item: News; today: string }) {
+type SourcedNews = News & { site?: { name: string } };
+
+function NewsCard({ item, today }: { item: SourcedNews; today: string }) {
   const [open, setOpen] = useState(false);
   const image = item.images[0];
 
@@ -148,7 +150,10 @@ function NewsCard({ item, today }: { item: News; today: string }) {
           />
         )}
         <span className="flex flex-col gap-1.5 p-3.5 lg:p-4">
-          <span className="text-xs text-site-subtle lg:text-[13px]">{newsLabel(item, today)}</span>
+          <span className="text-xs text-site-subtle lg:text-[13px]">
+            {item.site && <span className="font-semibold">{item.site.name} · </span>}
+            {newsLabel(item, today)}
+          </span>
           <span className="text-[15px] font-bold leading-snug lg:text-base">{item.title}</span>
           {item.summary && (
             <span className="text-[13px] text-site-subtle lg:text-sm">{item.summary}</span>
@@ -160,12 +165,20 @@ function NewsCard({ item, today }: { item: News; today: string }) {
   );
 }
 
-export function NewsSection({ news, today }: { news: News[]; today: string }) {
+export function NewsSection({
+  news,
+  today,
+  title = 'Actualités',
+}: {
+  news: SourcedNews[];
+  today: string;
+  title?: string;
+}) {
   if (news.length === 0) return null;
 
   return (
     <section className="flex flex-col gap-3 lg:gap-4">
-      <h2 className="text-lg font-bold lg:text-2xl lg:tracking-tight">Actualités</h2>
+      <h2 className="text-lg font-bold lg:text-2xl lg:tracking-tight">{title}</h2>
       <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:overflow-visible lg:px-0">
         {news.map((item) => (
           <NewsCard key={item.id} item={item} today={today} />

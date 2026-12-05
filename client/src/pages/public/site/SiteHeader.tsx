@@ -5,18 +5,11 @@ import type { PublicOrg } from '@/lib/api/sites';
 import { cn } from '@/lib/utils';
 import type { RestaurantPublic } from '../menu-types';
 import { addressLines } from './address';
-import { siteStatus, type SiteStatus } from './site-status';
-
-const TONES = {
-  ok: { text: 'text-site-ok', dot: 'bg-site-ok', pill: 'bg-site-ok-soft' },
-  soon: { text: 'text-site-soon', dot: 'bg-site-soon', pill: 'bg-site-note' },
-  subtle: { text: 'text-site-subtle', dot: 'bg-site-subtle', pill: 'bg-site-raised' },
-  danger: { text: 'text-site-danger', dot: 'bg-site-danger', pill: 'bg-site-danger-soft' },
-};
+import { siteStatus, TONE_CLASSES, type SiteStatus } from './site-status';
 
 function StatusMark({ status }: { status: SiteStatus }) {
   if (status.full) return <Gauge aria-hidden className="h-4 w-4 shrink-0" />;
-  return <span aria-hidden className={cn('h-2 w-2 rounded-full', TONES[status.tone].dot)} />;
+  return <span aria-hidden className={cn('h-2 w-2 rounded-full', TONE_CLASSES[status.tone].dot)} />;
 }
 
 export function NotificationsButton({
@@ -102,7 +95,7 @@ export function SiteHeader({
                   <p
                     className={cn(
                       'flex items-center gap-1.5 text-[13px] font-semibold lg:hidden',
-                      TONES[status.tone].text
+                      TONE_CLASSES[status.tone].text
                     )}
                   >
                     <StatusMark status={status} />
@@ -128,8 +121,8 @@ export function SiteHeader({
                   <span
                     className={cn(
                       'flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-bold',
-                      TONES[status.tone].text,
-                      TONES[status.tone].pill
+                      TONE_CLASSES[status.tone].text,
+                      TONE_CLASSES[status.tone].pill
                     )}
                   >
                     <StatusMark status={status} />

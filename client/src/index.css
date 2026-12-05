@@ -154,6 +154,12 @@
   color: rgb(var(--site-text));
 }
 
+/* The dotted screen of mariam.app, in the current colour. */
+.site-dots {
+  background-image: radial-gradient(currentColor 1px, transparent 1.5px);
+  background-size: 14px 14px;
+}
+
 /* ========================================
    RESET DE BASE
    ======================================== */

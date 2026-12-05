@@ -131,13 +131,51 @@ const SITE_ANSWERS = {
   }),
 };
 
+const SEARCH_RESULT = (slug) => ({
+  slug,
+  name: slug,
+  org: { slug: 'demo', name: 'Demo' },
+  url: `${ORIGIN}/demo/${slug}`,
+  logo_url: null,
+  cover_url: null,
+  address_label: null,
+  address_city: null,
+  address_postcode: null,
+  address_lat: null,
+  address_lon: null,
+  distance_m: null,
+  formulas: [],
+  payment_methods: [],
+  services: [],
+  pmr_access: null,
+  status: 'closed',
+  opens_at: null,
+  closes_at: null,
+  next_service: null,
+  menu_today: [],
+});
+
 function answer(url) {
   const { pathname, searchParams } = new URL(url, 'http://api');
   if (tenant.status !== 200) return { status: tenant.status };
   if (pathname === '/v1/orgs') {
-    return { status: 200, body: { items: tenant.orgs.map((slug) => ({ slug, name: slug })) } };
+    const summary = (slug) => ({ slug, name: slug, site_count: 1, cities: [], serving_count: 0 });
+    return { status: 200, body: { items: tenant.orgs.map(summary) } };
   }
   if (pathname === '/v1/orgs/demo') return { status: 200, body: { slug: 'demo', name: 'Demo' } };
+  if (pathname === '/v1/orgs/demo/news') return { status: 200, body: { items: [] } };
+  if (pathname === '/v1/orgs/demo/overview') {
+    const sites = tenant.sites.map((slug) => SEARCH_RESULT(slug));
+    const counts = { formulas: {}, payment_methods: {}, services: {} };
+    const quality = { menus: null, labels: [] };
+    const live = { serving_count: 0, capacity_reached: [], closures: [], pmr_count: 0 };
+    const body = { site_count: sites.length, cities: [], ...live, ...counts, quality, sites };
+    return { status: 200, body };
+  }
+  if (pathname === '/v1/sites') {
+    const items = tenant.sites.map((slug) => SEARCH_RESULT(slug));
+    return { status: 200, body: { items, total_count: items.length } };
+  }
   if (pathname === '/v1/orgs/demo/sites') {
     return { status: 200, body: { items: tenant.sites.map((slug) => SITE_ANSWERS[''](slug)) } };
   }

@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 from marshmallow import EXCLUDE, Schema, ValidationError, fields, validate, validates_schema
 
 from ..data.site_profile import (
+    FORMULAS,
     LINK_KINDS,
     LINKS_MAX,
     PAYMENT_METHODS,
@@ -113,6 +114,7 @@ class SitePatchSchema(Schema):
         allow_none=True,
         validate=validate.Regexp(r'^\d{5}$', error='Un code postal à cinq chiffres.'),
     )
+    formulas = fields.List(fields.Str(validate=validate.OneOf(FORMULAS)))
     services = fields.List(fields.Str(validate=validate.OneOf(SERVICES)))
     links = fields.List(
         fields.Nested(SiteLinkInputSchema), validate=validate.Length(max=LINKS_MAX),

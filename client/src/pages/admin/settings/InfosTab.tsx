@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { MapPin } from 'lucide-react';
+import { FORMULAS } from '@/lib/site-profile';
 import { validateSiteName, validateEmail, validatePhone } from './settings-shared';
 import type { SettingsState } from './useSettingsState';
 
@@ -11,6 +12,8 @@ export function InfosTab({ state }: { state: SettingsState }) {
   const {
     name,
     setName,
+    formulas,
+    setFormulas,
     nameError,
     setNameError,
     addressLabel,
@@ -66,6 +69,39 @@ export function InfosTab({ state }: { state: SettingsState }) {
               </p>
             )}
           </div>
+
+          <fieldset>
+            <legend className="text-sm font-medium">Formules</legend>
+            <p className="mb-3 mt-1 text-xs text-muted-foreground">
+              Cochez ce que le restaurant propose : les étudiants peuvent filtrer leur recherche par
+              formule.
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {FORMULAS.map(({ id, label, icon: Icon }) => (
+                <label
+                  key={id}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-2 text-sm transition-colors hover:bg-muted"
+                >
+                  <input
+                    type="checkbox"
+                    checked={formulas.includes(id)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      // In list order, as the server stores them: nothing looks unsaved after saving.
+                      setFormulas((prev) =>
+                        FORMULAS.map((f) => f.id).filter((f) =>
+                          f === id ? checked : prev.includes(f)
+                        )
+                      );
+                    }}
+                    className="rounded"
+                  />
+                  <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <div>
             <Label htmlFor="address">Adresse</Label>
