@@ -1,4 +1,4 @@
-import type { PaymentMethod, ServiceHours, VoteIconPreset } from '@/lib/api/sites';
+import type { Formula, PaymentMethod, ServiceHours, VoteIconPreset } from '@/lib/api/sites';
 import { parseSiteName, SITE_NAME_RULE } from '@/lib/site-name';
 
 export const DAY_NAMES = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -34,6 +34,7 @@ export interface RestaurantFormState {
   email: string;
   phone: string;
   serviceCapacity: string;
+  formulas: Formula[];
   paymentMethods: PaymentMethod[];
   pmrAccess: boolean | null;
   voteEnabled: boolean;
@@ -57,6 +58,7 @@ export function serializeRestaurantState(s: RestaurantFormState): string {
     email: s.email,
     phone: s.phone,
     serviceCapacity: s.serviceCapacity,
+    formulas: s.formulas,
     paymentMethods: s.paymentMethods,
     pmrAccess: s.pmrAccess,
     voteEnabled: s.voteEnabled,

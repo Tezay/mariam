@@ -8,6 +8,13 @@ export interface SiteStatus {
   full: boolean;
 }
 
+export const TONE_CLASSES = {
+  ok: { text: 'text-site-ok', dot: 'bg-site-ok', pill: 'bg-site-ok-soft' },
+  soon: { text: 'text-site-soon', dot: 'bg-site-soon', pill: 'bg-site-note' },
+  subtle: { text: 'text-site-subtle', dot: 'bg-site-subtle', pill: 'bg-site-raised' },
+  danger: { text: 'text-site-danger', dot: 'bg-site-danger', pill: 'bg-site-danger-soft' },
+};
+
 const STATUS_TONES = { green: 'ok', amber: 'soon', gray: 'subtle' } as const;
 
 export function siteStatus(

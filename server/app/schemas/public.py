@@ -1,10 +1,12 @@
 """What an anonymous caller may read of an organization and its sites."""
 from marshmallow import EXCLUDE, Schema, ValidationError, fields, validate, validates_schema
 
-from ..data.site_profile import LINK_KINDS, PAYMENT_METHODS, SERVICES
+from ..data.site_profile import FORMULAS, LINK_KINDS, PAYMENT_METHODS, SERVICES
 from ..models import RATING_MAX, RATING_MIN
 from ..models.menu_vote import VOTE_ICON_PRESETS
 from ..services.menu_window import MAX_RANGE_DAYS
+from .common import NamedRefSchema, PageQuerySchema
+from .site_search import SiteResultSchema
 from .taxonomy import CertificationSchema, DietaryTagSchema
 
 # Long enough for a SHA-256 hex digest, and a bound on what an anonymous caller
@@ -22,8 +24,14 @@ class PublicOrgSchema(Schema):
     name = fields.Str(required=True)
 
 
+class PublicOrgSummarySchema(PublicOrgSchema):
+    site_count = fields.Int(required=True, metadata={'description': "Its active sites"})
+    cities = fields.List(fields.Str(), required=True, metadata={'description': "Theirs, by name"})
+    serving_count = fields.Int(required=True, metadata={'description': "The sites serving now"})
+
+
 class PublicOrgListSchema(Schema):
-    items = fields.List(fields.Nested(PublicOrgSchema), required=True)
+    items = fields.List(fields.Nested(PublicOrgSummarySchema), required=True)
 
 
 class PublicSiteSummarySchema(Schema):
@@ -71,6 +79,10 @@ class PublicSiteSchema(Schema):
     )
     quality_commitments = fields.Str(
         required=True, allow_none=True, metadata={'description': "Paragraphs"}
+    )
+    formulas = fields.List(
+        fields.Str(validate=validate.OneOf(FORMULAS)), required=True,
+        metadata={'description': "What it offers, in the order of the closed list"},
     )
     services = fields.List(
         fields.Str(validate=validate.OneOf(SERVICES)), required=True,
@@ -141,6 +153,52 @@ class QualitySchema(Schema):
     labels = fields.List(
         fields.Nested(CertificationSchema), required=True,
         metadata={'description': "Those of the dishes served over the same days"},
+    )
+
+
+class OrgQualitySchema(Schema):
+    menus = fields.Nested(
+        MenuSharesSchema, required=True, allow_none=True,
+        metadata={'description': "Over the published menus of all its sites; None without one"},
+    )
+    labels = fields.List(fields.Nested(CertificationSchema), required=True)
+
+
+class OrgClosureSchema(Schema):
+    site = fields.Nested(NamedRefSchema, required=True)
+    start_date = fields.Date(required=True)
+    end_date = fields.Date(required=True, metadata={'description': "Included"})
+    reason = fields.Str(required=True, allow_none=True)
+
+
+class OrgOverviewSchema(Schema):
+    site_count = fields.Int(required=True)
+    cities = fields.List(fields.Str(), required=True)
+    serving_count = fields.Int(required=True, metadata={'description': "Sites serving now"})
+    capacity_reached = fields.List(
+        fields.Nested(NamedRefSchema), required=True,
+        metadata={'description': "Sites serving now at their full capacity"},
+    )
+    closures = fields.List(
+        fields.Nested(OrgClosureSchema), required=True,
+        metadata={'description': "Exceptional closures under way or within 14 days"},
+    )
+    pmr_count = fields.Int(required=True, metadata={'description': "Sites declared accessible"})
+    formulas = fields.Dict(
+        keys=fields.Str(validate=validate.OneOf(FORMULAS)), values=fields.Int(), required=True,
+        metadata={'description': "How many sites offer each formula"},
+    )
+    payment_methods = fields.Dict(
+        keys=fields.Str(validate=validate.OneOf(PAYMENT_METHODS)), values=fields.Int(),
+        required=True,
+    )
+    services = fields.Dict(
+        keys=fields.Str(validate=validate.OneOf(SERVICES)), values=fields.Int(), required=True,
+    )
+    quality = fields.Nested(OrgQualitySchema, required=True)
+    sites = fields.List(
+        fields.Nested(SiteResultSchema), required=True,
+        metadata={'description': "Every active site, the most visited over 30 days first"},
     )
 
 
@@ -240,6 +298,19 @@ class PublicNewsSchema(Schema):
         required=True, allow_none=True, metadata={'description': "None for a draft"}
     )
     images = fields.List(fields.Nested(PublicImageSchema), required=True)
+
+
+class OrgNewsQuerySchema(PageQuerySchema):
+    per_page = fields.Int(load_default=6, validate=validate.Range(min=1, max=50))
+
+
+class OrgNewsSchema(PublicNewsSchema):
+    site = fields.Nested(NamedRefSchema, required=True)
+
+
+class OrgNewsListSchema(Schema):
+    items = fields.List(fields.Nested(OrgNewsSchema), required=True)
+    total_count = fields.Int(required=True)
 
 
 class DeviceHeaderSchema(Schema):

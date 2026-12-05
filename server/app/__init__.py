@@ -282,6 +282,7 @@ def create_app(config_class=None):
     from .routes.orgs import orgs_bp
     from .routes.push_subscriptions import push_bp
     from .routes.quality import quality_bp
+    from .routes.site_search import site_search_bp
     from .routes.sites import sites_bp
     from .routes.subscriptions import subscriptions_bp
     from .routes.taxonomy import taxonomy_bp
@@ -295,6 +296,7 @@ def create_app(config_class=None):
     api.register_blueprint(weekly_emails_bp, url_prefix='/v1/weekly-emails')
     api.register_blueprint(push_bp,          url_prefix='/v1')
     api.register_blueprint(orgs_bp,          url_prefix='/v1/orgs')
+    api.register_blueprint(site_search_bp,   url_prefix='/v1/sites')
     api.register_blueprint(members_bp,       url_prefix='/v1/orgs')
     api.register_blueprint(audit_bp,         url_prefix='/v1/orgs')
     api.register_blueprint(analytics_bp,     url_prefix='/v1/orgs')

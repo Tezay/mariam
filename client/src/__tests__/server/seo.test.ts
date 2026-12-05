@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { menuDescription, restaurantJsonLd } from '@/pages/public/seo/jsonld';
+import type { SiteResult } from '@/lib/api/sites';
+import { menuDescription, organizationJsonLd, restaurantJsonLd } from '@/pages/public/seo/jsonld';
 import { pageMeta } from '@/pages/public/seo/meta';
 import type { DisplayCategory, RestaurantPublic } from '@/pages/public/menu-types';
 
@@ -36,6 +37,7 @@ function site(fields: Partial<RestaurantPublic> = {}): RestaurantPublic {
     address_postcode: null,
     access_info: null,
     quality_commitments: null,
+    formulas: [],
     services: [],
     links: [],
     service_days: [],
@@ -166,6 +168,50 @@ describe('restaurantJsonLd', () => {
           { position: 1, name: 'Crous Démo', item: 'https://demo.test/crous' },
           { position: 2, name: 'Alpha', item: 'https://demo.test/crous/alpha' },
         ],
+      },
+    ]);
+  });
+});
+
+describe('organizationJsonLd', () => {
+  it('lists each restaurant with its page and its town', () => {
+    const site = {
+      name: 'Le Mail',
+      url: 'https://crous.example/creteil/mail',
+      address_city: 'Créteil',
+      address_postcode: '94000',
+    } as SiteResult;
+    const list = organizationJsonLd({
+      name: 'Crous Créteil',
+      url: 'https://crous.example/creteil',
+      sites: [site, { ...site, name: 'Sans adresse', address_city: null }],
+    });
+    expect(list.itemListElement).toEqual([
+      {
+        '@type': 'ListItem',
+        position: 1,
+        item: {
+          '@type': 'Restaurant',
+          name: 'Le Mail',
+          url: 'https://crous.example/creteil/mail',
+          parentOrganization: { '@type': 'Organization', name: 'Crous Créteil' },
+          address: {
+            '@type': 'PostalAddress',
+            postalCode: '94000',
+            addressLocality: 'Créteil',
+            addressCountry: 'FR',
+          },
+        },
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        item: {
+          '@type': 'Restaurant',
+          name: 'Sans adresse',
+          url: 'https://crous.example/creteil/mail',
+          parentOrganization: { '@type': 'Organization', name: 'Crous Créteil' },
+        },
       },
     ]);
   });

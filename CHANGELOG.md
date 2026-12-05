@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The bell counts the alerts not yet seen**, on every device of the account, then keeps their number in grey.
 - **A dish that runs out records when**: « Épuisé à 12:40 » for the team, « Épuisé depuis 12:40 » on the site's page.
 - **Empty pages, the 404 and the 403 show a drawing and the next step**; a search that finds nothing offers to create the dish.
+- **The home page searches every restaurant**, typos forgiven, and lists every organization; the most visited first.
+- **« Autour de moi » sorts restaurants by distance**, from a position rounded to about a kilometre, never stored.
+- **An organization's page shows its sites now**: open, full or closing soon, what they offer and serve, on a map.
+- **Each site states its formulas**: restaurant, cafétéria, brasserie, point de vente rapide, épicerie, food truck.
+- **`GET /v1/sites` searches and filters every site**; `GET /v1/orgs/{org}/overview` and `/news` sum up an organization.
 
 ### Changed
 
@@ -41,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The bell and the weekly email show every alert**: the switches of « Mon compte » choose those that also arrive as notifications.
 - **Pages open with their main action**; the title stays in the top bar.
 - **Pages load with their outline** where a spinner turned.
+- **`GET /v1/orgs` counts each organization's sites, cities and sites serving now.**
 - **The first of the month reads « 1er »**; « Adresse e-mail », « tableau de bord », « Journal d'activité » throughout.
 
 ### Removed

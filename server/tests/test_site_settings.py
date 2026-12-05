@@ -5,7 +5,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.data.site_profile import LINK_KINDS, PAYMENT_METHODS, SERVICES
+from app.data.site_profile import FORMULAS, LINK_KINDS, PAYMENT_METHODS, SERVICES
 from app.extensions import db
 from app.models import MenuCategory, Restaurant
 from app.models.taxonomy import DietaryTag, DietaryTagCategory
@@ -144,6 +144,7 @@ class TestPublicPage:
         ({'access_info': 'Métro\x07 8'}, '/access_info'),
         ({'address_postcode': '9400'}, '/address_postcode'),
         ({'services': ['spa']}, '/services/0'),
+        ({'formulas': ['canteen']}, '/formulas/0'),
         ({'menu_days_ahead': 29}, '/menu_days_ahead'),
         ({'menu_days_back': 91}, '/menu_days_back'),
         ({'menu_days_back': -1}, '/menu_days_back'),
@@ -173,12 +174,16 @@ class TestPublicPage:
         site = db.session.get(Restaurant, rid)
         assert (site.tagline, site.links, site.menu_days_ahead) == (None, None, 7)
 
-    def test_services_follow_the_list_order_once(self, app, client):
+    def test_services_and_formulas_follow_the_list_order_once(self, app, client):
         _, path, headers = _site(app, client)
 
-        res = client.patch(path, json={'services': ['takeaway', 'wifi', 'wifi']}, headers=headers)
+        res = client.patch(path, json={
+            'services': ['takeaway', 'wifi', 'wifi'],
+            'formulas': ['quick_service', 'cafeteria', 'cafeteria'],
+        }, headers=headers)
 
         assert res.get_json()['services'] == ['wifi', 'takeaway']
+        assert res.get_json()['formulas'] == ['cafeteria', 'quick_service']
 
     def test_links_keep_their_order_and_a_label_for_a_website_only(self, app, client):
         _, path, headers = _site(app, client)
@@ -260,20 +265,25 @@ class TestCalendarSettings:
         ).status_code == 403
 
 
-@pytest.mark.skipif(not SITE_PROFILE.exists(), reason='the client sources are not mounted here')
-def test_the_client_offers_every_payment_method():
-    offered = re.findall(r"\{ id: '(\w+)', label: '[^']+' \}", SITE_PROFILE.read_text())
-
-    assert tuple(offered) == PAYMENT_METHODS
-
-
-@pytest.mark.skipif(not SITE_PROFILE.exists(), reason='the client sources are not mounted here')
-def test_the_client_offers_every_service_and_link_kind():
+def _client_ids(name: str) -> tuple[str, ...]:
     source = SITE_PROFILE.read_text()
-    services = re.findall(r"\{ id: '(\w+)', label: '[^']+', icon:", source)
+    block = source[source.index(f'export const {name}'):]
+    return tuple(re.findall(r"\{ id: '(\w+)'", block[:block.index('];')]))
+
+
+@pytest.mark.skipif(not SITE_PROFILE.exists(), reason='the client sources are not mounted here')
+@pytest.mark.parametrize('name, server', [
+    ('PAYMENT_OPTIONS', PAYMENT_METHODS), ('SERVICES', SERVICES), ('FORMULAS', FORMULAS),
+])
+def test_the_client_offers_the_same_choices(name, server):
+    assert _client_ids(name) == server
+
+
+@pytest.mark.skipif(not SITE_PROFILE.exists(), reason='the client sources are not mounted here')
+def test_the_client_offers_every_link_kind():
+    source = SITE_PROFILE.read_text()
     kinds = dict(re.findall(r"\{ id: '(\w+)', label: '[^']+', hosts: (null|\[[^\]]*\])", source))
 
-    assert tuple(services) == SERVICES
     assert kinds == {
         kind: 'null' if hosts is None else str(list(hosts)) for kind, hosts in LINK_KINDS.items()
     }

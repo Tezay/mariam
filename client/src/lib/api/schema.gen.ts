@@ -2728,7 +2728,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The active organizations, by name. */
+        /**
+         * The active organizations, by name, with their active sites: how many, in which
+         *     cities, and how many serve now.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2788,6 +2791,92 @@ export interface paths {
                         "application/json": components["schemas"]["PublicOrg"];
                     };
                 };
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+            };
+            cookie?: never;
+        };
+        /** The organization at a glance: its sites now, what they offer and what they serve. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgOverview"];
+                    };
+                };
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+            };
+            cookie?: never;
+        };
+        /** The published news of the organization's active sites, the latest first. */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path: {
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgNewsList"];
+                    };
+                };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
                 default: components["responses"]["DEFAULT_ERROR"];
             };
         };
@@ -2885,6 +2974,72 @@ export interface paths {
                 default: components["responses"]["DEFAULT_ERROR"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the active sites of every active organization.
+         * @description Each site comes with its status at the time of the request and the main
+         *     dishes of today's menu. Filters of one kind widen the search, except
+         *     `service`; different kinds narrow it.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    per_page?: number;
+                    /** @description Words of a site's name, address, city or postcode, or of its organization's name; accents, case and small typos ignored */
+                    q?: string;
+                    /** @description An organization's slug */
+                    org?: string;
+                    /** @description Repeatable: sites offering any of them */
+                    formula?: ("restaurant" | "cafeteria" | "brasserie" | "quick_service" | "grocery" | "food_truck")[];
+                    /** @description Repeatable: sites taking any of them */
+                    payment?: ("izly" | "cb" | "cash" | "ticket_restaurant")[];
+                    /** @description Repeatable: sites offering all of them */
+                    service?: ("wifi" | "microwave" | "takeaway" | "terrace" | "power_outlets" | "water_fountain" | "study_area")[];
+                    /** @description Only the sites declared accessible */
+                    pmr?: boolean;
+                    /** @description Only the sites serving now */
+                    open_now?: boolean;
+                    /** @description `lat,lon`: adds each site's `distance_m`; round it, it only orders the list */
+                    near?: string;
+                    /** @description Kilometres around `near` */
+                    radius?: number;
+                    /** @description `relevance` by default with `q`, else `distance` with `near`, else `name`; `popular`: most visited over 30 days */
+                    sort?: "relevance" | "distance" | "name" | "city" | "popular";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteResultList"];
+                    };
+                };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7753,12 +7908,138 @@ export interface components {
             notify_tomorrow_menu_time?: string;
             notify_events?: boolean;
         };
+        PublicOrgSummary: {
+            slug: string;
+            name: string;
+            /** @description Its active sites */
+            site_count: number;
+            /** @description Theirs, by name */
+            cities: string[];
+            /** @description The sites serving now */
+            serving_count: number;
+        };
+        PublicOrgList: {
+            items: components["schemas"]["PublicOrgSummary"][];
+        };
         PublicOrg: {
             slug: string;
             name: string;
         };
-        PublicOrgList: {
-            items: components["schemas"]["PublicOrg"][];
+        OrgClosure: {
+            site: components["schemas"]["NamedRef"];
+            /** Format: date */
+            start_date: string;
+            /**
+             * Format: date
+             * @description Included
+             */
+            end_date: string;
+            reason: string | null;
+        };
+        MenuShares: {
+            days: number;
+            /** @description Percent of served dishes */
+            labelled: number;
+            homemade: number;
+            local: number;
+            seasonal: number;
+            /** @description Percent of served main dishes; None without one */
+            vegetarian: number | null;
+        };
+        OrgQuality: {
+            /** @description Over the published menus of all its sites; None without one */
+            menus: components["schemas"]["MenuShares"] | (Record<string, never> | null);
+            labels: components["schemas"]["Certification"][];
+        };
+        SiteResult: {
+            slug: string;
+            name: string;
+            org: components["schemas"]["NamedRef"];
+            /** @description The site's public page */
+            url: string;
+            logo_url: string | null;
+            cover_url: string | null;
+            address_label: string | null;
+            address_city: string | null;
+            address_postcode: string | null;
+            address_lat: number | null;
+            address_lon: number | null;
+            /** @description From `near`, when given */
+            distance_m: number | null;
+            formulas: ("restaurant" | "cafeteria" | "brasserie" | "quick_service" | "grocery" | "food_truck")[];
+            payment_methods: ("izly" | "cb" | "cash" | "ticket_restaurant")[];
+            services: ("wifi" | "microwave" | "takeaway" | "terrace" | "power_outlets" | "water_fountain" | "study_area")[];
+            /** @description None when unknown */
+            pmr_access: boolean | null;
+            /**
+             * @description At the time of the request, Paris time
+             * @enum {string}
+             */
+            status: "open" | "capacity_reached" | "opens_later" | "closed";
+            /** @description HH:MM, when it serves today */
+            opens_at: string | null;
+            /** @description HH:MM */
+            closes_at: string | null;
+            /**
+             * Format: date
+             * @description Once today's service is over: the next day it serves
+             */
+            next_service: string | null;
+            /** @description Main dishes of today's published menu; empty without one */
+            menu_today: string[];
+        };
+        OrgOverview: {
+            site_count: number;
+            cities: string[];
+            /** @description Sites serving now */
+            serving_count: number;
+            /** @description Sites serving now at their full capacity */
+            capacity_reached: components["schemas"]["NamedRef"][];
+            /** @description Exceptional closures under way or within 14 days */
+            closures: components["schemas"]["OrgClosure"][];
+            /** @description Sites declared accessible */
+            pmr_count: number;
+            /** @description How many sites offer each formula */
+            formulas: {
+                [key: string]: number;
+            };
+            payment_methods: {
+                [key: string]: number;
+            };
+            services: {
+                [key: string]: number;
+            };
+            quality: components["schemas"]["OrgQuality"];
+            /** @description Every active site, the most visited over 30 days first */
+            sites: components["schemas"]["SiteResult"][];
+        };
+        PublicImage: {
+            url: string;
+            order: number;
+        };
+        OrgNews: {
+            id: number;
+            title: string;
+            summary?: string | null;
+            description?: string | null;
+            color?: string | null;
+            /**
+             * Format: date
+             * @description None if undated
+             */
+            date: string | null;
+            pinned: boolean;
+            /**
+             * Format: date-time
+             * @description None for a draft
+             */
+            published_at: string | null;
+            images: components["schemas"]["PublicImage"][];
+            site: components["schemas"]["NamedRef"];
+        };
+        OrgNewsList: {
+            items: components["schemas"]["OrgNews"][];
+            total_count: number;
         };
         OrgSite: {
             slug: string;
@@ -7783,6 +8064,10 @@ export interface components {
         };
         OrgSiteList: {
             items: components["schemas"]["OrgSite"][];
+        };
+        SiteResultList: {
+            items: components["schemas"]["SiteResult"][];
+            total_count: number;
         };
         MemberSite: {
             slug: string;
@@ -8315,6 +8600,8 @@ export interface components {
             access_info: string | null;
             /** @description Paragraphs */
             quality_commitments: string | null;
+            /** @description What it offers, in the order of the closed list */
+            formulas: ("restaurant" | "cafeteria" | "brasserie" | "quick_service" | "grocery" | "food_truck")[];
             /** @description In the order of the closed list */
             services: ("wifi" | "microwave" | "takeaway" | "terrace" | "power_outlets" | "water_fountain" | "study_area")[];
             links: components["schemas"]["SiteLink"][];
@@ -8378,6 +8665,7 @@ export interface components {
             quality_commitments?: string | null;
             address_city?: string | null;
             address_postcode?: string | null;
+            formulas?: ("restaurant" | "cafeteria" | "brasserie" | "quick_service" | "grocery" | "food_truck")[];
             services?: ("wifi" | "microwave" | "takeaway" | "terrace" | "power_outlets" | "water_fountain" | "study_area")[];
             /** @description Replaces the site's links, in their order */
             links?: components["schemas"]["SiteLinkInput"][];
@@ -9013,16 +9301,6 @@ export interface components {
             organic_share: number;
             /** @description Percent from a territorial food project */
             territorial_share: number | null;
-        };
-        MenuShares: {
-            days: number;
-            /** @description Percent of served dishes */
-            labelled: number;
-            homemade: number;
-            local: number;
-            seasonal: number;
-            /** @description Percent of served main dishes; None without one */
-            vegetarian: number | null;
         };
         Quality: {
             /** @description The latest year declared */

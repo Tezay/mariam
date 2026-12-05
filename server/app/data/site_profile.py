@@ -3,6 +3,8 @@
 # Kept in step with PAYMENT_OPTIONS (client/src/pages/admin/settings/settings-shared.ts).
 PAYMENT_METHODS = ('izly', 'cb', 'cash', 'ticket_restaurant')
 
+FORMULAS = ('restaurant', 'cafeteria', 'brasserie', 'quick_service', 'grocery', 'food_truck')
+
 SERVICES = (
     'wifi', 'microwave', 'takeaway', 'terrace', 'power_outlets', 'water_fountain', 'study_area',
 )

@@ -1,20 +1,35 @@
 import {
+  ChefHat,
+  Coffee,
   GlassWater,
   Laptop,
   Microwave,
   Plug,
+  Sandwich,
   ShoppingBag,
+  ShoppingBasket,
+  Truck,
   Umbrella,
+  UtensilsCrossed,
   Wifi,
   type LucideIcon,
 } from 'lucide-react';
-import type { PaymentMethod, Site } from '@/lib/api/sites';
+import type { Formula, PaymentMethod, Site } from '@/lib/api/sites';
 
 export type Service = Site['services'][number];
 export type SiteLink = Site['links'][number];
 export type LinkKind = SiteLink['kind'];
 
-// Kept in step with PAYMENT_METHODS, SERVICES and LINK_KINDS (server/app/data/site_profile.py).
+// Kept in step with FORMULAS, PAYMENT_METHODS, SERVICES and LINK_KINDS (server/app/data/site_profile.py).
+export const FORMULAS: { id: Formula; label: string; icon: LucideIcon }[] = [
+  { id: 'restaurant', label: 'Restaurant', icon: UtensilsCrossed },
+  { id: 'cafeteria', label: 'Cafétéria', icon: Coffee },
+  { id: 'brasserie', label: 'Brasserie', icon: ChefHat },
+  { id: 'quick_service', label: 'Point de vente rapide', icon: Sandwich },
+  { id: 'grocery', label: 'Épicerie', icon: ShoppingBasket },
+  { id: 'food_truck', label: 'Food truck', icon: Truck },
+];
+
 export const PAYMENT_OPTIONS: { id: PaymentMethod; label: string }[] = [
   { id: 'izly', label: 'Izly' },
   { id: 'cb', label: 'Carte bancaire' },

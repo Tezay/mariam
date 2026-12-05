@@ -346,8 +346,11 @@ campus behind a single address rather than for one visitor.
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `GET` | `/v1/orgs` | The active organizations, by name |
+| `GET` | `/v1/sites` | Search the active sites of every organization (see Site search) |
+| `GET` | `/v1/orgs` | The active organizations, by name, with `site_count`, `cities` and `serving_count` (sites serving now) |
 | `GET` | `/v1/orgs/{org}` | An organization |
+| `GET` | `/v1/orgs/{org}/overview` | At a glance: sites serving now or full, closures within 14 days, how many sites offer each formula, payment method and service, the quality of the dishes served over 30 days, and every site as in Site search, the most visited first |
+| `GET` | `/v1/orgs/{org}/news` | Published news of its active sites, newest first, each with its `site` (`page`, `per_page`: 6 by default, 50 at most) |
 | `GET` | `/v1/orgs/{org}/sites` | Its active sites; its supervisors read them all, with their fields (see Organization) |
 | `GET` | `/v1/orgs/{org}/sites/{site}` | A site: its page (tagline, presentation, logo, cover, gallery, access, services, links), address, contact, hours, vote settings, the labels in use, `menu_window` |
 | `GET` | `/v1/orgs/{org}/sites/{site}/menus` | Published menus from `from` to `to`, both included (today to the window's end by default; 62 days at most) |
@@ -384,6 +387,35 @@ origin this deployment does not serve is refused, and per-visitor and per-addres
 daily budgets cap how far one source can move the figures. IP addresses are used
 for those budgets only, hashed with a salt that rotates daily and is never
 persisted; no address, user agent or per-visitor row reaches PostgreSQL.
+
+### Site search
+
+`GET /v1/sites` lists the active sites that match every given parameter, paginated (20 per
+page by default, 200 at most).
+
+| Parameter | Matches |
+|-----------|---------|
+| `q` | Each word, in the site's name, city, postcode or address, or its organization's name; accents and case ignored, small typos tolerated |
+| `org` | Sites of this organization (an unknown slug matches nothing) |
+| `formula` | Any of the given formulas (`restaurant`, `cafeteria`, `brasserie`, `quick_service`, `grocery`, `food_truck`) |
+| `payment` | Any of the given payment methods |
+| `service` | Every given service |
+| `pmr` | `true`: sites declared accessible |
+| `open_now` | `true`: sites serving now (`open` or `capacity_reached`) |
+| `near` | `lat,lon`: adds `distance_m` to each site |
+| `radius` | Kilometres around `near` (0.1 to 500) |
+| `sort` | `relevance` (default with `q`), `distance` (default with `near`), `name` (default otherwise), `city` or `popular` (most visited over 30 days) |
+
+A list parameter is repeated: `?formula=cafeteria&formula=quick_service`. `radius` and
+`sort=distance` need `near`, otherwise `422`. Each site carries its organization, its public
+page `url`, logo and cover, address, formulas, payment methods, services, access, the main dishes of today's
+published menu (`menu_today`, three at most) and its state in Paris time: `status` among
+`open`, `capacity_reached`, `opens_later` and `closed`, with `opens_at`, `closes_at`, and
+`next_service` (the next day it serves, within 60 days) when closed.
+
+```bash
+curl 'https://crous-example.mariam.app/v1/sites?q=cafet+creteil&open_now=true'
+```
 
 ### Other public endpoints
 
@@ -640,7 +672,7 @@ writes.
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `PATCH` | `S` | Change the page, name, address, contact, service capacity, payment methods, access, service days and hours, menu window, vote, and the labels in use (`tag_ids`, `certification_ids`) |
+| `PATCH` | `S` | Change the page, name, address, contact, service capacity, formulas, payment methods, access, service days and hours, menu window, vote, and the labels in use (`tag_ids`, `certification_ids`) |
 | `PUT` | `S/logo` | Set or replace the logo (`file`, multipart); returns the site |
 | `DELETE` | `S/logo` | Remove it; `204` |
 | `PUT` | `S/cover` | Set or replace the photo at the top of the page; returns the site |
@@ -665,7 +697,8 @@ Every value has its rule, refused with `422` otherwise:
   digits.
 - **Hours:** service days from `0` (Monday) to `6`, hours as `HH:MM` with the close after the
   open. `service_hours` replaces every day's hours.
-- **Closed lists:** payment methods among `izly`, `cb`, `cash` and `ticket_restaurant`;
+- **Closed lists:** formulas among `restaurant`, `cafeteria`, `brasserie`, `quick_service`,
+  `grocery` and `food_truck`; payment methods among `izly`, `cb`, `cash` and `ticket_restaurant`;
   services among `wifi`, `microwave`, `takeaway`, `terrace`, `power_outlets`,
   `water_fountain` and `study_area`, read back in that order.
 - **Votes and labels:** vote categories of the site, known labels.

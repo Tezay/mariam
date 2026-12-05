@@ -6,6 +6,13 @@ type Schemas = components['schemas'];
 export type { SiteRef } from './client';
 
 export type PublicOrg = Schemas['PublicOrg'];
+export type OrgSummary = Schemas['PublicOrgSummary'];
+export type OrgNews = Schemas['OrgNews'];
+export type OrgOverview = Schemas['OrgOverview'];
+export type SiteResult = Schemas['SiteResult'];
+export type SiteResultList = Schemas['SiteResultList'];
+export type SiteStatusCode = SiteResult['status'];
+export type Formula = SiteResult['formulas'][number];
 export type PublicSiteSummary = Pick<Schemas['OrgSite'], 'slug' | 'name' | 'logo_url'>;
 export type Site = Schemas['Site'];
 export type SitePatch = Schemas['SitePatch'];
@@ -29,6 +36,9 @@ function upload(file: File, fields: Record<string, string> = {}): FormData {
 }
 
 export const sitesApi = {
+  search: async (query: URLSearchParams, signal?: AbortSignal): Promise<SiteResultList> =>
+    (await publicAxios.get(`/sites?${query}`, { timeout: PUBLIC_API_TIMEOUT_MS, signal })).data,
+
   get: async (org: string, site: string): Promise<Site> =>
     (await publicAxios.get(sitePath({ org, site }), { timeout: PUBLIC_API_TIMEOUT_MS })).data,
 

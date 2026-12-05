@@ -4,6 +4,7 @@ from ..data.taxonomy import DEFAULT_ENABLED_CERT_IDS, DEFAULT_ENABLED_TAG_IDS
 from ..extensions import db
 from ..services.menu_window import DAYS_AHEAD, DAYS_BACK, REMINDER_HOUR
 from ..utils.time import utc_now_naive
+from .search import SITE_TEXT, trigram_index
 from .taxonomy import (
     Certification,
     DietaryTag,
@@ -35,6 +36,7 @@ class Restaurant(db.Model):
 
     __table_args__ = (
         db.UniqueConstraint('organization_id', 'slug', name='uq_restaurant_org_slug'),
+        trigram_index('ix_restaurants_search_text', SITE_TEXT),
     )
 
     # As the Base Adresse Nationale returns it.
@@ -48,6 +50,8 @@ class Restaurant(db.Model):
     description = db.Column(db.String(800), nullable=True)
     access_info = db.Column(db.String(300), nullable=True)
     quality_commitments = db.Column(db.String(600), nullable=True)
+    # Among data/site_profile.FORMULAS, in its order.
+    formulas = db.Column(db.JSON, nullable=True)
     # Among data/site_profile.SERVICES, in its order.
     services = db.Column(db.JSON, nullable=True)
     # [{kind, url, label}], label set for a website only.

@@ -1,15 +1,26 @@
 from flask import request
 from flask_smorest import Blueprint
+from sqlalchemy.orm import selectinload
 
 from ..extensions import db
 from ..models import PAGE_KINDS, Event, Menu, Organization, Restaurant, SiteMembership
 from ..models.telemetry import ORG_PAGE_KINDS
+from ..pagination import paginate
 from ..schemas.orgs import OrgSiteListSchema
-from ..schemas.public import PublicOrgListSchema, PublicOrgSchema
+from ..schemas.public import (
+    OrgNewsListSchema,
+    OrgNewsQuerySchema,
+    OrgOverviewSchema,
+    PublicOrgListSchema,
+    PublicOrgSchema,
+)
 from ..security import get_client_ip, limiter, public_limit
+from ..services.org_overview import org_overview
 from ..services.service_calendar import closures_by_site, menu_status
+from ..services.site_status import SERVING, site_statuses
 from ..services.telemetry import beacon_origin_allowed, record_page_view
-from ..utils.time import as_utc, paris_today
+from ..utils.time import as_utc, paris_now, paris_today
+from .news import news_view
 from .scope import SESSION_OPTIONAL, finish_public_read, public_org, readable_org
 
 orgs_bp = Blueprint('orgs', __name__, description='Organizations and their sites')
@@ -21,9 +32,31 @@ orgs_bp.after_request(finish_public_read)
 @limiter.limit(public_limit)
 @orgs_bp.response(200, PublicOrgListSchema)
 def list_orgs():
-    """The active organizations, by name."""
-    organizations = Organization.query.filter_by(is_active=True).order_by(Organization.name)
-    return {'items': organizations.all()}
+    """The active organizations, by name, with their active sites: how many, in which
+    cities, and how many serve now.
+    """
+    organizations = Organization.query.filter_by(is_active=True).order_by(Organization.name).all()
+    sites = (
+        Restaurant.query.filter(
+            Restaurant.organization_id.in_([organization.id for organization in organizations]),
+            Restaurant.is_active.is_(True),
+        )
+        .options(selectinload(Restaurant.service_hours))
+        .order_by(Restaurant.address_city)
+        .all()
+    )
+    statuses = site_statuses(sites, paris_now())
+    items = []
+    for organization in organizations:
+        own = [site for site in sites if site.organization_id == organization.id]
+        items.append({
+            'slug': organization.slug,
+            'name': organization.name,
+            'site_count': len(own),
+            'cities': list(dict.fromkeys(site.address_city for site in own if site.address_city)),
+            'serving_count': sum(statuses[site.id]['status'] in SERVING for site in own),
+        })
+    return {'items': items}
 
 
 @orgs_bp.route('/<org>', methods=['GET'])
@@ -33,6 +66,40 @@ def list_orgs():
 def get_org(org: str):
     """An active organization."""
     return public_org(org)
+
+
+@orgs_bp.route('/<org>/overview', methods=['GET'])
+@orgs_bp.doc(security=[])
+@limiter.limit(public_limit)
+@orgs_bp.response(200, OrgOverviewSchema)
+def get_org_overview(org: str):
+    """The organization at a glance: its sites now, what they offer and what they serve."""
+    return org_overview(public_org(org), paris_now())
+
+
+@orgs_bp.route('/<org>/news', methods=['GET'])
+@orgs_bp.doc(security=[])
+@limiter.limit(public_limit)
+@orgs_bp.arguments(OrgNewsQuerySchema, location='query')
+@orgs_bp.response(200, OrgNewsListSchema)
+def list_org_news(query, org: str):
+    """The published news of the organization's active sites, the latest first."""
+    organization = public_org(org)
+    items = (
+        Event.query.join(Restaurant, Restaurant.id == Event.restaurant_id)
+        .filter(
+            Restaurant.organization_id == organization.id,
+            Restaurant.is_active.is_(True),
+            Event.status == 'published',
+        )
+        .order_by(Event.published_at.desc(), Event.id.desc())
+    )
+    body, headers = paginate(items, query['page'], query['per_page'])
+    body['items'] = [
+        news_view(item, False) | {'site': {'slug': item.restaurant.slug, 'name': item.restaurant.name}}
+        for item in body['items']
+    ]
+    return body, headers
 
 
 def supervised_sites(sites: list) -> list[dict]:

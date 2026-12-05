@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import type { Closure } from '@/lib/api/closures';
 import type { Quality } from '@/lib/api/quality';
 import type { LiveStatus, PublicOrg } from '@/lib/api/sites';
@@ -12,6 +12,7 @@ import { trackPageView } from '@/lib/telemetry';
 import { useNow } from '@/lib/use-now';
 import { ClosureSection } from '../menu/ClosureSection';
 import { NewsSection } from '../menu/NewsSection';
+import { PublicFooter } from '../PublicFooter';
 import type { SitePage as SitePageData } from '../menu-types';
 import { publicMenuData } from '../public-menu-data';
 import { AboutSection } from './AboutSection';
@@ -158,36 +159,9 @@ export function SitePage({
         </div>
       </main>
 
-      <footer className="border-t border-site-line">
-        <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-3.5 px-4 py-6 lg:flex-row lg:justify-between lg:px-6 lg:py-5">
-          <NotificationsButton onClick={openNotifications} className="w-full lg:hidden" />
-          <div className="flex flex-wrap justify-center gap-x-4 whitespace-nowrap text-xs text-site-subtle lg:w-full lg:justify-between lg:text-[13px]">
-            <a
-              href="https://mariam.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-3 hover:text-site-text"
-            >
-              Alimenté par mariam.app
-            </a>
-            <span className="flex gap-4">
-              {legalNoticeUrl && (
-                <a
-                  href={legalNoticeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="py-3 hover:text-site-text"
-                >
-                  Mentions légales
-                </a>
-              )}
-              <Link to="/privacy" className="py-3 hover:text-site-text">
-                Confidentialité
-              </Link>
-            </span>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter legalNoticeUrl={legalNoticeUrl}>
+        <NotificationsButton onClick={openNotifications} className="w-full lg:hidden" />
+      </PublicFooter>
 
       <NotificationsPanel
         site={siteRef}

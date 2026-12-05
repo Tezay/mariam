@@ -110,6 +110,21 @@ export function PrivacyPage({
             </Basis>
           </Section>
 
+          <Section title="Si vous cherchez autour de vous">
+            <p>
+              Le bouton «&nbsp;Autour de moi&nbsp;» demande votre position à votre navigateur,
+              seulement quand vous l’utilisez, et votre navigateur vous demande votre accord. Votre
+              appareil l’arrondit à environ un kilomètre avant de l’envoyer : elle sert uniquement à
+              classer les restaurants par distance.
+            </p>
+            <p>
+              Elle ne figure pas dans l’adresse de la page, notre serveur ne l’enregistre pas, et
+              elle disparaît quand vous quittez la page. Comme toute requête, elle peut figurer dans
+              nos journaux techniques jusqu’à leur rotation.
+            </p>
+            <Basis>Base légale : intérêt légitime (répondre à la recherche que vous lancez).</Basis>
+          </Section>
+
           <Section title="Ce que nous ne faisons jamais">
             <ul className="ml-4 list-disc space-y-1.5">
               <li>Aucune publicité, aucun profilage, aucune revente.</li>

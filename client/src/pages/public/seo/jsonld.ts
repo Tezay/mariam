@@ -1,4 +1,5 @@
 import { SERVICES } from '@/lib/site-profile';
+import type { SiteResult } from '@/lib/api/sites';
 import { addressLines } from '../site/address';
 import type { DisplayCategory, MenuData, RestaurantPublic } from '../menu-types';
 
@@ -136,4 +137,39 @@ export function restaurantJsonLd({
     ],
   };
   return [data, breadcrumb];
+}
+
+export function organizationJsonLd({
+  name,
+  url,
+  sites,
+}: {
+  name: string;
+  url: string;
+  sites: SiteResult[];
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `Restaurants de ${name}`,
+    url,
+    itemListElement: sites.map((site, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      item: {
+        '@type': 'Restaurant',
+        name: site.name,
+        url: site.url,
+        parentOrganization: { '@type': 'Organization', name },
+        ...(site.address_city && {
+          address: {
+            '@type': 'PostalAddress',
+            ...(site.address_postcode && { postalCode: site.address_postcode }),
+            addressLocality: site.address_city,
+            addressCountry: 'FR',
+          },
+        }),
+      },
+    })),
+  };
 }

@@ -1,4 +1,4 @@
-"""What a site's menus of the last days say of the dishes it served."""
+"""What the menus of the last days say of the dishes a site, or an organization's sites, served."""
 from datetime import date, timedelta
 
 from sqlalchemy.orm import aliased
@@ -20,7 +20,7 @@ SHARE_TAGS = {'homemade': 'homemade', 'local': 'local_product', 'seasonal': 'sea
 VEGETARIAN_TAGS = {'vegetarian', 'vegan'}
 
 
-def _served(restaurant: Restaurant, today: date) -> list[tuple[int, bool]]:
+def _served(site_ids: list[int], today: date) -> list[tuple[int, bool]]:
     parent = aliased(MenuCategory)
     main = db.or_(MenuCategory.is_highlighted, db.func.coalesce(parent.is_highlighted, False))
     return (
@@ -29,7 +29,7 @@ def _served(restaurant: Restaurant, today: date) -> list[tuple[int, bool]]:
         .join(MenuCategory, MenuCategory.id == MenuItem.category_id)
         .outerjoin(parent, parent.id == MenuCategory.parent_id)
         .filter(
-            Menu.restaurant_id == restaurant.id,
+            Menu.restaurant_id.in_(site_ids),
             Menu.status == 'published',
             Menu.date.between(today - timedelta(days=WINDOW_DAYS - 1), today),
         )
@@ -41,13 +41,9 @@ def _percent(count: int, total: int) -> int:
     return round(100 * count / total)
 
 
-def quality_view(restaurant: Restaurant, today: date) -> dict:
-    declaration = (
-        EgalimDeclaration.query.filter_by(restaurant_id=restaurant.id)
-        .order_by(EgalimDeclaration.year.desc())
-        .first()
-    )
-    served = _served(restaurant, today)
+def menu_quality(site_ids: list[int], today: date) -> dict:
+    """The shares of the dishes served, a dish counted each time it is served, and their labels."""
+    served = _served(site_ids, today)
     dish_ids = {dish_id for dish_id, _ in served}
     tags: dict[int, set[str]] = {}
     for dish_id, tag_id in db.session.execute(
@@ -81,4 +77,13 @@ def quality_view(restaurant: Restaurant, today: date) -> dict:
     labels = Certification.query.filter(
         Certification.id.in_({certification_id for _, certification_id in certified})
     ).order_by(Certification.sort_order).all()
-    return {'declaration': declaration, 'menus': menus, 'labels': labels}
+    return {'menus': menus, 'labels': labels}
+
+
+def quality_view(restaurant: Restaurant, today: date) -> dict:
+    declaration = (
+        EgalimDeclaration.query.filter_by(restaurant_id=restaurant.id)
+        .order_by(EgalimDeclaration.year.desc())
+        .first()
+    )
+    return {'declaration': declaration, **menu_quality([restaurant.id], today)}

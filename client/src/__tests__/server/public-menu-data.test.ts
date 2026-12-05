@@ -20,6 +20,7 @@ const site = {
   address_postcode: null,
   access_info: null,
   quality_commitments: null,
+  formulas: [],
   services: [],
   links: [],
   service_days: [0, 1, 2, 3, 4],

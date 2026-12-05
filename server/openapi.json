@@ -2417,7 +2417,7 @@
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
-        "summary": "The active organizations, by name.",
+        "summary": "The active organizations, by name, with their active sites: how many, in which\ncities, and how many serve now.",
         "tags": [
           "orgs"
         ],
@@ -2442,6 +2442,102 @@
           }
         },
         "summary": "An active organization.",
+        "tags": [
+          "orgs"
+        ],
+        "security": []
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "/v1/orgs/{org}/overview": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgOverview"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The organization at a glance: its sites now, what they offer and what they serve.",
+        "tags": [
+          "orgs"
+        ],
+        "security": []
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "/v1/orgs/{org}/news": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "minimum": 1
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "schema": {
+              "type": "integer",
+              "default": 6,
+              "minimum": 1,
+              "maximum": 50
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgNewsList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The published news of the organization's active sites, the latest first.",
         "tags": [
           "orgs"
         ],
@@ -2531,6 +2627,196 @@
           }
         }
       ]
+    },
+    "/v1/sites": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "minimum": 1
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 200
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "description": "Words of a site's name, address, city or postcode, or of its organization's name; accents, case and small typos ignored",
+            "schema": {
+              "type": "string",
+              "default": "",
+              "maxLength": 100
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "org",
+            "description": "An organization's slug",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "formula",
+            "description": "Repeatable: sites offering any of them",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "restaurant",
+                  "cafeteria",
+                  "brasserie",
+                  "quick_service",
+                  "grocery",
+                  "food_truck"
+                ]
+              }
+            },
+            "required": false,
+            "explode": true,
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "payment",
+            "description": "Repeatable: sites taking any of them",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "izly",
+                  "cb",
+                  "cash",
+                  "ticket_restaurant"
+                ]
+              }
+            },
+            "required": false,
+            "explode": true,
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "description": "Repeatable: sites offering all of them",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "wifi",
+                  "microwave",
+                  "takeaway",
+                  "terrace",
+                  "power_outlets",
+                  "water_fountain",
+                  "study_area"
+                ]
+              }
+            },
+            "required": false,
+            "explode": true,
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "pmr",
+            "description": "Only the sites declared accessible",
+            "schema": {
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "open_now",
+            "description": "Only the sites serving now",
+            "schema": {
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "near",
+            "description": "`lat,lon`: adds each site's `distance_m`; round it, it only orders the list",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "radius",
+            "description": "Kilometres around `near`",
+            "schema": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 500.0
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "description": "`relevance` by default with `q`, else `distance` with `near`, else `name`; `popular`: most visited over 30 days",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "distance",
+                "name",
+                "city",
+                "popular"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteResultList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Search the active sites of every active organization.",
+        "description": "Each site comes with its status at the time of the request and the main\ndishes of today's menu. Filters of one kind widen the search, except\n`service`; different kinds narrow it.",
+        "tags": [
+          "site_search"
+        ],
+        "security": []
+      }
     },
     "/v1/orgs/{org}/sites/{site}/members": {
       "get": {
@@ -8290,6 +8576,10 @@
       "description": "Organizations and their sites"
     },
     {
+      "name": "site_search",
+      "description": "Every active site, searched and filtered"
+    },
+    {
       "name": "members",
       "description": "Accounts and invitations, of a site or of the organization's supervisors"
     },
@@ -9740,6 +10030,55 @@
           }
         }
       },
+      "PublicOrgSummary": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "site_count": {
+            "type": "integer",
+            "description": "Its active sites"
+          },
+          "cities": {
+            "type": "array",
+            "description": "Theirs, by name",
+            "items": {
+              "type": "string"
+            }
+          },
+          "serving_count": {
+            "type": "integer",
+            "description": "The sites serving now"
+          }
+        },
+        "required": [
+          "cities",
+          "name",
+          "serving_count",
+          "site_count",
+          "slug"
+        ],
+        "additionalProperties": false
+      },
+      "PublicOrgList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicOrgSummary"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "PublicOrg": {
         "type": "object",
         "properties": {
@@ -9756,18 +10095,419 @@
         ],
         "additionalProperties": false
       },
-      "PublicOrgList": {
+      "OrgClosure": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Included"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "end_date",
+          "reason",
+          "site",
+          "start_date"
+        ],
+        "additionalProperties": false
+      },
+      "MenuShares": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "labelled": {
+            "type": "integer",
+            "description": "Percent of served dishes"
+          },
+          "homemade": {
+            "type": "integer"
+          },
+          "local": {
+            "type": "integer"
+          },
+          "seasonal": {
+            "type": "integer"
+          },
+          "vegetarian": {
+            "type": "integer",
+            "description": "Percent of served main dishes; None without one",
+            "nullable": true
+          }
+        },
+        "required": [
+          "days",
+          "homemade",
+          "labelled",
+          "local",
+          "seasonal",
+          "vegetarian"
+        ],
+        "additionalProperties": false
+      },
+      "OrgQuality": {
+        "type": "object",
+        "properties": {
+          "menus": {
+            "description": "Over the published menus of all its sites; None without one",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MenuShares"
+              },
+              {
+                "type": "object",
+                "nullable": true
+              }
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Certification"
+            }
+          }
+        },
+        "required": [
+          "labels",
+          "menus"
+        ],
+        "additionalProperties": false
+      },
+      "SiteResult": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "org": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "url": {
+            "type": "string",
+            "description": "The site's public page"
+          },
+          "logo_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "cover_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_label": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_postcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_lat": {
+            "type": "number",
+            "nullable": true
+          },
+          "address_lon": {
+            "type": "number",
+            "nullable": true
+          },
+          "distance_m": {
+            "type": "integer",
+            "description": "From `near`, when given",
+            "nullable": true
+          },
+          "formulas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "restaurant",
+                "cafeteria",
+                "brasserie",
+                "quick_service",
+                "grocery",
+                "food_truck"
+              ]
+            }
+          },
+          "payment_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "izly",
+                "cb",
+                "cash",
+                "ticket_restaurant"
+              ]
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "wifi",
+                "microwave",
+                "takeaway",
+                "terrace",
+                "power_outlets",
+                "water_fountain",
+                "study_area"
+              ]
+            }
+          },
+          "pmr_access": {
+            "type": "boolean",
+            "description": "None when unknown",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "capacity_reached",
+              "opens_later",
+              "closed"
+            ],
+            "description": "At the time of the request, Paris time"
+          },
+          "opens_at": {
+            "type": "string",
+            "description": "HH:MM, when it serves today",
+            "nullable": true
+          },
+          "closes_at": {
+            "type": "string",
+            "description": "HH:MM",
+            "nullable": true
+          },
+          "next_service": {
+            "type": "string",
+            "format": "date",
+            "description": "Once today's service is over: the next day it serves",
+            "nullable": true
+          },
+          "menu_today": {
+            "type": "array",
+            "description": "Main dishes of today's published menu; empty without one",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "address_city",
+          "address_label",
+          "address_lat",
+          "address_lon",
+          "address_postcode",
+          "closes_at",
+          "cover_url",
+          "distance_m",
+          "formulas",
+          "logo_url",
+          "menu_today",
+          "name",
+          "next_service",
+          "opens_at",
+          "org",
+          "payment_methods",
+          "pmr_access",
+          "services",
+          "slug",
+          "status",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "OrgOverview": {
+        "type": "object",
+        "properties": {
+          "site_count": {
+            "type": "integer"
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "serving_count": {
+            "type": "integer",
+            "description": "Sites serving now"
+          },
+          "capacity_reached": {
+            "type": "array",
+            "description": "Sites serving now at their full capacity",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            }
+          },
+          "closures": {
+            "type": "array",
+            "description": "Exceptional closures under way or within 14 days",
+            "items": {
+              "$ref": "#/components/schemas/OrgClosure"
+            }
+          },
+          "pmr_count": {
+            "type": "integer",
+            "description": "Sites declared accessible"
+          },
+          "formulas": {
+            "type": "object",
+            "description": "How many sites offer each formula",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "payment_methods": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "services": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "quality": {
+            "$ref": "#/components/schemas/OrgQuality"
+          },
+          "sites": {
+            "type": "array",
+            "description": "Every active site, the most visited over 30 days first",
+            "items": {
+              "$ref": "#/components/schemas/SiteResult"
+            }
+          }
+        },
+        "required": [
+          "capacity_reached",
+          "cities",
+          "closures",
+          "formulas",
+          "payment_methods",
+          "pmr_count",
+          "quality",
+          "services",
+          "serving_count",
+          "site_count",
+          "sites"
+        ],
+        "additionalProperties": false
+      },
+      "PublicImage": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "OrgNews": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "None if undated",
+            "nullable": true
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "None for a draft",
+            "nullable": true
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicImage"
+            }
+          },
+          "site": {
+            "$ref": "#/components/schemas/NamedRef"
+          }
+        },
+        "required": [
+          "date",
+          "id",
+          "images",
+          "pinned",
+          "published_at",
+          "site",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "OrgNewsList": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PublicOrg"
+              "$ref": "#/components/schemas/OrgNews"
             }
+          },
+          "total_count": {
+            "type": "integer"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total_count"
         ],
         "additionalProperties": false
       },
@@ -9831,6 +10571,25 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "SiteResultList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SiteResult"
+            }
+          },
+          "total_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
         ],
         "additionalProperties": false
       },
@@ -11721,6 +12480,21 @@
             "description": "Paragraphs",
             "nullable": true
           },
+          "formulas": {
+            "type": "array",
+            "description": "What it offers, in the order of the closed list",
+            "items": {
+              "type": "string",
+              "enum": [
+                "restaurant",
+                "cafeteria",
+                "brasserie",
+                "quick_service",
+                "grocery",
+                "food_truck"
+              ]
+            }
+          },
           "services": {
             "type": "array",
             "description": "In the order of the closed list",
@@ -11850,6 +12624,7 @@
           "cover_url",
           "description",
           "dietary_tags",
+          "formulas",
           "links",
           "menu_window",
           "name",
@@ -11996,6 +12771,20 @@
             "type": "string",
             "pattern": "^\\d{5}$",
             "nullable": true
+          },
+          "formulas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "restaurant",
+                "cafeteria",
+                "brasserie",
+                "quick_service",
+                "grocery",
+                "food_truck"
+              ]
+            }
           },
           "services": {
             "type": "array",
@@ -14205,41 +14994,6 @@
           "sustainable_share",
           "territorial_share",
           "year"
-        ],
-        "additionalProperties": false
-      },
-      "MenuShares": {
-        "type": "object",
-        "properties": {
-          "days": {
-            "type": "integer"
-          },
-          "labelled": {
-            "type": "integer",
-            "description": "Percent of served dishes"
-          },
-          "homemade": {
-            "type": "integer"
-          },
-          "local": {
-            "type": "integer"
-          },
-          "seasonal": {
-            "type": "integer"
-          },
-          "vegetarian": {
-            "type": "integer",
-            "description": "Percent of served main dishes; None without one",
-            "nullable": true
-          }
-        },
-        "required": [
-          "days",
-          "homemade",
-          "labelled",
-          "local",
-          "seasonal",
-          "vegetarian"
         ],
         "additionalProperties": false
       },

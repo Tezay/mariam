@@ -41,7 +41,9 @@ test.describe('without JavaScript', () => {
     const sites = await sitesOf(request, 'demo');
     expect(sites.length).toBeGreaterThan(1);
     await page.goto(at('/demo'));
-    for (const site of sites) await expect(page.getByText(site.name)).toBeVisible();
+    const list = page.getByRole('list', { name: 'Restaurants' });
+    for (const site of sites)
+      await expect(list.getByText(site.name, { exact: true })).toBeVisible();
   });
 
   test('a site page shows the dishes of the day the API returns', async ({ page, request }) => {
