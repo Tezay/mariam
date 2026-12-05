@@ -38,16 +38,18 @@ def site_statuses(sites: list, now: datetime) -> dict[int, dict]:
         hours = next(
             (row for row in site.service_hours if row.day_of_week == today.weekday()), None
         )
-        serves_today = hours is not None and is_open_on(site, today, ranges)
+        opens_at = closes_at = None
+        if hours is not None and is_open_on(site, today, ranges):
+            opens_at, closes_at = hours.open_time, hours.close_time
         view = {
             'status': 'closed',
-            'opens_at': hours.open_time if serves_today else None,
-            'closes_at': hours.close_time if serves_today else None,
+            'opens_at': opens_at,
+            'closes_at': closes_at,
             'next_service': None,
         }
-        if serves_today and minute < _minutes(hours.open_time):
+        if opens_at is not None and minute < _minutes(opens_at):
             view['status'] = 'opens_later'
-        elif serves_today and minute <= _minutes(hours.close_time):
+        elif closes_at is not None and minute <= _minutes(closes_at):
             view['status'] = 'capacity_reached' if site.id in reached else 'open'
         else:
             view['next_service'] = first_open_day(

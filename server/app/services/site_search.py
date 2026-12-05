@@ -1,7 +1,7 @@
 """The public search across every active site: text, filters, order and distance."""
 from datetime import date, timedelta
 
-from sqlalchemy import case, func, literal, literal_column
+from sqlalchemy import ColumnClause, String, case, func, literal, literal_column
 from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.orm import aliased, contains_eager, selectinload
 
@@ -17,8 +17,8 @@ POPULAR_DAYS = 30
 EARTH_RADIUS_M = 6_371_000
 MENU_DISHES_MAX = 3
 
-_SITE_TEXT = literal_column(SITE_TEXT.format(t='restaurants.'))
-_ORG_TEXT = literal_column(ORG_TEXT.format(t='organizations.'))
+_SITE_TEXT: ColumnClause[str] = literal_column(SITE_TEXT.format(t='restaurants.'), String())
+_ORG_TEXT: ColumnClause[str] = literal_column(ORG_TEXT.format(t='organizations.'), String())
 
 
 def _normalized(value: str):
@@ -87,7 +87,10 @@ def search_query(filters: dict, today: date):
         db.session.query(Restaurant, distance.label('distance'))
         .join(Organization, Organization.id == Restaurant.organization_id)
         .filter(Restaurant.is_active.is_(True), Organization.is_active.is_(True))
-        .options(contains_eager(Restaurant.organization), selectinload(Restaurant.service_hours))
+        .options(
+            contains_eager(Restaurant.organization),
+            selectinload(Restaurant.service_hours),  # type: ignore[arg-type]
+        )
     )
     text = filters.get('q', '').strip()
     for word in text.split():

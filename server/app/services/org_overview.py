@@ -26,7 +26,9 @@ def org_overview(organization: Organization, now: datetime) -> dict:
         .order_by(ExceptionalClosure.start_date, Restaurant.name)
         .all()
     )
-    counts = {key: Counter() for key in ('formulas', 'payment_methods', 'services')}
+    counts: dict[str, Counter[str]] = {
+        key: Counter() for key in ('formulas', 'payment_methods', 'services')
+    }
     for site in sites:
         for key, counter in counts.items():
             counter.update(site[key])
