@@ -149,7 +149,7 @@ export function SearchResults({ state, tiles, everywhere }: SearchResultsProps) 
         </div>
 
         <div className={cn('flex flex-col gap-3', tiles && view === 'map' && 'max-lg:hidden')}>
-          <ul className="flex flex-col gap-3">
+          <ul aria-label="Restaurants" className="flex flex-col gap-3">
             {search.sites.map((site) => {
               const key = siteKey(site);
               return (
