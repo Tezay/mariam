@@ -314,8 +314,26 @@ class TestState:
 
         payload = _state(client, 'vote14', token)
 
-        assert set(payload) == {'vote', 'dish_groups', 'voting_open'}
+        assert set(payload) == {'vote', 'dish_groups', 'voting_open', 'service_days'}
         assert set(payload['vote']) == {'rating', 'dish_ids', 'updated_at'}
+
+
+    def test_the_widget_lists_the_days_the_site_served(self, app, client, monkeypatch):
+        _use_fake_redis(monkeypatch)
+        _, rid, _, _ = _site_with_menu('vote-org-29', 'VOTE29')
+        today = paris_today()
+        db.session.add_all([
+            Menu(restaurant_id=rid, date=today - timedelta(days=3), status='published'),
+            Menu(restaurant_id=rid, date=today - timedelta(days=1), status='draft'),
+            Menu(restaurant_id=rid, date=today + timedelta(days=1), status='published'),
+        ])
+        db.session.commit()
+
+        payload = _state(client, 'vote29', _token(client))
+
+        assert payload['service_days'] == [
+            today.isoformat(), (today - timedelta(days=3)).isoformat()
+        ]
 
 
 class TestVotableCategories:

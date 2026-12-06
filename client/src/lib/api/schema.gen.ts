@@ -8942,6 +8942,8 @@ export interface components {
             vote: (Record<string, never> | null) | components["schemas"]["Vote"];
             dish_groups: components["schemas"]["DishGroup"][];
             voting_open: boolean;
+            /** @description Days the site published a menu, up to today, latest first */
+            service_days: string[];
         };
         VoteInput: {
             rating: number;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart } from 'lucide-react';
+import { Check, Heart } from 'lucide-react';
 import type { MenuItemData } from '../menu-types';
 import type { CategoryColor } from '@/lib/category-colors';
 import { TagIcon } from '@/components/TagIcon';
@@ -23,6 +23,7 @@ interface ItemCardProps {
   isHighlighted: boolean;
   imagePosition?: 'left' | 'right';
   isNew?: boolean;
+  selected?: boolean;
   onTap: () => void;
 }
 
@@ -92,12 +93,21 @@ function BadgesBubble({
   );
 }
 
+function SelectedMark() {
+  return (
+    <span className="absolute right-3 top-0 z-30 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#093EAA] shadow-sm motion-safe:animate-in motion-safe:zoom-in-50">
+      <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
+    </span>
+  );
+}
+
 export function ItemCard({
   item,
   categoryColor,
   isHighlighted,
   imagePosition = 'right',
   isNew = false,
+  selected,
   onTap,
 }: ItemCardProps) {
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -116,6 +126,7 @@ export function ItemCard({
         <button
           type="button"
           onClick={onTap}
+          aria-pressed={selected}
           className="flex w-full items-center text-left transition-transform active:scale-[0.98]"
         >
           {imagePosition === 'left' && showImage && (
@@ -140,6 +151,7 @@ export function ItemCard({
             }}
           >
             <TopBubbles item={item} isNew={isNew} />
+            {selected && <SelectedMark />}
             <p
               className={`line-clamp-2 text-base font-bold leading-snug lg:text-[17px] ${isOutOfStock ? 'line-through opacity-60' : ''}`}
               style={{ color: categoryColor.label }}

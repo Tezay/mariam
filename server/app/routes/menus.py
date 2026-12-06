@@ -32,6 +32,7 @@ from ..services.votes import (
     VoteError,
     get_own_vote,
     published_menu_today,
+    recent_service_days,
     validate_and_record_vote,
     vote_dish_groups,
     voting_open,
@@ -415,10 +416,12 @@ def get_vote(headers, org: str, site: str, date: datetime.date):
     _only_today(date)
     menu = published_menu_today(restaurant.id) if restaurant.vote_enabled else None
     vote = get_own_vote(restaurant.organization_id, headers.get('device_id'))
+    is_open = menu is not None and voting_open(restaurant)
     return {
         'vote': vote.to_dict() if vote else None,
         'dish_groups': vote_dish_groups(restaurant, menu) if menu else [],
-        'voting_open': menu is not None and voting_open(restaurant),
+        'voting_open': is_open,
+        'service_days': recent_service_days(restaurant.id) if is_open else [],
     }
 
 

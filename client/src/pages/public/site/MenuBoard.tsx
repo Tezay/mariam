@@ -177,7 +177,12 @@ export function MenuBoard({
       )}
 
       {isToday && menu && (
-        <VoteCard org={org} siteSlug={site.slug} iconPreset={site.vote_icon_preset} />
+        <VoteCard
+          org={org}
+          siteSlug={site.slug}
+          iconPreset={site.vote_icon_preset}
+          categories={menu.by_category}
+        />
       )}
 
       <ItemDetailSheet
