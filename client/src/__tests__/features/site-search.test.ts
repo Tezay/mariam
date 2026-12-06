@@ -2,7 +2,23 @@ import { describe, it, expect } from 'vitest';
 import type { SiteResult } from '@/lib/api/sites';
 import { revalidateOnNewPath } from '@/pages/public/revalidate';
 import { distanceLabel, resultStatus } from '@/pages/public/search/result-view';
-import { apiQuery, NO_FILTERS, pageParams, readFilters } from '@/pages/public/search/search-params';
+import {
+  apiQuery,
+  facetsChosen,
+  isFiltered,
+  NO_FILTERS,
+  pageParams,
+  readFilters,
+} from '@/pages/public/search/search-params';
+
+describe('facetsChosen', () => {
+  it('counts the choices that narrow restaurants, not the words', () => {
+    const words = { ...NO_FILTERS, q: 'poulet' };
+    expect([isFiltered(words), facetsChosen(words)]).toEqual([true, false]);
+    expect(facetsChosen({ ...words, pmr: true })).toBe(true);
+    expect(facetsChosen({ ...NO_FILTERS, sort: 'distance' })).toBe(false);
+  });
+});
 
 describe('readFilters', () => {
   it('keeps the known values, in the order of their lists', () => {

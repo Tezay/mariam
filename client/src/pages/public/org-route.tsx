@@ -15,7 +15,7 @@ import { revalidateOnNewPath } from './revalidate';
 import { OrgHero } from './org/OrgHero';
 import { OrgQuality } from './org/OrgQuality';
 import { FilterBar } from './search/FilterBar';
-import { apiQuery, readFilters } from './search/search-params';
+import { apiQuery, facetsChosen, readFilters } from './search/search-params';
 import { SearchField } from './search/SearchField';
 import { DishResults } from './search/DishResults';
 import { SearchResults } from './search/SearchResults';
@@ -88,7 +88,10 @@ export default function OrgRoute({ loaderData }: Route.ComponentProps) {
   const { organization } = useTenant();
   const { overview, first, news, everywhere, tiles, now } = loaderData;
   const state = useSearchState({ org: organization.slug, first, perPage: PAGE_SIZE, always: true });
-  const servings = useServings(state.filters.q, organization.slug);
+  const servings = useServings(
+    facetsChosen(state.filters) ? '' : state.filters.q,
+    organization.slug
+  );
   useEffect(() => {
     trackPageView('sites', organization.slug);
   }, [organization.slug]);
