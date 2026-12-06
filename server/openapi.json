@@ -10684,6 +10684,24 @@
         ],
         "additionalProperties": false
       },
+      "CrowdFavourite": {
+        "type": "object",
+        "properties": {
+          "votes": {
+            "type": "integer",
+            "description": "Votes naming the dish"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Those that liked the meal"
+          }
+        },
+        "required": [
+          "liked",
+          "votes"
+        ],
+        "additionalProperties": false
+      },
       "PublicDish": {
         "type": "object",
         "properties": {
@@ -10708,6 +10726,18 @@
             "items": {
               "$ref": "#/components/schemas/Certification"
             }
+          },
+          "crowd_favourite": {
+            "description": "One of its site's three best liked dishes, on a site showing them",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrowdFavourite"
+              },
+              {
+                "type": "object",
+                "nullable": true
+              }
+            ]
           }
         },
         "required": [
@@ -12809,6 +12839,10 @@
               "type": "integer"
             }
           },
+          "show_crowd_favourites": {
+            "type": "boolean",
+            "description": "For the site's editors: whether the public menus mark the crowd favourites"
+          },
           "menu_days_ahead": {
             "type": "integer",
             "description": "For the site's editors: how many days ahead `menu_window` reaches"
@@ -13056,6 +13090,9 @@
               "faces",
               "stars"
             ]
+          },
+          "show_crowd_favourites": {
+            "type": "boolean"
           },
           "vote_category_ids": {
             "type": "array",

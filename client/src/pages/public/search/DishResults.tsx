@@ -38,8 +38,11 @@ function DishResult({
   onOpen: (item: MenuItemData) => void;
 }) {
   const [all, setAll] = useState(false);
-  // The sites describe the same dish apart: show the one with a photo.
-  const shown = servings.find((serving) => serving.dish.image_url) ?? servings[0];
+  // The sites describe the same dish apart: show a crowd favourite, else one with a photo.
+  const shown =
+    servings.find((serving) => serving.dish.crowd_favourite) ??
+    servings.find((serving) => serving.dish.image_url) ??
+    servings[0];
   const item = { dish: shown.dish };
   const dates = all ? servings : servings.slice(0, DATES_SHOWN);
 

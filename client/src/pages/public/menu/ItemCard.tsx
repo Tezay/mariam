@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Heart } from 'lucide-react';
 import type { MenuItemData } from '../menu-types';
 import type { CategoryColor } from '@/lib/category-colors';
 import { TagIcon } from '@/components/TagIcon';
@@ -25,18 +26,27 @@ interface ItemCardProps {
   onTap: () => void;
 }
 
-function StockBubble({ since }: { since?: string | null }) {
-  return (
-    <span className="absolute left-3 top-0 z-30 -translate-y-1/2 whitespace-nowrap rounded-full bg-red-500 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
-      {since ? `Épuisé depuis ${formatParisTime(new Date(since))}` : 'Épuisé'}
-    </span>
-  );
-}
+const PILL =
+  'flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide';
 
-function NewBubble() {
+function TopBubbles({ item, isNew }: { item: MenuItemData; isNew: boolean }) {
+  const since = item.out_of_stock_at;
+  const favourite = !!item.dish?.crowd_favourite;
+  if (!item.is_out_of_stock && !isNew && !favourite) return null;
   return (
-    <span className="absolute left-3 top-0 z-30 -translate-y-1/2 whitespace-nowrap rounded-full bg-[#F5A524] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#4A2E00]">
-      Nouveau
+    <span className="absolute left-3 top-0 z-30 flex -translate-y-1/2 gap-1">
+      {isNew && <span className={`${PILL} bg-[#F5A524] text-[#4A2E00]`}>Nouveau</span>}
+      {item.is_out_of_stock && (
+        <span className={`${PILL} bg-red-500 text-white`}>
+          {since ? `Épuisé depuis ${formatParisTime(new Date(since))}` : 'Épuisé'}
+        </span>
+      )}
+      {favourite && (
+        <span className={`${PILL} bg-[#F5A524] text-[#4A2E00]`}>
+          <Heart aria-hidden className="h-2.5 w-2.5 fill-current" />
+          Coup de cœur
+        </span>
+      )}
     </span>
   );
 }
@@ -129,8 +139,7 @@ export function ItemCard({
               borderBottom: `4px solid ${categoryColor.border}`,
             }}
           >
-            {isOutOfStock && <StockBubble since={item.out_of_stock_at} />}
-            {isNew && <NewBubble />}
+            <TopBubbles item={item} isNew={isNew} />
             <p
               className={`line-clamp-2 text-base font-bold leading-snug lg:text-[17px] ${isOutOfStock ? 'line-through opacity-60' : ''}`}
               style={{ color: categoryColor.label }}
@@ -171,8 +180,7 @@ export function ItemCard({
           paddingBottom: '10px',
         }}
       >
-        {isOutOfStock && <StockBubble since={item.out_of_stock_at} />}
-        {isNew && <NewBubble />}
+        <TopBubbles item={item} isNew={isNew} />
         <p
           className={`line-clamp-1 w-full text-sm font-bold leading-tight lg:text-[15px] ${isOutOfStock ? 'line-through opacity-60' : ''}`}
           style={{ color: categoryColor.label }}

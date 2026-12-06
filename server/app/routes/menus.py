@@ -27,6 +27,7 @@ from ..schemas.public import (
 )
 from ..security import get_client_ip, limiter, public_limit
 from ..services.menu_window import MAX_RANGE_DAYS, visible_range
+from ..services.ratings import crowd_favourites
 from ..services.votes import (
     VoteError,
     get_own_vote,
@@ -50,10 +51,15 @@ def _menu_not_found() -> Problem:
     return Problem(404, 'menu_not_found', 'Menu introuvable.')
 
 
-def _category_tree(restaurant: Restaurant, items: list[MenuItem]) -> list[dict]:
+def _category_tree(
+    restaurant: Restaurant, items: list[MenuItem], favourites: dict[int, dict]
+) -> list[dict]:
     by_category: dict[int, list[dict]] = {}
     for item in items:
-        by_category.setdefault(item.category_id, []).append(item.to_dict())
+        view = item.to_dict()
+        if view['dish']:
+            view['dish']['crowd_favourite'] = favourites.get(item.dish_id)
+        by_category.setdefault(item.category_id, []).append(view)
 
     def node(category: MenuCategory) -> dict:
         return {
@@ -80,8 +86,9 @@ def _category_tree(restaurant: Restaurant, items: list[MenuItem]) -> list[dict]:
     return tree
 
 
-def menu_view(menu, member: bool) -> dict:
+def menu_view(menu, member: bool, favourites: dict[int, dict] | None = None) -> dict:
     """The one representation of a menu, with the editors' fields when `member`."""
+    favourites = favourites or {}
     items = list(menu.items)
     served = {item.category_id for item in items}
     substitutes: dict[str, list] = {}
@@ -89,12 +96,18 @@ def menu_view(menu, member: bool) -> dict:
         if substitution.category_id not in served:
             continue
         substitutes.setdefault(str(substitution.category_id), []).append(
-            {'dish': substitution.dish.to_dict(), 'order': substitution.order}
+            {
+                'dish': {
+                    **substitution.dish.to_dict(),
+                    'crowd_favourite': favourites.get(substitution.dish_id),
+                },
+                'order': substitution.order,
+            }
         )
     view = {
         'date': menu.date,
         'chef_note': menu.chef_note,
-        'by_category': _category_tree(menu.restaurant, items),
+        'by_category': _category_tree(menu.restaurant, items, favourites),
         'substitutions': substitutes,
     }
     if member:
@@ -202,7 +215,8 @@ def list_menus(query, org: str, site: str):
         start, end = max(start, window_start), min(end, window_end)
         menus = menus.filter(Menu.status == 'published')
     menus = menus.filter(Menu.date >= start, Menu.date <= end).order_by(Menu.date)
-    return {'items': [menu_view(menu, member) for menu in menus]}
+    favourites = crowd_favourites([restaurant])
+    return {'items': [menu_view(menu, member, favourites) for menu in menus]}
 
 
 @menus_bp.route('/<date:date>', methods=['GET'])
@@ -221,7 +235,7 @@ def get_menu(org: str, site: str, date: datetime.date):
             menu = None
     if menu is None:
         raise _menu_not_found()
-    return menu_view(menu, member)
+    return menu_view(menu, member, crowd_favourites([restaurant]))
 
 
 @menus_bp.route('/<date:date>', methods=['PUT'])

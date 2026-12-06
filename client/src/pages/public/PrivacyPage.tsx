@@ -101,8 +101,10 @@ export function PrivacyPage({
               ni d’un établissement à l’autre.
             </p>
             <p>
-              Les résultats ne sont pas publics : seuls les gestionnaires du restaurant accèdent aux
-              moyennes.
+              Seuls les gestionnaires du restaurant accèdent aux résultats. S&rsquo;ils le
+              choisissent, un badge «&nbsp;Coup de cœur&nbsp;» marque publiquement les plats les
+              plus aimés, d&rsquo;après assez de votes pour qu&rsquo;aucun votant ne soit
+              reconnaissable.
             </p>
             <Basis>
               Base légale : intérêt légitime (recueillir un avis fiable). Ces deux éléments ne sont

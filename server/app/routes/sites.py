@@ -51,7 +51,7 @@ SITE_FIELDS = (
     'name', 'tagline', 'description', 'address_label', 'address_lat', 'address_lon',
     'address_city', 'address_postcode', 'access_info', 'quality_commitments', 'email', 'phone',
     'service_capacity', 'payment_methods', 'pmr_access', 'vote_enabled', 'vote_icon_preset',
-    'menu_days_ahead', 'menu_days_back', 'menu_reminder_hour',
+    'show_crowd_favourites', 'menu_days_ahead', 'menu_days_back', 'menu_reminder_hour',
 )
 # Each one's columns, and the longer side it is stored at.
 MEDIA = {
@@ -103,6 +103,7 @@ def site_view(restaurant: Restaurant, member: bool) -> dict:
     }
     if member:
         view['vote_category_ids'] = restaurant.get_votable_category_ids()
+        view['show_crowd_favourites'] = restaurant.show_crowd_favourites
         view['menu_days_ahead'] = restaurant.menu_days_ahead
         view['menu_days_back'] = restaurant.menu_days_back
         view['menu_reminder_hour'] = restaurant.menu_reminder_hour

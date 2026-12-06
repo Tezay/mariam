@@ -42,6 +42,9 @@ class SiteSchema(PublicSiteSchema):
     vote_category_ids = fields.List(
         fields.Int(), metadata={'description': f'{EDITORS}: the categories a vote names'}
     )
+    show_crowd_favourites = fields.Bool(
+        metadata={'description': f"{EDITORS}: whether the public menus mark the crowd favourites"}
+    )
     menu_days_ahead = fields.Int(
         metadata={'description': f'{EDITORS}: how many days ahead `menu_window` reaches'}
     )
@@ -135,6 +138,7 @@ class SitePatchSchema(Schema):
     )
     vote_enabled = fields.Bool()
     vote_icon_preset = fields.Str(validate=validate.OneOf(VOTE_ICON_PRESETS))
+    show_crowd_favourites = fields.Bool()
     vote_category_ids = fields.List(
         fields.Int(), metadata={'description': "Categories of the site a vote names"}
     )

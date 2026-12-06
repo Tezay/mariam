@@ -46,6 +46,7 @@ function formOf(site: Site): RestaurantFormState {
     voteEnabled: site.vote_enabled,
     voteCategoryIds: site.vote_category_ids ?? [],
     voteIconPreset: site.vote_icon_preset,
+    showCrowdFavourites: site.show_crowd_favourites ?? false,
     menuReminderHour: site.menu_reminder_hour ?? 15,
   };
 }
@@ -85,6 +86,7 @@ export function useSettingsState() {
   const [voteEnabled, setVoteEnabled] = useState(true);
   const [voteCategoryIds, setVoteCategoryIds] = useState<number[]>([]);
   const [voteIconPreset, setVoteIconPreset] = useState(DEFAULT_PRESET_ID);
+  const [showCrowdFavourites, setShowCrowdFavourites] = useState(false);
   const [menuReminderHour, setMenuReminderHour] = useState(15);
   const [calendarSettings, setCalendarSettings] = useState<CalendarSettings | null>(null);
 
@@ -115,6 +117,7 @@ export function useSettingsState() {
     voteEnabled,
     voteCategoryIds,
     voteIconPreset,
+    showCrowdFavourites,
     menuReminderHour,
   };
   const restaurantSnapshot = serializeRestaurantState(restaurantState);
@@ -149,6 +152,7 @@ export function useSettingsState() {
     setVoteEnabled(form.voteEnabled);
     setVoteCategoryIds(form.voteCategoryIds);
     setVoteIconPreset(form.voteIconPreset);
+    setShowCrowdFavourites(form.showCrowdFavourites);
     setMenuReminderHour(form.menuReminderHour);
   }, []);
 
@@ -223,6 +227,7 @@ export function useSettingsState() {
               vote_enabled: voteEnabled,
               vote_category_ids: voteCategoryIds,
               vote_icon_preset: voteIconPreset,
+              show_crowd_favourites: showCrowdFavourites,
               menu_reminder_hour: menuReminderHour,
             })
           );
@@ -275,6 +280,7 @@ export function useSettingsState() {
     voteEnabled,
     voteCategoryIds,
     voteIconPreset,
+    showCrowdFavourites,
     menuReminderHour,
     calendarSettings,
     restaurantSnapshot,
@@ -333,6 +339,8 @@ export function useSettingsState() {
     setVoteCategoryIds,
     voteIconPreset,
     setVoteIconPreset,
+    showCrowdFavourites,
+    setShowCrowdFavourites,
     pmrAccess,
     setPmrAccess,
     calendarSettings,
