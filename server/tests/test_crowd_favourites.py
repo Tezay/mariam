@@ -6,7 +6,15 @@ import pytest
 from app.extensions import db
 from app.models import DishCatalog, Menu, MenuItem, MenuVote, Restaurant
 from app.utils.time import paris_today
-from conftest import auth_headers, get_token, make_category, make_restaurant, make_user, site_path
+from conftest import (
+    FakeRedis,
+    auth_headers,
+    get_token,
+    make_category,
+    make_restaurant,
+    make_user,
+    site_path,
+)
 
 
 @pytest.fixture
@@ -54,6 +62,13 @@ def test_the_three_best_liked_above_their_site_with_enough_votes_are_favourites(
         'Gratin': {'votes': 10, 'liked': 10}, 'Tarte': {'votes': 10, 'liked': 9},
         'Riz': {'votes': 10, 'liked': 8}, 'Flan': None, 'Purée': None, 'Salade': None,
     }
+
+
+def test_a_cached_reading_marks_the_same_dishes(client, site, monkeypatch):
+    monkeypatch.setattr('app.services.ratings.get_redis', lambda store=FakeRedis(): store)
+    first = _favourites(client, site)
+
+    assert _favourites(client, site) == first
 
 
 def test_only_the_last_six_months_count(client, site):

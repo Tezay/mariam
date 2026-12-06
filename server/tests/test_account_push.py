@@ -5,11 +5,11 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from app.extensions import db
-from app.models import AccountPushSubscription, Restaurant, User
+from app.models import AccountPushSubscription, Organization, Restaurant, SiteMembership, User
 from app.models.push_subscription import endpoint_fingerprint
 from app.services import account_push, notification_service
 from app.utils.time import paris_now
-from conftest import FakeRedis, auth_headers, get_token, make_restaurant, make_user
+from conftest import TEST_ORG_SLUG, FakeRedis, auth_headers, get_token, make_restaurant, make_user
 
 FCM = 'https://fcm.googleapis.com/fcm/send/staff:APA91b'
 OTHER = 'https://updates.push.services.mozilla.com/wpush/v2/gAAAAA'
@@ -151,15 +151,33 @@ class TestJob:
         assert query['date'] == [paris_now().date().isoformat()]
         assert query['alert'] == [f'menu_unpublished:{paris_now().date()}']
 
+    def test_the_notification_opens_its_site_in_its_own_organization(self, app, client, pushed):
+        _, user = _team_with_a_browser(app, client, notify_menu_unpublished=True)
+        other = Organization(name='Autre', slug='autre')
+        db.session.add(other)
+        db.session.flush()
+        twin = Restaurant(
+            name='RU Test', code='RU_TWIN', slug='ru-test', organization_id=other.id,
+            is_active=True, service_days=[],
+        )
+        db.session.add(twin)
+        db.session.flush()
+        db.session.add(SiteMembership(user_id=user.id, restaurant_id=twin.id, role='editor'))
+        db.session.commit()
+
+        account_push.send_alerts()
+
+        assert urlparse(pushed[0][1]['url']).path == f'/admin/{TEST_ORG_SLUG}/ru-test/calendar'
+
     @pytest.mark.parametrize('key, sites, page', [
         ('traffic_drop:2026-12-01', ['nord'], '/admin/crous/nord/stats'),
         ('holiday:2026-12-25', [], '/admin'),
         ('site_inactive:2026-12-02', ['nord', 'sud'], '/admin'),
     ])
     def test_each_notification_opens_its_page(self, key, sites, page):
-        alert = {'key': key, 'sites': [{'slug': slug} for slug in sites]}
+        alert = {'key': key, 'sites': [{'slug': slug, 'org': 'crous'} for slug in sites]}
 
-        assert account_push._site_page(alert, {'nord': 'crous', 'sud': 'crous'}) == page
+        assert account_push._site_page(alert) == page
 
     def test_a_switched_off_alert_stays_silent(self, app, client, pushed):
         _team_with_a_browser(app, client)

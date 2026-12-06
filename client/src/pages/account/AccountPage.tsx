@@ -1,25 +1,14 @@
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Account } from '@/lib/api/user';
 import { LANDING_PATH, installPath, placeGroups, sitePath } from '@/lib/dashboard-routes';
 import { roleLabel } from '@/lib/roles';
-import {
-  APP_ENVIRONMENT,
-  APP_VERSION,
-  DOCUMENT_URLS,
-  OPERATOR_NAME,
-  SUPPORT_EMAIL,
-} from '@/lib/runtime-config';
+import { APP_ENVIRONMENT, APP_VERSION, DOCUMENT_URLS } from '@/lib/runtime-config';
 import { getApiErrorMessage } from '@/lib/api/errors';
-import { userApi, type NotifPreferences } from '@/lib/api/user';
+import { userApi } from '@/lib/api/user';
 import { publicApi } from '@/lib/api/public';
-import {
-  DigestPreferences,
-  PushPreferences,
-  type SaveState,
-} from '@/features/notifications/NotificationPreferences';
-import { DevicePush } from '@/features/notifications/DevicePush';
+import { NotificationSection } from '@/features/notifications/NotificationSection';
 import { notify } from '@/lib/toast';
 import { nowInstant } from '@/lib/date-utils';
 import { usePwaInstall } from '@/contexts/PwaInstallContext';
@@ -54,10 +43,10 @@ import {
   Pencil,
   Server,
   Smartphone,
-  ShieldCheck,
   Wrench,
 } from 'lucide-react';
 import { PasskeyManager } from '@/components/PasskeyManager';
+import { PrivacyDialog } from '@/pages/account/PrivacyDialog';
 import { ProfileDialog } from '@/pages/account/ProfileDialog';
 import { SecurityLock } from '@/features/security/SecurityLock';
 import { TotpManager } from '@/components/TotpManager';
@@ -67,64 +56,6 @@ import {
 } from '@simplewebauthn/browser';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { Page } from '@/components/layout/Page';
-
-function NotificationSection() {
-  const { user } = useAuth();
-  const scopes = [
-    ...(user?.sites.length ? ['site' as const] : []),
-    ...(user?.organizations.length ? ['org' as const] : []),
-  ];
-  const [prefs, setPrefs] = useState<NotifPreferences | null>(null);
-  const [saveState, setSaveState] = useState<SaveState>(null);
-  const [pushOn, setPushOn] = useState(false);
-
-  useEffect(() => {
-    userApi
-      .getNotifPreferences()
-      .then(setPrefs)
-      .catch(() => setPrefs(null));
-  }, []);
-
-  if (!prefs) return null;
-
-  // Saved on change, so each row says so itself: there is no save bar here.
-  const save = async (patch: Partial<NotifPreferences>) => {
-    const key = Object.keys(patch)[0] as keyof NotifPreferences;
-    setPrefs({ ...prefs, ...patch });
-    setSaveState({ key, state: 'saving' });
-    try {
-      await userApi.updateNotifPreferences(patch);
-      setSaveState({ key, state: 'saved' });
-      setTimeout(() => setSaveState((current) => (current?.key === key ? null : current)), 2000);
-    } catch {
-      setPrefs(prefs);
-      setSaveState(null);
-      notify.error("La préférence n'a pas pu être enregistrée");
-    }
-  };
-
-  return (
-    <section id="notifications" className="scroll-mt-4 space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
-      <div className="rounded-xl border border-border bg-card p-4">
-        <DevicePush onDevicesChange={(count) => setPushOn(count > 0)} />
-      </div>
-      <div className="rounded-xl border border-border bg-card p-4">
-        <PushPreferences
-          prefs={prefs}
-          scopes={scopes}
-          saveState={saveState}
-          onChange={save}
-          pushOn={pushOn}
-        />
-      </div>
-      <h2 className="pt-3 text-sm font-semibold text-foreground">Adresse e-mail</h2>
-      <div className="rounded-xl border border-border bg-card p-4">
-        <DigestPreferences prefs={prefs} saveState={saveState} onChange={save} />
-      </div>
-    </section>
-  );
-}
 
 function AppInstallSection() {
   const { user } = useAuth();
@@ -193,149 +124,11 @@ function TourSection() {
 
 type VerificationMethod = 'totp' | 'passkey';
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-1.5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
 function placeLabels(account: Account): string[] {
   return placeGroups(account).flatMap((group) => [
     ...(group.supervised ? [`${group.organization.name} · Supervision`] : []),
     ...group.sites.map((site) => `${site.name} · ${roleLabel(site.role)}`),
   ]);
-}
-
-function PrivacyDialog({ tenant }: { tenant?: string | null }) {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-          Vos données et confidentialité
-        </button>
-      </DialogTrigger>
-      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Vos données</DialogTitle>
-          <DialogDescription>
-            Données traitées dans le cadre de votre compte, durées de conservation et destinataires.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1 text-sm leading-relaxed text-muted-foreground">
-          <Block title="Finalités">
-            <p>
-              Ces données permettent de vous donner accès à l’outil, d’attribuer les publications à
-              leur auteur, de sécuriser le service et de vous prévenir de l’échéance de l’abonnement
-              des sites que vous administrez.
-            </p>
-          </Block>
-
-          <Block title="Données du compte">
-            <p>
-              Email, nom, rôle, site ou organisation de rattachement, dates d’activation et de
-              dernière connexion.
-            </p>
-          </Block>
-
-          <Block title="Journal d’activité">
-            <p>
-              Chaque action effectuée sur le service est enregistrée avec sa date, votre adresse IP
-              et votre navigateur. Ce journal est conservé 6 mois, puis supprimé automatiquement.
-            </p>
-          </Block>
-
-          <Block title="Fin d’accès">
-            <p>
-              Lorsque votre établissement ferme votre compte, ses données sont supprimées, puis
-              disparaissent des sauvegardes 30 jours plus tard. Les entrées de journal déjà écrites
-              suivent leur propre durée de six mois.
-            </p>
-          </Block>
-
-          <Block title="Responsable du traitement">
-            <p>
-              {tenant ?? 'Votre établissement'} décide qui dispose d’un compte et pour quelles
-              missions, et reste responsable du traitement de ces données. Toute demande d’accès, de
-              rectification ou de suppression lui revient. {OPERATOR_NAME || 'L’éditeur du service'}{' '}
-              intervient comme sous-traitant et agit sur ses instructions.
-            </p>
-          </Block>
-
-          <Block title="Sous-traitants ultérieurs">
-            <p>
-              La liste des sous-traitants ultérieurs (hébergement, stockage, envoi des e-mails,
-              acheminement des connexions), leur localisation et leurs garanties{' '}
-              {DOCUMENT_URLS.dpa ? (
-                <>
-                  figurent dans l’
-                  <a
-                    className="text-primary underline"
-                    href={DOCUMENT_URLS.dpa}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    accord de sous-traitance
-                  </a>
-                  .
-                </>
-              ) : (
-                'sont communiquées à votre établissement sur demande.'
-              )}
-            </p>
-          </Block>
-
-          <Block title="Mesures de sécurité">
-            <ul className="ml-4 list-disc space-y-1">
-              <li>Connexions chiffrées (TLS).</li>
-              <li>Double authentification disponible, par application ou par passkey.</li>
-              <li>
-                Les mots de passe ne sont jamais conservés en clair et les secrets de double
-                authentification sont chiffrés en base.
-              </li>
-              <li>
-                Sauvegardes quotidiennes de la base de données, chiffrées et conservées 30 jours.
-              </li>
-            </ul>
-          </Block>
-
-          <div className="space-y-2 border-t border-border pt-4">
-            <p>
-              {SUPPORT_EMAIL && (
-                <>
-                  Pour toute question sur le service ou sur ce traitement, écrivez à{' '}
-                  <a className="text-primary underline" href={`mailto:${SUPPORT_EMAIL}`}>
-                    {SUPPORT_EMAIL}
-                  </a>
-                  .{' '}
-                </>
-              )}
-              Les demandes portant sur vos droits doivent être adressées à{' '}
-              {tenant ?? 'votre établissement'}.
-            </p>
-            <p>
-              Les visiteurs des pages de menu relèvent d’un traitement distinct, décrit dans la{' '}
-              <a
-                className="text-primary underline"
-                href="/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                notice de confidentialité publique
-              </a>
-              .
-            </p>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 function AboutDialog({ places }: { places: string[] }) {

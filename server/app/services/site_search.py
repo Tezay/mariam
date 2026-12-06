@@ -98,8 +98,7 @@ def search_query(filters: dict, today: date):
     if filters.get('site'):
         pairs = [tuple(key.split('/')) for key in filters['site']]
         query = query.filter(db.tuple_(Organization.slug, Restaurant.slug).in_(pairs))
-    # Several choices within a facet widen the search; services narrow it, as
-    # a student needing wifi and a microwave needs both.
+    # Several choices within a facet widen the search; services narrow it.
     if filters.get('formula'):
         query = query.filter(db.cast(Restaurant.formulas, JSONB).op('?|')(array(filters['formula'])))
     if filters.get('payment'):

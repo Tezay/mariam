@@ -3,7 +3,7 @@ import logging
 from urllib.parse import quote
 
 from ..extensions import db
-from ..models import AccountPushSubscription, Organization, Restaurant, User
+from ..models import AccountPushSubscription, User
 from ..utils.time import paris_now
 from .access import accessible_restaurant_ids
 from .alerts import live_alerts
@@ -23,19 +23,19 @@ MENU_RULES = {'menu_unpublished', 'service_active', 'menu_tomorrow'}
 STATS_RULES = {'traffic_drop', 'low_satisfaction', 'vote_anomaly'}
 
 
-def _site_page(alert: dict, orgs: dict[str, str]) -> str:
+def _site_page(alert: dict) -> str:
     rule, _, day = alert['key'].partition(':')
     if len(alert['sites']) != 1:
         return '/admin'
-    site = alert['sites'][0]['slug']
-    base = f'/admin/{orgs[site]}/{site}'
+    site = alert['sites'][0]
+    base = f"/admin/{site['org']}/{site['slug']}"
     if rule in MENU_RULES:
         return f'{base}/calendar?date={day}'
     return f'{base}/stats' if rule in STATS_RULES else base
 
 
-def _payload(alert: dict, orgs: dict[str, str]) -> dict:
-    page = _site_page(alert, orgs)
+def _payload(alert: dict) -> dict:
+    page = _site_page(alert)
     separator = '&' if '?' in page else '?'
     return {
         'title': alert['title'],
@@ -43,16 +43,6 @@ def _payload(alert: dict, orgs: dict[str, str]) -> dict:
         'url': f'{page}{separator}alert={quote(alert["key"], safe="")}',
         'tag': alert['key'].replace(':', '_'),
     }
-
-
-def _org_slugs(site_ids: list[int]) -> dict[str, str]:
-    rows = (
-        db.session.query(Restaurant.slug, Organization.slug)
-        .join(Organization, Organization.id == Restaurant.organization_id)
-        .filter(Restaurant.id.in_(site_ids))
-        .all()
-    )
-    return dict(rows)
 
 
 def send_alerts() -> int:
@@ -80,9 +70,8 @@ def send_alerts() -> int:
         ]
         if not fresh:
             continue
-        orgs = _org_slugs(site_ids)
         for alert in fresh:
-            payload = _payload(alert, orgs)
+            payload = _payload(alert)
             for device in list(user.push_devices):
                 if send_push_notification(device.subscription_info(), payload):
                     device.last_notified_at = paris_now()

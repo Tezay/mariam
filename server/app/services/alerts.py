@@ -81,7 +81,7 @@ def _entry(key: str, severity: str, single: str, plural: str, findings: list[Fin
     if not findings:
         return []
     names = [finding.site_name for finding in findings]
-    slugs = {site.id: site.slug for site in context.sites}
+    sites = {site.id: site for site in context.sites}
     grouped = context.multi
     return [{
         'key': key,
@@ -92,7 +92,12 @@ def _entry(key: str, severity: str, single: str, plural: str, findings: list[Fin
         ),
         'body': ', '.join(names) if grouped else findings[0].detail,
         'sites': [
-            {'slug': slugs[finding.site_id], 'name': finding.site_name} for finding in findings
+            {
+                'slug': sites[finding.site_id].slug,
+                'name': finding.site_name,
+                'org': sites[finding.site_id].organization.slug,
+            }
+            for finding in findings
         ],
     }]
 

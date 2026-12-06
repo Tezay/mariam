@@ -1,4 +1,5 @@
 """How students' ratings read, for a menu or for a dish."""
+import json
 from collections.abc import Iterable, Mapping
 from datetime import date, timedelta
 
@@ -7,6 +8,7 @@ from flask import current_app
 from ..extensions import db
 from ..models import MenuVote, Restaurant, menu_vote_dishes
 from ..utils.time import paris_today
+from .redis_client import get_redis
 
 LIKED_RATING = 2
 # A dish's share is drawn towards its site's by this many votes' worth, so that
@@ -15,6 +17,7 @@ PRIOR_VOTES = 5
 WATCH_GAP = 0.15
 FAVOURITE_DAYS = 182
 FAVOURITES_PER_SITE = 3
+FAVOURITES_CACHE_SECONDS = 3600
 RELIABILITIES = ('indicative', 'first_signal', 'solid')
 THRESHOLDS = (
     ('RATINGS_WATCH_VOTES', 5),
@@ -82,9 +85,25 @@ def crowd_favourites(sites: Iterable[Restaurant]) -> dict[int, dict]:
     """Votes and likes of each site's best liked dishes, above its own share, by dish id,
     on the sites that show them.
     """
-    site_ids = [site.id for site in sites if site.show_crowd_favourites]
+    site_ids = sorted(site.id for site in sites if site.show_crowd_favourites)
     if not site_ids:
         return {}
+    redis = get_redis()
+    if redis is None:
+        return _crowd_favourites(site_ids)
+    key = f"mariam:favourites:{paris_today()}:{','.join(map(str, site_ids))}"
+    try:
+        hit = redis.get(key)
+        if hit:
+            return {int(dish_id): reading for dish_id, reading in json.loads(hit).items()}
+        favourites = _crowd_favourites(site_ids)
+        redis.set(key, json.dumps(favourites), ex=FAVOURITES_CACHE_SECONDS)
+    except Exception:
+        return _crowd_favourites(site_ids)
+    return favourites
+
+
+def _crowd_favourites(site_ids: list[int]) -> dict[int, dict]:
     start = paris_today() - timedelta(days=FAVOURITE_DAYS)
     baselines = site_shares(site_ids, start)
     rows = (
