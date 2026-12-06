@@ -463,7 +463,6 @@ def _start_scheduler(app):
 
         scheduler = BackgroundScheduler(daemon=True, timezone='Europe/Paris')
 
-        # Push needs VAPID keys; the other jobs run regardless.
         if os.environ.get('VAPID_PRIVATE_KEY'):
             from .services.notification_service import check_and_send_notifications
             scheduler.add_job(

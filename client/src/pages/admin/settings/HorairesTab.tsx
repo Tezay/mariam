@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { DAY_NAMES } from './settings-shared';
 import type { SettingsState } from './useSettingsState';
 
-// Kept in step with REMINDER_HOURS in server/app/services/menu_window.py.
+// Kept in step with REMINDER_HOURS in server/app/services/menu_window.py (test_site_settings.py).
 const REMINDER_HOURS = Array.from({ length: 9 }, (_, index) => index + 12);
 
 export function HorairesTab({ state }: { state: SettingsState }) {

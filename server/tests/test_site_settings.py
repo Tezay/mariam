@@ -9,10 +9,12 @@ from app.data.site_profile import FORMULAS, LINK_KINDS, PAYMENT_METHODS, SERVICE
 from app.extensions import db
 from app.models import MenuCategory, Restaurant
 from app.models.taxonomy import DietaryTag, DietaryTagCategory
+from app.services.menu_window import REMINDER_HOURS
 from conftest import auth_headers, get_token, make_category, make_restaurant, make_user, site_path
 
 CATEGORY_COLORS = Path(__file__).resolve().parents[2] / 'client/src/lib/category-colors.ts'
 SITE_PROFILE = Path(__file__).resolve().parents[2] / 'client/src/lib/site-profile.ts'
+HOURS_TAB = SITE_PROFILE.parents[1] / 'pages/admin/settings/HorairesTab.tsx'
 LINK_LOGOS = Path(__file__).resolve().parents[2] / 'client/public/links'
 SVG = '{http://www.w3.org/2000/svg}'
 LOGO_ELEMENTS = {'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'polygon', 'polyline', 'line'}
@@ -277,6 +279,16 @@ def _client_ids(name: str) -> tuple[str, ...]:
 ])
 def test_the_client_offers_the_same_choices(name, server):
     assert _client_ids(name) == server
+
+
+@pytest.mark.skipif(not HOURS_TAB.exists(), reason='the client sources are not mounted here')
+def test_the_client_offers_the_same_reminder_hours():
+    length, start = re.search(
+        r'REMINDER_HOURS = Array\.from\(\{ length: (\d+) \}, \(_, index\) => index \+ (\d+)\)',
+        HOURS_TAB.read_text(),
+    ).groups()
+
+    assert range(int(start), int(start) + int(length)) == REMINDER_HOURS
 
 
 @pytest.mark.skipif(not SITE_PROFILE.exists(), reason='the client sources are not mounted here')

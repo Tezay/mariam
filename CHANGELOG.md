@@ -16,43 +16,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A setup guide in the sidebar**: the steps left to set up a site, in order, each ticked as soon as it is done.
 - **ctrl+K opens a command palette**: a dish, a piece of news, a closure or a day, and the usual actions, the next menu first.
 - **The calendar counts this week's days without a published menu**, and leads to the closures.
-- **A printable poster brings students to the site's page**: an A4 sheet or an A5 table tent, its QR scans counted apart.
-- **The catalogue filters dishes rated, without a photo or not served for a while**, and sorts them by votes, liking and last service.
-- **A dish's page lists its last ten services.**
+- **A printable poster brings students to the site's page**: an A4 sheet or an A5 table tent, its QR scans counted apart. The API reads `PUBLIC_URL` for the address it prints.
+- **The catalogue filters dishes rated, without a photo or not served for a while**, and sorts them by votes, liking and last service; a dish's page lists its last ten services.
 - **`RATINGS_WATCH_VOTES`, `RATINGS_FIRST_SIGNAL_VOTES` and `RATINGS_SOLID_VOTES`** set the votes a dish needs to be watched, a first signal, solid.
-- **The team receives its alerts as notifications**, from 8:00 to 21:00, on the browsers it turns them on; each new browser is offered to.
-- **Each site chooses the hour of the reminder of tomorrow's menu**, 15:00 by default.
-- **The bell counts the alerts not yet seen**, on every device of the account, then keeps their number in grey.
+- **The team receives its alerts as notifications**, from 8:00 to 21:00, on the browsers it turns them on; the switches of « Mon compte » choose which, the bell and the weekly email keep showing them all.
+- **The bell counts the alerts not yet seen**, on every device of the account.
 - **A dish that runs out records when**: « Épuisé à 12:40 » for the team, « Épuisé depuis 12:40 » on the site's page.
 - **Empty pages, the 404 and the 403 show a drawing and the next step**; a search that finds nothing offers to create the dish.
-- **The home page searches every restaurant**, typos forgiven, and lists every organization; the most visited first.
-- **« Autour de moi » sorts restaurants by distance**, from a position rounded to about a kilometre, never stored.
-- **An organization's page shows its sites now**: open, full or closing soon, what they offer and serve, on a map.
-- **Each site states its formulas**: restaurant, cafétéria, brasserie, point de vente rapide, épicerie, food truck.
-- **`GET /v1/sites` searches and filters every site**; `GET /v1/orgs/{org}/overview` and `/news` sum up an organization.
-- **Search finds dishes too**: where and when a dish is served in the menus published for the next 30 days.
-- **« Mes restaurants » keeps a visitor's favourite sites** on the device, with their state and today's dishes.
+- **The home page searches every restaurant and dish**, typos forgiven, and lists every organization; « Autour de moi » sorts by distance from a position rounded to about a kilometre, never stored.
 - **A site's page searches restaurants and dishes**, in its organization or everywhere.
+- **« Mes restaurants » keeps a visitor's favourite sites** on the device, with their state and today's dishes.
+- **Each site states its formulas**: restaurant, cafétéria, brasserie, point de vente rapide, épicerie, food truck.
 - **An unpublished menu says it is coming** and offers to send it as soon as it is out.
-- **`GET /v1/servings` finds where and when a dish is served**; `GET /v1/sites` takes favourites as `site=org/site`.
-- **« Coup de cœur » marks a site's three best liked dishes**.
-- **Two-step voting: meal then dish**, with daily prompts, local rating streaks and an off-screen reminder.
+- **« Coup de cœur » marks a site's three best liked dishes** on its page, screen and dish search; on for new sites, off for existing ones.
+- **`GET /v1/sites` searches and filters every site**, favourites as `site=org/site`; `GET /v1/servings` finds where and when a dish is served over the next 30 days; `GET /v1/orgs/{org}/overview` and `/news` sum up an organization.
 
 ### Changed
 
+- **Voting asks about the meal, then the dish**, with daily prompts, a series of meals rated kept on the device and an off-screen reminder.
+- **Votes read as the share that liked, not as a mean out of 3**; every dish voted on shows its figure and how far it can be trusted, drawn towards its site's share while votes are few.
+- **The satisfaction tab becomes "Avis"**: bars by week past a month, the dishes to watch, the poster to collect more.
+- **An organization's page shows each site's state**: open, full or closing soon, what it offers and serves, on a map.
+- **Each site chooses when tomorrow's menu reminder starts**, 15:00 by default, where it was 16:00 for all.
 - **On a phone, « Plus » replaces the side menu**; a top bar button switches between places.
 - **The sidebar groups its pages under Menus and Étudiants**; Réglages gathers settings, team, subscription and activity log.
-- **The site's settings have one page per section**; the old addresses lead to them.
-- **The save bar of the settings stays in view** while the page scrolls.
-- **The first guided tour presents the setup guide and the search.**
-- **Votes read as the share that liked, not as a mean out of 3**; a dish with few votes stays near its site's share.
-- **Every dish voted on shows its figure, with how far it can be trusted**, where those under five votes were hidden.
-- **The satisfaction tab becomes "Avis"**: bars by week past a month, the dishes to watch, the poster to collect more.
-- **The API also reads `PUBLIC_URL`**, for the address the poster prints.
-- **Tomorrow's menu alert starts at the site's reminder hour**, no longer at 16:00 for all.
-- **The bell and the weekly email show every alert**: the switches of « Mon compte » choose those that also arrive as notifications.
-- **Pages open with their main action**; the title stays in the top bar.
-- **Pages load with their outline** where a spinner turned.
+- **The site's settings have one page per section**, their save bar always in view; the old addresses lead to them.
+- **Pages open with their main action and load with their outline**; the title stays in the top bar.
 - **`GET /v1/orgs` counts each organization's sites, cities and sites serving now.**
 - **The first of the month reads « 1er »**; « Adresse e-mail », « tableau de bord », « Journal d'activité » throughout.
 
