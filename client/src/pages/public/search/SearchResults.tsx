@@ -8,7 +8,7 @@ import type { MapTiles } from '@/lib/runtime-config';
 import { cn } from '@/lib/utils';
 import { SortSelect } from './FilterBar';
 import { siteKey } from './result-view';
-import { pageParams } from './search-params';
+import { facetsChosen, pageParams } from './search-params';
 import { SiteResultCard } from './SiteResultCard';
 import { SitesMap } from './SitesMap';
 import type { SearchState } from './use-search-state';
@@ -83,13 +83,16 @@ export function SearchResults({
   } else if (search.total === 0 && quietWhenEmpty) {
     list = null;
   } else if (search.total === 0) {
+    const facets = facetsChosen(filters);
     list = (
       <Message
         illustration={<SearchIllustration className="w-36" />}
         title={
-          filters.q
-            ? `Aucun restaurant ni plat ne correspond à «\u00a0${filters.q}\u00a0»`
-            : 'Aucun restaurant ne correspond à ces filtres'
+          !filters.q
+            ? 'Aucun restaurant ne correspond à ces filtres'
+            : facets
+              ? `Aucun restaurant ne correspond à «\u00a0${filters.q}\u00a0» avec ces filtres`
+              : `Aucun restaurant ni plat ne correspond à «\u00a0${filters.q}\u00a0»`
         }
       >
         <div className="flex flex-wrap justify-center gap-2">
@@ -102,7 +105,7 @@ export function SearchResults({
             )}
           >
             <X aria-hidden className="h-4 w-4" />
-            Effacer les filtres
+            {!filters.q ? 'Effacer les filtres' : facets ? 'Tout effacer' : 'Effacer la recherche'}
           </button>
           {everywhere && (
             <Link

@@ -7,7 +7,7 @@ import { PublicFooter } from './PublicFooter';
 import { PublicQueryProvider } from './PublicQueryProvider';
 import { revalidateOnNewPath } from './revalidate';
 import { FilterBar } from './search/FilterBar';
-import { apiQuery, isFiltered, readFilters } from './search/search-params';
+import { apiQuery, facetsChosen, isFiltered, readFilters } from './search/search-params';
 import { SearchField } from './search/SearchField';
 import { DishResults } from './search/DishResults';
 import { SearchResults } from './search/SearchResults';
@@ -107,7 +107,7 @@ function OrgCard({ org }: { org: OrgSummary }) {
 function Home({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
   const { organizations, popular, first, tiles } = loaderData;
   const state = useSearchState({ first, perPage: PAGE_SIZE, always: false });
-  const servings = useServings(state.filters.q);
+  const servings = useServings(facetsChosen(state.filters) ? '' : state.filters.q);
   const covers = popular.flatMap((site) => (site.cover_url ? [site.cover_url] : [])).slice(0, 6);
 
   return (

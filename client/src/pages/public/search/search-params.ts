@@ -48,15 +48,19 @@ export function readFilters(params: URLSearchParams): SearchFilters {
   };
 }
 
-export function isFiltered(filters: SearchFilters): boolean {
+/** Choices that narrow the restaurants only, not the dishes. */
+export function facetsChosen(filters: SearchFilters): boolean {
   return (
-    filters.q !== '' ||
     filters.formula.length > 0 ||
     filters.payment.length > 0 ||
     filters.service.length > 0 ||
     filters.pmr ||
     filters.openNow
   );
+}
+
+export function isFiltered(filters: SearchFilters): boolean {
+  return filters.q !== '' || facetsChosen(filters);
 }
 
 /** The page's address: what a shared link must reproduce, so never the visitor's position. */
