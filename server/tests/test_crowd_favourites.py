@@ -16,7 +16,6 @@ def site(app):
     """
     rid = make_restaurant(app)
     restaurant = db.session.get(Restaurant, rid)
-    restaurant.show_crowd_favourites = True
     category = make_category(app, restaurant_id=rid)
     dishes = {
         name: DishCatalog(restaurant_id=rid, category_id=category, name=name)
@@ -66,7 +65,7 @@ def test_only_the_last_six_months_count(client, site):
     assert set(_favourites(client, site).values()) == {None}
 
 
-def test_a_site_shows_none_unless_it_chose_to(client, site):
+def test_a_site_that_turned_them_off_shows_none(client, site):
     db.session.get(Restaurant, site).show_crowd_favourites = False
     db.session.commit()
 
@@ -79,12 +78,13 @@ def test_the_dish_search_marks_them_too(client, site):
     assert items[0]['dish']['crowd_favourite'] == {'votes': 10, 'liked': 10}
 
 
-def test_an_admin_chooses_to_show_them(app, client):
+def test_a_new_site_shows_them_until_its_admin_turns_them_off(app, client):
     rid = make_restaurant(app)
     make_user(app, email='admin@mariam.app', role='admin', restaurant_id=rid)
     headers = auth_headers(get_token(client, email='admin@mariam.app'))
+    assert client.get(site_path(rid), headers=headers).get_json()['show_crowd_favourites'] is True
 
-    res = client.patch(site_path(rid), json={'show_crowd_favourites': True}, headers=headers)
+    res = client.patch(site_path(rid), json={'show_crowd_favourites': False}, headers=headers)
 
-    assert res.get_json()['show_crowd_favourites'] is True
+    assert res.get_json()['show_crowd_favourites'] is False
     assert 'show_crowd_favourites' not in client.get(site_path(rid)).get_json()

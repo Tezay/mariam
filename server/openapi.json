@@ -13731,10 +13731,19 @@
           },
           "voting_open": {
             "type": "boolean"
+          },
+          "service_days": {
+            "type": "array",
+            "description": "Days the site published a menu, up to today, latest first",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
           }
         },
         "required": [
           "dish_groups",
+          "service_days",
           "vote",
           "voting_open"
         ],

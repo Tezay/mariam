@@ -90,7 +90,7 @@ class Restaurant(db.Model):
         db.String(20), nullable=False, default='thumbs', server_default='thumbs'
     )
     show_crowd_favourites = db.Column(
-        db.Boolean, nullable=False, default=False, server_default='false'
+        db.Boolean, nullable=False, default=True, server_default='true'
     )
     tags_customized = db.Column(db.Boolean, default=False, server_default='false')
     

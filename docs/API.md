@@ -358,7 +358,7 @@ campus behind a single address rather than for one visitor.
 | `GET` | `/v1/orgs/{org}/sites/{site}/menus/{date}` | The published menu of a day |
 | `GET` | `/v1/orgs/{org}/sites/{site}/news` | Published news, six at most (`sort`, `from`, `to`, `visibility` = `tv` or `mobile`, `page`, `per_page`); `{news_id}` for one |
 | `GET` | `/v1/orgs/{org}/sites/{site}/closures` | Exceptional closures under way or to come |
-| `GET` | `/v1/orgs/{org}/sites/{site}/menus/{date}/vote` | What the device in `Device-Id` may rate today, and its own vote |
+| `GET` | `/v1/orgs/{org}/sites/{site}/menus/{date}/vote` | What the device in `Device-Id` may rate today, its own vote, and while the vote is open the site's last 100 days with a published menu (`service_days`), from which the page draws the visitor's series |
 | `PUT` | `/v1/orgs/{org}/sites/{site}/menus/{date}/vote` | Rate today's meal: `rating` 1-3, optional `dish_ids` and `fingerprint`; `201` for the first vote, `200` for a change |
 | `POST` | `/v1/devices` | A signed device token, for `Device-Id` |
 | `POST` | `/v1/orgs/{org}/page-views` | Count one view of a public page (`page_kind`, and `site` for a site's page); always `204` |
@@ -374,8 +374,8 @@ most one dish per votable category, chosen by the site in its settings
 (`vote_enabled`, `vote_category_ids`); unset, the first subcategory of the
 highlighted category applies. A caller only ever sees its own vote. The one
 aggregate made public is a dish's `crowd_favourite` (`votes`, `liked`), in the
-public menus and `/v1/servings`, on a site that turns `show_crowd_favourites`
-on: its three dishes liked most over 182 days, among those named by at least
+public menus and `/v1/servings`, on a site with `show_crowd_favourites` on (a
+new site's default): its three dishes liked most over 182 days, among those named by at least
 `RATINGS_FIRST_SIGNAL_VOTES` votes and above the site's own share; `null`
 otherwise. The window opens with the day's
 service hours and closes at midnight: a meal is rated once served, and a day

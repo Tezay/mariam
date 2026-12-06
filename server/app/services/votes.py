@@ -36,6 +36,7 @@ _TOKEN_PREFIX = 'did1'
 _TOKEN_BODY_CHARS = 64
 _SIGNATURE_CHARS = 16
 _FINGERPRINT_TTL = 48 * 3600
+SERVICE_DAYS_SHOWN = 100
 
 
 class VoteError(Exception):
@@ -98,6 +99,21 @@ def voting_open(restaurant) -> bool:
     if hours is None or not hours.open_time:
         return False
     return moment.strftime('%H:%M') >= hours.open_time
+
+
+def recent_service_days(restaurant_id: int) -> list[date]:
+    rows = (
+        db.session.query(Menu.date)
+        .filter(
+            Menu.restaurant_id == restaurant_id,
+            Menu.status == 'published',
+            Menu.date <= paris_today(),
+        )
+        .order_by(Menu.date.desc())
+        .limit(SERVICE_DAYS_SHOWN)
+        .all()
+    )
+    return [day for (day,) in rows]
 
 
 def published_menu_today(restaurant_id: int) -> Menu | None:

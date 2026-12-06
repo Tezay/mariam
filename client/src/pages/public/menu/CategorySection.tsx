@@ -1,7 +1,7 @@
 import type { DisplayCategory, MenuItemData, CategorySubstitutionData } from '../menu-types';
-import { getCategoryColor } from '@/lib/category-colors';
 import { StandardCategory } from './StandardCategory';
 import { HighlightedCategory } from './HighlightedCategory';
+import { colorOf, menuColors } from './menu-colors';
 
 interface CategorySectionProps {
   categories: DisplayCategory[];
@@ -10,7 +10,7 @@ interface CategorySectionProps {
 }
 
 export function CategorySection({ categories, onItemTap, substitutions }: CategorySectionProps) {
-  let standardColorIndex = 0;
+  const colors = menuColors(categories);
 
   return (
     <div className="flex flex-col gap-6 py-4">
@@ -20,29 +20,22 @@ export function CategorySection({ categories, onItemTap, substitutions }: Catego
         if (!hasItems && !hasSubs) return null;
 
         if (category.is_highlighted || (category.subcategories?.length ?? 0) > 0) {
-          const result = (
+          return (
             <HighlightedCategory
               key={category.id}
               category={category}
               onItemTap={onItemTap}
-              subColorBaseIndex={standardColorIndex}
+              colors={colors}
               substitutions={substitutions}
             />
           );
-          // Its standard subcategories take palette colours too.
-          const nonHighlightSubs = (category.subcategories ?? []).filter((s) => !s.is_highlighted);
-          standardColorIndex += nonHighlightSubs.length;
-          return result;
         }
-
-        const color = getCategoryColor(category.color_key, standardColorIndex);
-        standardColorIndex += 1;
 
         return (
           <StandardCategory
             key={category.id}
             category={category}
-            color={color}
+            color={colorOf(colors, category)}
             onItemTap={onItemTap}
             substitutions={substitutions}
           />

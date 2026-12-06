@@ -374,3 +374,7 @@ class VoteStateSchema(Schema):
     vote = fields.Nested(VoteSchema, allow_none=True, required=True)
     dish_groups = fields.List(fields.Nested(DishGroupSchema), required=True)
     voting_open = fields.Bool(required=True)
+    service_days = fields.List(
+        fields.Date(), required=True,
+        metadata={'description': "Days the site published a menu, up to today, latest first"},
+    )

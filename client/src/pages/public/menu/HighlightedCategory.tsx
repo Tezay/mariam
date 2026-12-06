@@ -1,14 +1,15 @@
 import type { DisplayCategory, MenuItemData, CategorySubstitutionData } from '../menu-types';
-import { getCategoryColor } from '@/lib/category-colors';
+import type { CategoryColor } from '@/lib/category-colors';
 import { cn } from '@/lib/utils';
 import { ItemCard } from './ItemCard';
+import { colorOf } from './menu-colors';
 import { SECTION_LABEL, SECTION_RULE, sectionColors } from './section-colors';
 import { StandardCategory } from './StandardCategory';
 
 interface HighlightedCategoryProps {
   category: DisplayCategory;
   onItemTap: (item: MenuItemData) => void;
-  subColorBaseIndex?: number;
+  colors: Map<number, CategoryColor>;
   substitutions?: Record<string, CategorySubstitutionData[]>;
 }
 
@@ -31,11 +32,11 @@ const HIGHLIGHTED_GRID =
 export function HighlightedCategory({
   category,
   onItemTap,
-  subColorBaseIndex = 0,
+  colors,
   substitutions,
 }: HighlightedCategoryProps) {
   const hasSubcategories = category.subcategories && category.subcategories.length > 0;
-  const color = getCategoryColor(category.color_key, 0);
+  const color = colorOf(colors, category);
   const headerLabel = hasSubcategories ? 'text-site-brand' : SECTION_LABEL;
   const headerRule = hasSubcategories ? 'bg-site-brand/25' : SECTION_RULE;
 
@@ -80,7 +81,7 @@ export function HighlightedCategory({
 
       {hasSubcategories &&
         category.subcategories!.map((sub, subIndex) => {
-          const subColor = getCategoryColor(sub.color_key, subColorBaseIndex + subIndex);
+          const subColor = colorOf(colors, sub);
           const items = sub.items ?? [];
 
           if (sub.is_highlighted) {

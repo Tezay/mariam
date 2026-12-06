@@ -101,6 +101,11 @@ export function PrivacyPage({
               ni d’un établissement à l’autre.
             </p>
             <p>
+              Pour afficher votre série d&rsquo;avis, les jours où vous avez voté restent dans le
+              stockage de votre navigateur, sur cet appareil seulement : ils ne nous sont jamais
+              envoyés.
+            </p>
+            <p>
               Seuls les gestionnaires du restaurant accèdent aux résultats. S&rsquo;ils le
               choisissent, un badge «&nbsp;Coup de cœur&nbsp;» marque publiquement les plats les
               plus aimés, d&rsquo;après assez de votes pour qu&rsquo;aucun votant ne soit

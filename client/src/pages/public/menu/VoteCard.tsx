@@ -1,18 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { PartyPopper, Pencil } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { ArrowDown, Check, Pencil } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { menusApi, type VoteDishGroup, type VoteState } from '@/lib/api/menus';
+import { getCategoryColor, type CategoryColor } from '@/lib/category-colors';
 import { parisToday } from '@/lib/date-utils';
 import { getDeviceId } from '@/lib/device-id';
 import { deviceFingerprint } from '@/lib/device-fingerprint';
+import { readVoteDays, recordVoteDay, streakOf, MILESTONES } from '@/lib/vote-streak';
 import {
   RATING_LEVELS,
-  ratingLevel,
   ratingPreset,
+  type RatingPreset,
   type RatingValue,
 } from '@/features/rating/scale';
 import { RatingIcons } from '@/features/rating/RatingIcons';
 import { cn } from '@/lib/utils';
+import type { DisplayCategory, MenuItemData } from '../menu-types';
+import { ItemCard } from './ItemCard';
+import { menuColors } from './menu-colors';
+import { burst } from './celebrate';
+import { Ember, StreakBadge, StreakSummary } from './VoteStreak';
+import { voteCopy } from './vote-copy';
 
 /**
  * Rating card for today's menu.
@@ -25,19 +33,26 @@ export function VoteCard({
   org,
   siteSlug,
   iconPreset,
+  categories,
 }: {
   org: string;
   siteSlug: string;
   iconPreset: string;
+  /** Today's menu, whose cards the dish question repeats. */
+  categories: DisplayCategory[];
 }) {
+  const today = parisToday();
+  const card = useRef<HTMLElement>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [state, setState] = useState<VoteState | null>(null);
+  const [voteDays, setVoteDays] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [dishesDismissed, setDishesDismissed] = useState(false);
-  const celebrated = useRef(false);
+  const [dishesDone, setDishesDone] = useState(false);
+  // The series animates when it is earned here, not when the page reloads it.
+  const [earned, setEarned] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,11 +60,12 @@ export function VoteCard({
       try {
         const token = await getDeviceId();
         if (!token) throw new Error('no device token');
-        const next = await menusApi.getVote({ org, site: siteSlug }, parisToday(), token);
+        const next = await menusApi.getVote({ org, site: siteSlug }, today, token);
         if (cancelled) return;
         setDeviceId(token);
         setState(next);
-        celebrated.current = next.vote !== null;
+        setVoteDays(next.vote ? recordVoteDay(today) : readVoteDays());
+        setDishesDone(next.vote !== null && next.vote.dish_ids.length > 0);
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -57,25 +73,21 @@ export function VoteCard({
     return () => {
       cancelled = true;
     };
-  }, [org, siteSlug]);
+  }, [org, siteSlug, today]);
 
   const submit = useCallback(
     async (rating: RatingValue, dishIds: number[]) => {
-      if (!deviceId) return;
+      if (!deviceId) return false;
       setPending(true);
       try {
         const fingerprint = await deviceFingerprint();
-        const vote = await menusApi.putVote({ org, site: siteSlug }, parisToday(), deviceId, {
+        const vote = await menusApi.putVote({ org, site: siteSlug }, today, deviceId, {
           rating,
           dish_ids: dishIds,
           fingerprint,
         });
         setState((previous) => (previous ? { ...previous, vote } : previous));
-        setEditing(false);
-        if (!celebrated.current) {
-          celebrated.current = true;
-          celebrate();
-        }
+        return true;
       } catch (error) {
         const status = (error as { response?: { status: number } }).response?.status;
         if (status && status !== 500) {
@@ -83,19 +95,20 @@ export function VoteCard({
         } else {
           setFailed(true);
         }
+        return false;
       } finally {
         setPending(false);
       }
     },
-    [deviceId, org, siteSlug]
+    [deviceId, org, siteSlug, today]
   );
 
   if (failed || !state?.voting_open) return null;
 
   if (refusal) {
     return (
-      <section className="mx-4 mb-6 rounded-3xl border border-site-line bg-site-surface p-5 text-center lg:mx-0 lg:mb-0 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-5">
-        <p className="text-sm text-site-subtle">{refusal}</p>
+      <section className={CARD}>
+        <p className="text-center text-sm text-site-subtle">{refusal}</p>
       </section>
     );
   }
@@ -106,160 +119,347 @@ export function VoteCard({
   // refuse the whole vote, including a simple change of rating.
   const offered = new Set(groups.flatMap((group) => group.dishes.map((dish) => dish.id)));
   const chosen = (vote?.dish_ids ?? []).filter((id) => offered.has(id));
-  const showLevels = vote === null || editing;
   const preset = ratingPreset(iconPreset);
+  const streak = streakOf(voteDays, state.service_days, today);
+  const step =
+    vote === null || editing ? 'rate' : groups.length > 0 && !dishesDone ? 'dish' : 'done';
 
-  return (
-    <section className="mx-4 mb-6 rounded-3xl border border-site-line bg-site-surface p-5 lg:mx-0 lg:mb-0 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-5">
-      {showLevels ? (
-        <>
-          <h2 className="text-center text-base font-semibold">Ce menu vous a plu ?</h2>
-          <p className="mt-1 text-center text-xs text-site-subtle">
-            Votre avis, c'est anonyme, et ça aide votre restaurant.
-          </p>
-          <div className="mt-4 flex items-stretch justify-center gap-3">
-            {RATING_LEVELS.map((level) => (
-              <button
-                key={level.value}
-                type="button"
-                disabled={pending}
-                onClick={() => submit(level.value, chosen)}
-                aria-pressed={vote?.rating === level.value}
-                className={cn(
-                  'flex min-h-[76px] flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-2 py-3 transition-all active:scale-[0.96] disabled:opacity-60',
-                  vote?.rating === level.value
-                    ? 'border-site-brand-solid bg-site-brand-solid text-white shadow-sm'
-                    : 'border-site-line bg-site-raised text-site-subtle hover:border-site-subtle/40'
-                )}
-              >
-                <RatingIcons preset={preset} value={level.value} className="h-7 w-7" />
-                <span className="text-center text-[11px] font-medium leading-tight">
-                  {level.label}
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <RecordedAnswer
-          rating={vote.rating}
-          onEdit={() => {
-            // Reopening the answer reopens all of it, dish included.
-            setEditing(true);
-            setDishesDismissed(false);
-          }}
-        />
-      )}
-
-      {vote !== null && !dishesDismissed && groups.length > 0 && (
-        <DishFollowUp
-          groups={groups}
-          chosen={chosen}
-          disabled={pending}
-          onPick={(dishIds) => submit(vote.rating, dishIds)}
-          onDismiss={() => setDishesDismissed(true)}
-        />
-      )}
-    </section>
-  );
-}
-
-function celebrate() {
-  import('canvas-confetti')
-    .then(({ default: confetti }) => {
-      confetti({
-        particleCount: 70,
-        spread: 60,
-        startVelocity: 32,
-        origin: { y: 0.8 },
-        disableForReducedMotion: true,
-      });
-    })
-    .catch(() => {});
-}
-
-function RecordedAnswer({ rating, onEdit }: { rating: RatingValue; onEdit: () => void }) {
-  const level = ratingLevel(rating);
-  return (
-    <div className="flex flex-col items-center gap-3 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-site-brand-soft">
-        <PartyPopper className="h-6 w-6 text-site-brand" />
-      </span>
-      <div>
-        <p className="text-base font-semibold">Merci pour votre retour !</p>
-        <p className="mt-0.5 text-sm text-site-subtle">
-          Vous avez répondu «&nbsp;{level?.label}&nbsp;»
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={onEdit}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-site-line px-3 py-1.5 text-xs font-medium text-site-subtle transition-colors hover:text-site-text active:scale-[0.97]"
-      >
-        <Pencil className="h-3 w-3" />
-        Modifier ma réponse
-      </button>
-    </div>
-  );
-}
-
-function DishFollowUp({
-  groups,
-  chosen,
-  disabled,
-  onPick,
-  onDismiss,
-}: {
-  groups: VoteDishGroup[];
-  chosen: number[];
-  disabled: boolean;
-  onPick: (dishIds: number[]) => void;
-  onDismiss: () => void;
-}) {
-  const pick = (group: VoteDishGroup, dishId: number) => {
-    const others = chosen.filter((id) => !group.dishes.some((dish) => dish.id === id));
-    onPick(chosen.includes(dishId) ? others : [...others, dishId]);
+  const rate = async (rating: RatingValue, tile: HTMLElement) => {
+    const first = vote === null;
+    if (first) burst(tile);
+    if (!(await submit(rating, chosen))) return;
+    setEditing(false);
+    if (first) {
+      setVoteDays(recordVoteDay(today));
+      setEarned(true);
+    }
   };
 
   return (
-    <div className="mt-5 border-t border-site-line pt-4">
-      <p className="text-center text-xs font-medium text-site-subtle">
-        Vous avez pris quoi ? <span className="font-normal">(facultatif)</span>
-      </p>
-      {groups.map((group) => (
-        <div key={group.category_id} className="mt-3">
-          {groups.length > 1 && (
-            <p className="mb-1.5 text-center text-[11px] uppercase tracking-wide text-site-subtle/70">
-              {group.label}
-            </p>
-          )}
-          <div className="flex flex-wrap justify-center gap-2">
-            {group.dishes.map((dish) => (
+    <>
+      <section ref={card} aria-label="Votre avis sur le menu" className={CARD}>
+        {step === 'rate' && (
+          <RatingStep
+            today={today}
+            preset={preset}
+            current={vote?.rating ?? null}
+            series={vote === null && streak.count > 1 ? streak.count : null}
+            disabled={pending}
+            onRate={rate}
+          />
+        )}
+
+        {step === 'dish' && vote && (
+          <DishStep
+            today={today}
+            groups={groups}
+            colors={menuColors(categories)}
+            items={menuItemsByDish(categories)}
+            chosen={chosen}
+            disabled={pending}
+            onPick={async (dishIds) => {
+              if (!(await submit(vote.rating, dishIds))) return;
+              if (groups.every((group) => group.dishes.some((dish) => dishIds.includes(dish.id)))) {
+                window.setTimeout(() => setDishesDone(true), 650);
+              }
+            }}
+            onSkip={() => setDishesDone(true)}
+          />
+        )}
+
+        {step === 'done' && vote && (
+          <div className="flex flex-col items-center gap-5 text-center">
+            {streak.count > 1 ? (
+              <StreakSummary
+                streak={streak}
+                today={today}
+                animate={earned}
+                milestone={earned && MILESTONES.includes(streak.count)}
+              />
+            ) : (
+              <Ember animate={earned} className="h-12 w-12">
+                <Check aria-hidden className="h-6 w-6" strokeWidth={3} />
+              </Ember>
+            )}
+            <div
+              className={cn(
+                'flex w-full flex-col items-center gap-3',
+                streak.count > 1 && 'border-t border-site-line pt-4'
+              )}
+            >
+              <p className="text-sm font-semibold">{voteCopy.thanks(vote.rating, today)}</p>
+              {chosen.length > 0 && (
+                <ChosenDishes
+                  dishes={groups.flatMap((group) =>
+                    group.dishes
+                      .filter((dish) => chosen.includes(dish.id))
+                      .map((dish) => ({ dish, categoryId: group.category_id }))
+                  )}
+                  colors={menuColors(categories)}
+                />
+              )}
               <button
-                key={dish.id}
                 type="button"
-                disabled={disabled}
-                onClick={() => pick(group, dish.id)}
-                className={cn(
-                  'rounded-xl border px-3 py-2 text-xs transition-colors active:scale-[0.97] disabled:opacity-60',
-                  chosen.includes(dish.id)
-                    ? 'border-site-brand bg-site-brand-soft text-site-brand'
-                    : 'border-site-line text-site-subtle'
-                )}
+                onClick={() => {
+                  setEditing(true);
+                  setDishesDone(false);
+                  setEarned(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-site-subtle transition-colors hover:bg-site-raised hover:text-site-text"
               >
-                {dish.name}
+                <Pencil aria-hidden className="h-3 w-3" />
+                Modifier ma réponse
               </button>
-            ))}
+            </div>
           </div>
+        )}
+      </section>
+
+      {vote === null && <VoteNudge target={card} preset={preset} />}
+    </>
+  );
+}
+
+const CARD =
+  'mx-4 mb-6 overflow-hidden rounded-3xl border border-site-line bg-site-surface p-5 lg:mx-0 lg:mb-0 lg:border-transparent lg:bg-site-raised lg:p-6';
+
+function RatingStep({
+  today,
+  preset,
+  current,
+  series,
+  disabled,
+  onRate,
+}: {
+  today: string;
+  preset: RatingPreset;
+  current: RatingValue | null;
+  series: number | null;
+  disabled: boolean;
+  onRate: (rating: RatingValue, tile: HTMLElement) => void;
+}) {
+  const [picked, setPicked] = useState<RatingValue | null>(null);
+  const shown = picked ?? current;
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold leading-snug">{voteCopy.question(today)}</h2>
+          <p className="mt-1 text-sm text-site-subtle">{voteCopy.invitation(today)}</p>
         </div>
-      ))}
-      <button
-        type="button"
-        onClick={onDismiss}
-        className="mx-auto mt-3 block text-xs text-site-subtle underline transition-colors hover:text-site-text"
-      >
-        {chosen.length > 0 ? 'Terminer' : 'Ignorer'}
-      </button>
+        {series !== null && <StreakBadge count={series} />}
+      </div>
+      <div className="mt-5 grid grid-cols-3 gap-2.5">
+        {RATING_LEVELS.map((level) => (
+          <button
+            key={level.value}
+            type="button"
+            disabled={disabled}
+            aria-pressed={shown === level.value}
+            onClick={(event) => {
+              setPicked(level.value);
+              onRate(level.value, event.currentTarget);
+            }}
+            style={
+              shown === level.value
+                ? {
+                    borderColor: level.color,
+                    backgroundColor: `color-mix(in srgb, ${level.color} 14%, transparent)`,
+                  }
+                : undefined
+            }
+            className={cn(
+              'flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2 py-3 transition-all active:scale-[0.95] disabled:cursor-wait',
+              shown === level.value
+                ? 'text-site-text shadow-sm'
+                : 'border-site-line bg-site-raised text-site-subtle hover:-translate-y-0.5 hover:border-site-subtle hover:text-site-text lg:bg-site-surface'
+            )}
+          >
+            <span
+              style={{ color: level.color }}
+              className={cn(shown === level.value && 'vote-pop')}
+            >
+              <RatingIcons preset={preset} value={level.value} className="h-8 w-8" />
+            </span>
+            <span className="text-center text-xs font-semibold leading-tight">{level.label}</span>
+          </button>
+        ))}
+      </div>
     </div>
+  );
+}
+
+/** A reminder of the answer, in the menu's colours but too small to pass for a button. */
+function ChosenDishes({
+  dishes,
+  colors,
+}: {
+  dishes: { dish: VoteDishGroup['dishes'][number]; categoryId: number }[];
+  colors: Map<number, CategoryColor>;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <span className="text-xs text-site-subtle">
+        {dishes.length > 1 ? 'Vos plats' : 'Votre plat'}
+      </span>
+      <ul className="flex flex-wrap justify-center gap-1.5">
+        {dishes.map(({ dish, categoryId }) => {
+          const color = colors.get(categoryId) ?? getCategoryColor(null, 0);
+          return (
+            <li
+              key={dish.id}
+              className="flex max-w-[16rem] items-center gap-1.5 rounded-lg py-1 pl-1 pr-2.5 text-xs font-semibold"
+              style={{ backgroundColor: color.bg, color: color.label }}
+            >
+              {dish.image_url ? (
+                <img src={dish.image_url} alt="" className="h-5 w-5 rounded-md object-cover" />
+              ) : (
+                <span aria-hidden className="w-0.5" />
+              )}
+              <span className="truncate">{dish.name}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function menuItemsByDish(categories: DisplayCategory[]): Map<number, MenuItemData> {
+  const items = categories.flatMap((category) => [
+    ...(category.items ?? []),
+    ...(category.subcategories ?? []).flatMap((sub) => sub.items ?? []),
+  ]);
+  return new Map(items.flatMap((item) => (item.dish ? [[item.dish.id, item] as const] : [])));
+}
+
+function DishStep({
+  today,
+  groups,
+  colors,
+  items,
+  chosen,
+  disabled,
+  onPick,
+  onSkip,
+}: {
+  today: string;
+  groups: VoteDishGroup[];
+  colors: Map<number, CategoryColor>;
+  items: Map<number, MenuItemData>;
+  chosen: number[];
+  disabled: boolean;
+  onPick: (dishIds: number[]) => void;
+  onSkip: () => void;
+}) {
+  // Shown as soon as it is tapped, before the server confirms it.
+  const [picked, setPicked] = useState(chosen);
+  const pick = (group: VoteDishGroup, dishId: number, tile: HTMLElement) => {
+    const others = picked.filter((id) => !group.dishes.some((dish) => dish.id === id));
+    const next = picked.includes(dishId) ? others : [...others, dishId];
+    if (next.length > picked.length) burst(tile, 'hearts');
+    setPicked(next);
+    onPick(next);
+  };
+
+  return (
+    <div className="vote-slide">
+      <h2 className="text-lg font-bold leading-snug">{voteCopy.dishQuestion(today)}</h2>
+      <p className="mt-1 text-sm text-site-subtle">{voteCopy.dishInvitation(today)}</p>
+      {groups.map((group) => {
+        const color = colors.get(group.category_id) ?? getCategoryColor(null, 0);
+        const decided = group.dishes.some((dish) => picked.includes(dish.id));
+        return (
+          <div key={group.category_id} className="mt-5">
+            {groups.length > 1 && (
+              <p className="mb-2.5 text-xs font-semibold text-site-subtle">{group.label}</p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {group.dishes.map((dish) => (
+                <div
+                  key={dish.id}
+                  className={cn(
+                    'transition-opacity',
+                    decided && !picked.includes(dish.id) && 'opacity-45',
+                    disabled && 'pointer-events-none'
+                  )}
+                  onClickCapture={(event) =>
+                    pick(group, dish.id, event.currentTarget as HTMLElement)
+                  }
+                >
+                  <ItemCard
+                    item={items.get(dish.id) ?? { dish: { ...dish, tags: [], certifications: [] } }}
+                    categoryColor={color}
+                    isHighlighted
+                    imagePosition="left"
+                    selected={picked.includes(dish.id)}
+                    onTap={() => {}}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <div className="mt-5 flex justify-end">
+        <button
+          type="button"
+          onClick={onSkip}
+          className="rounded-xl px-3 py-2 text-sm font-semibold text-site-subtle transition-colors hover:bg-site-raised hover:text-site-text"
+        >
+          {picked.length > 0 ? 'Terminer' : 'Passer'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function VoteNudge({
+  target,
+  preset,
+}: {
+  target: RefObject<HTMLElement | null>;
+  preset: RatingPreset;
+}) {
+  const [inView, setInView] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const element = target.current;
+    if (!element) return;
+    // A card barely peeking above the bottom edge still goes unnoticed.
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.intersectionRatio >= 0.5),
+      { threshold: [0, 0.5] }
+    );
+    observer.observe(element);
+    const onScroll = () => setScrolled(window.scrollY > 240);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [target]);
+
+  const shown = scrolled && !inView;
+  return (
+    <button
+      type="button"
+      tabIndex={shown ? 0 : -1}
+      aria-hidden={!shown}
+      onClick={() => {
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.current?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+      }}
+      className={cn(
+        'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-site-brand-solid py-2.5 pl-3.5 pr-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-all duration-300',
+        shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'
+      )}
+    >
+      <RatingIcons preset={preset} value={2} className="h-4 w-4" />
+      Votre avis sur ce menu
+      <ArrowDown aria-hidden className="h-4 w-4 motion-safe:animate-bounce" />
+    </button>
   );
 }

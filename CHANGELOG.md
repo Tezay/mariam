@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An unpublished menu says it is coming** and offers to send it as soon as it is out.
 - **`GET /v1/servings` finds where and when a dish is served**; `GET /v1/sites` takes favourites as `site=org/site`.
 - **« Coup de cœur » marks a site's three best liked dishes**.
+- **Two-step voting: meal then dish**, with daily prompts, local rating streaks and an off-screen reminder.
 
 ### Changed
 
