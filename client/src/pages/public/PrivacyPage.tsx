@@ -125,6 +125,23 @@ export function PrivacyPage({
             <Basis>Base légale : intérêt légitime (répondre à la recherche que vous lancez).</Basis>
           </Section>
 
+          <Section title="Vos restaurants favoris">
+            <p>
+              Les restaurants que vous ajoutez à «&nbsp;Mes restaurants&nbsp;» restent dans le
+              stockage de votre navigateur, sur cet appareil seulement. Pour afficher leur état et
+              leur menu, la page les demande à notre serveur, qui ne les enregistre pas ; comme
+              toute requête, ils peuvent figurer dans nos journaux techniques jusqu&rsquo;à leur
+              rotation.
+            </p>
+            <p>
+              Pour les effacer, retirez-les de vos favoris ou effacez les données de ce site dans
+              votre navigateur.
+            </p>
+            <Basis>
+              Base légale : intérêt légitime (afficher les restaurants que vous suivez).
+            </Basis>
+          </Section>
+
           <Section title="Ce que nous ne faisons jamais">
             <ul className="ml-4 list-disc space-y-1.5">
               <li>Aucune publicité, aucun profilage, aucune revente.</li>

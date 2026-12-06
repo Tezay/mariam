@@ -347,6 +347,7 @@ campus behind a single address rather than for one visitor.
 | Method | Route | Description |
 |--------|-------|-------------|
 | `GET` | `/v1/sites` | Search the active sites of every organization (see Site search) |
+| `GET` | `/v1/servings` | Where and when a dish is served in the published menus of the next 30 days: `q` (2 characters at least, typos forgiven), `org`; each match is a dish (as in a published menu: photo, tags, certifications), its category, a site and a day, soonest first, with the site's page on that day (`url`) |
 | `GET` | `/v1/orgs` | The active organizations, by name, with `site_count`, `cities` and `serving_count` (sites serving now) |
 | `GET` | `/v1/orgs/{org}` | An organization |
 | `GET` | `/v1/orgs/{org}/overview` | At a glance: sites serving now or full, closures within 14 days, how many sites offer each formula, payment method and service, the quality of the dishes served over 30 days, and every site as in Site search, the most visited first |
@@ -397,6 +398,7 @@ page by default, 200 at most).
 |-----------|---------|
 | `q` | Each word, in the site's name, city, postcode or address, or its organization's name; accents and case ignored, small typos tolerated |
 | `org` | Sites of this organization (an unknown slug matches nothing) |
+| `site` | `org/site`: these sites only, 50 at most, such as a visitor's favourites |
 | `formula` | Any of the given formulas (`restaurant`, `cafeteria`, `brasserie`, `quick_service`, `grocery`, `food_truck`) |
 | `payment` | Any of the given payment methods |
 | `service` | Every given service |

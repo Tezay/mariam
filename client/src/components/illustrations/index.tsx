@@ -12,6 +12,7 @@ import Search from '@/assets/illustrations/search.svg?react';
 import Service from '@/assets/illustrations/service.svg?react';
 import Stats from '@/assets/illustrations/stats.svg?react';
 import Team from '@/assets/illustrations/team.svg?react';
+import UpcomingMenu from '@/assets/illustrations/upcoming-menu.svg?react';
 
 type IllustrationProps = { className?: string };
 
@@ -39,3 +40,4 @@ export const SearchIllustration = illustration(Search);
 export const ServiceIllustration = illustration(Service);
 export const StatsIllustration = illustration(Stats);
 export const TeamIllustration = illustration(Team);
+export const UpcomingMenuIllustration = illustration(UpcomingMenu);

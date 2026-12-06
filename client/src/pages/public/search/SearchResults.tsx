@@ -42,9 +42,16 @@ interface SearchResultsProps {
   tiles: MapTiles | null;
   /** On an organization's page, when other organizations could answer. */
   everywhere: boolean;
+  /** Dishes answered the search: no need to say that no restaurant did. */
+  quietWhenEmpty?: boolean;
 }
 
-export function SearchResults({ state, tiles, everywhere }: SearchResultsProps) {
+export function SearchResults({
+  state,
+  tiles,
+  everywhere,
+  quietWhenEmpty = false,
+}: SearchResultsProps) {
   const { search, filters, view, setView } = state;
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -73,13 +80,15 @@ export function SearchResults({ state, tiles, everywhere }: SearchResultsProps) 
         title="La recherche est indisponible pour le moment. Réessayez dans un instant."
       />
     );
+  } else if (search.total === 0 && quietWhenEmpty) {
+    list = null;
   } else if (search.total === 0) {
     list = (
       <Message
         illustration={<SearchIllustration className="w-36" />}
         title={
           filters.q
-            ? `Aucun restaurant ne correspond à «\u00a0${filters.q}\u00a0»`
+            ? `Aucun restaurant ni plat ne correspond à «\u00a0${filters.q}\u00a0»`
             : 'Aucun restaurant ne correspond à ces filtres'
         }
       >

@@ -81,7 +81,7 @@ export function SitesMap({ sites, tiles, selected, onSelect, className }: SitesM
         map,
         pins: pins.addTo(map),
         markers: new Map(),
-        icons: { idle: icon(32, 'text-site-brand-solid'), active: icon(44, 'text-[#F5A524]') },
+        icons: { idle: icon(32, 'text-site-brand-solid'), active: icon(44, 'text-site-soon') },
       };
       setL(lib);
     })();

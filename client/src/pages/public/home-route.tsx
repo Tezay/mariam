@@ -9,9 +9,12 @@ import { revalidateOnNewPath } from './revalidate';
 import { FilterBar } from './search/FilterBar';
 import { apiQuery, isFiltered, readFilters } from './search/search-params';
 import { SearchField } from './search/SearchField';
+import { DishResults } from './search/DishResults';
 import { SearchResults } from './search/SearchResults';
-import { SiteTile } from './search/SiteTile';
+import { FavoriteSites } from './favorites/FavoriteSites';
+import { SiteRow } from './search/SiteTile';
 import { useSearchState } from './search/use-search-state';
+import { useServings } from './search/use-servings';
 import { pageMeta } from './seo/meta';
 import type { Route } from './+types/home-route';
 
@@ -104,6 +107,7 @@ function OrgCard({ org }: { org: OrgSummary }) {
 function Home({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
   const { organizations, popular, first, tiles } = loaderData;
   const state = useSearchState({ first, perPage: PAGE_SIZE, always: false });
+  const servings = useServings(state.filters.q);
   const covers = popular.flatMap((site) => (site.cover_url ? [site.cover_url] : [])).slice(0, 6);
 
   return (
@@ -134,19 +138,19 @@ function Home({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
       <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-5 px-4 py-8 lg:px-6 lg:py-10">
         <FilterBar filters={state.filters} onChange={(next) => state.update(next)} />
         {state.searching ? (
-          <SearchResults state={state} tiles={tiles} everywhere={false} />
+          <>
+            <SearchResults
+              state={state}
+              tiles={tiles}
+              everywhere={false}
+              quietWhenEmpty={servings.items.length > 0}
+            />
+            <DishResults servings={servings} showOrg />
+          </>
         ) : (
           <>
-            {popular.length > 0 && (
-              <section className="flex flex-col gap-3 pt-2">
-                <h2 className="text-lg font-bold lg:text-2xl lg:tracking-tight">À découvrir</h2>
-                <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0">
-                  {popular.map((site) => (
-                    <SiteTile key={`${site.org.slug}/${site.slug}`} site={site} showOrg />
-                  ))}
-                </div>
-              </section>
-            )}
+            <FavoriteSites showOrg />
+            {popular.length > 0 && <SiteRow title="À découvrir" sites={popular} showOrg />}
             <section aria-label="Organisations" className="pt-2">
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
                 {organizations.map((org) => (

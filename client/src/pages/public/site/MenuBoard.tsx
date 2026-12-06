@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarOff } from 'lucide-react';
 import type { Closure } from '@/lib/api/closures';
+import { UpcomingMenuIllustration } from '@/components/illustrations';
 import { Spinner } from '@/components/ui/spinner';
 import { CategorySection } from '../menu/CategorySection';
 import { ChefNote } from '../menu/ChefNote';
@@ -24,12 +25,14 @@ function DayMessage({
   site,
   closure,
   nextOpen,
+  onNotify,
 }: {
   date: string;
   today: string;
   site: RestaurantPublic;
   closure: Closure | null;
   nextOpen: string | null;
+  onNotify: () => void;
 }) {
   if (closure) {
     return (
@@ -49,13 +52,32 @@ function DayMessage({
   }
 
   const closedDay = !isServed(date, site.service_days);
+  if (!closedDay && date >= today) {
+    const name = dayLabel(date, today).name.toLowerCase();
+    const which = date === today ? 'du jour' : `de ${name}`;
+    return (
+      <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+        <UpcomingMenuIllustration className="w-44" />
+        <p className="text-base font-semibold">Le menu {which} arrive bientôt</p>
+        <p className="max-w-xs text-sm text-site-subtle">
+          L&rsquo;équipe du restaurant ne l&rsquo;a pas encore publié. Recevez-le dès sa
+          publication.
+        </p>
+        <button
+          type="button"
+          onClick={onNotify}
+          className="mt-2 rounded-xl bg-site-brand-solid px-4 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90"
+        >
+          Me prévenir
+        </button>
+      </div>
+    );
+  }
   const message = closedDay
     ? date === today
       ? "Le restaurant est fermé aujourd'hui."
       : 'Le restaurant est fermé ce jour-là.'
-    : date < today
-      ? "Aucun menu n'a été publié ce jour-là."
-      : "Le menu de ce jour n'est pas encore publié.";
+    : "Aucun menu n'a été publié ce jour-là.";
 
   const next = closedDay && nextOpen ? { day: nextOpen, label: dayLabel(nextOpen, today) } : null;
 
@@ -85,6 +107,7 @@ interface MenuBoardProps {
   closure: Closure | null;
   nextOpen: string | null;
   todayEvent: News | null;
+  onNotify: () => void;
 }
 
 export function MenuBoard({
@@ -97,6 +120,7 @@ export function MenuBoard({
   closure,
   nextOpen,
   todayEvent,
+  onNotify,
 }: MenuBoardProps) {
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
   const menu = day.menu;
@@ -147,6 +171,7 @@ export function MenuBoard({
             site={site}
             closure={closure}
             nextOpen={nextOpen}
+            onNotify={onNotify}
           />
         </div>
       )}

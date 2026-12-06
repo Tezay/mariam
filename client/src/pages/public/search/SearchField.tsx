@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { SearchState } from './use-search-state';
 
 export function SearchField({ state, large = false }: { state: SearchState; large?: boolean }) {
-  const { draft, setDraft, position, org } = state;
+  const { draft, setDraft, position } = state;
   const height = large ? 'h-14 lg:h-16' : 'h-12';
 
   return (
@@ -21,7 +21,7 @@ export function SearchField({ state, large = false }: { state: SearchState; larg
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             maxLength={100}
-            placeholder={org ? 'Restaurant ou ville' : 'Restaurant, ville ou organisation'}
+            placeholder="Restaurant, ville ou plat"
             className={cn(
               'w-full rounded-2xl border border-site-line bg-site-surface pl-12 pr-4 text-site-text placeholder:text-site-subtle focus:border-site-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-site-brand',
               height,
