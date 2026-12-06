@@ -209,12 +209,21 @@ class LiveStatusSchema(Schema):
     )
 
 
+class CrowdFavouriteSchema(Schema):
+    votes = fields.Int(required=True, metadata={'description': "Votes naming the dish"})
+    liked = fields.Int(required=True, metadata={'description': "Those that liked the meal"})
+
+
 class PublicDishSchema(Schema):
     id = fields.Int(required=True)
     name = fields.Str(required=True)
     image_url = fields.Str(allow_none=True)
     tags = fields.List(fields.Nested(DietaryTagSchema), required=True)
     certifications = fields.List(fields.Nested(CertificationSchema), required=True)
+    crowd_favourite = fields.Nested(
+        CrowdFavouriteSchema, allow_none=True, dump_default=None,
+        metadata={'description': "One of its site's three best liked dishes, on a site showing them"},
+    )
 
 
 class PublicMenuItemSchema(Schema):
@@ -340,7 +349,7 @@ class VoteInputSchema(Schema):
 
 
 class VoteSchema(Schema):
-    """The caller's own vote. Aggregates are never exposed publicly."""
+    """The caller's own vote."""
 
     rating = fields.Int(
         required=True, validate=validate.OneOf(list(range(RATING_MIN, RATING_MAX + 1)))

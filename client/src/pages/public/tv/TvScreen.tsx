@@ -1,5 +1,5 @@
-import { useEffect, type CSSProperties } from 'react';
-import { CalendarOff } from 'lucide-react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { CalendarOff, Heart } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { CapacityDial } from '@/components/CapacityDial';
 import { TagIcon } from '@/components/TagIcon';
@@ -138,6 +138,17 @@ function TvHeader({
   );
 }
 
+function TvPill({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className="rounded-full bg-[#F5A524] align-middle font-extrabold uppercase text-[#4A2E00]"
+      style={{ fontSize: level('tag'), padding: `${u(3)} ${u(10)}`, marginRight: u(10) }}
+    >
+      {children}
+    </span>
+  );
+}
+
 function TvDishRow({ entry }: { entry: TvDish }) {
   const tags = entry.dish.tags ?? [];
   const certifications = entry.dish.certifications ?? [];
@@ -154,13 +165,16 @@ function TvDishRow({ entry }: { entry: TvDish }) {
         )}
         style={{ fontSize: level('dish') }}
       >
-        {entry.substitute && (
-          <span
-            className="rounded-full bg-[#F5A524] align-middle font-extrabold uppercase text-[#4A2E00]"
-            style={{ fontSize: level('tag'), padding: `${u(3)} ${u(10)}`, marginRight: u(10) }}
-          >
-            Nouveau
-          </span>
+        {entry.substitute && <TvPill>Nouveau</TvPill>}
+        {entry.dish.crowd_favourite && (
+          <TvPill>
+            <Heart
+              aria-hidden
+              className="inline fill-current align-[-0.1em]"
+              style={{ width: level('tag'), height: level('tag'), marginRight: u(6) }}
+            />
+            Coup de cœur
+          </TvPill>
         )}
         {entry.dish.name}
       </span>

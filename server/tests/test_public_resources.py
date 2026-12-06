@@ -154,7 +154,7 @@ class TestMenus:
         assert 'is_protected' not in shown
         [sub] = shown['subcategories']
         assert set(sub['items'][0]['dish']) == {
-            'id', 'name', 'image_url', 'tags', 'certifications',
+            'id', 'name', 'image_url', 'tags', 'certifications', 'crowd_favourite',
         }
 
     def test_the_window_is_the_sites_own(self, client):

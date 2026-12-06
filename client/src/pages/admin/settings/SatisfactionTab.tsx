@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Info, SmilePlus } from 'lucide-react';
+import { Check, Heart, Info, SmilePlus } from 'lucide-react';
 import { useSiteRef } from '@/contexts/SiteContext';
 import { categoriesApi, type MenuCategory } from '@/lib/api/categories';
 import { getCategoryColor, type CategoryColor } from '@/lib/category-colors';
@@ -25,6 +25,8 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
     setVoteCategoryIds,
     voteIconPreset,
     setVoteIconPreset,
+    showCrowdFavourites,
+    setShowCrowdFavourites,
   } = state;
   const [categories, setCategories] = useState<MenuCategory[]>([]);
 
@@ -45,8 +47,8 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
       <CardHeader>
         <CardTitle>Satisfaction des étudiants</CardTitle>
         <CardDescription>
-          Une question à un tap en fin de menu du jour. Les réponses sont anonymes et ne sont
-          visibles que dans vos statistiques.
+          Une question à un tap en fin de menu du jour. Les réponses sont anonymes et se lisent dans
+          vos statistiques.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -149,6 +151,21 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
               );
             })}
           </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 border-t border-border pt-6">
+          <div>
+            <Label className="flex items-center gap-1.5">
+              <Heart className="h-4 w-4" />
+              Montrer les Coups de cœur
+            </Label>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Un badge marque, sur la page publique et l’écran TV, les trois plats que les étudiants
+              ont le plus aimés ces six derniers mois, s’ils dépassent la moyenne de vos menus et
+              ont assez d’avis pour être fiables. Les plats les moins aimés ne sont jamais montrés.
+            </p>
+          </div>
+          <Switch checked={showCrowdFavourites} onCheckedChange={setShowCrowdFavourites} />
         </div>
       </CardContent>
     </Card>

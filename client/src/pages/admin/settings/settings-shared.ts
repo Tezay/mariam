@@ -40,6 +40,7 @@ export interface RestaurantFormState {
   voteEnabled: boolean;
   voteCategoryIds: number[];
   voteIconPreset: VoteIconPreset;
+  showCrowdFavourites: boolean;
   menuReminderHour: number;
 }
 
@@ -64,6 +65,7 @@ export function serializeRestaurantState(s: RestaurantFormState): string {
     voteEnabled: s.voteEnabled,
     voteCategoryIds: [...s.voteCategoryIds].sort((a, b) => a - b),
     voteIconPreset: s.voteIconPreset,
+    showCrowdFavourites: s.showCrowdFavourites,
     menuReminderHour: s.menuReminderHour,
   });
 }

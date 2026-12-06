@@ -89,6 +89,9 @@ class Restaurant(db.Model):
     vote_icon_preset = db.Column(
         db.String(20), nullable=False, default='thumbs', server_default='thumbs'
     )
+    show_crowd_favourites = db.Column(
+        db.Boolean, nullable=False, default=False, server_default='false'
+    )
     tags_customized = db.Column(db.Boolean, default=False, server_default='false')
     
     enabled_tags = db.relationship(

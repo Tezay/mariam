@@ -372,8 +372,12 @@ student eats once, wherever they eat; rating another site of the same
 organization moves the vote there rather than adding one. A vote may name at
 most one dish per votable category, chosen by the site in its settings
 (`vote_enabled`, `vote_category_ids`); unset, the first subcategory of the
-highlighted category applies. Aggregates are never returned publicly: a caller
-only ever sees its own vote. The window opens with the day's
+highlighted category applies. A caller only ever sees its own vote. The one
+aggregate made public is a dish's `crowd_favourite` (`votes`, `liked`), in the
+public menus and `/v1/servings`, on a site that turns `show_crowd_favourites`
+on: its three dishes liked most over 182 days, among those named by at least
+`RATINGS_FIRST_SIGNAL_VOTES` votes and above the site's own share; `null`
+otherwise. The window opens with the day's
 service hours and closes at midnight: a meal is rated once served, and a day
 without service hours cannot be rated. Refusals are `403 device_invalid`, `409`
 (`voting_disabled`, `voting_not_open`, `vote_already_recorded` for a fingerprint

@@ -1,17 +1,20 @@
 """How students' ratings read, for a menu or for a dish."""
-from collections.abc import Mapping
-from datetime import date
+from collections.abc import Iterable, Mapping
+from datetime import date, timedelta
 
 from flask import current_app
 
 from ..extensions import db
-from ..models import MenuVote
+from ..models import MenuVote, Restaurant, menu_vote_dishes
+from ..utils.time import paris_today
 
 LIKED_RATING = 2
 # A dish's share is drawn towards its site's by this many votes' worth, so that
 # one or two votes cannot rank it first or last.
 PRIOR_VOTES = 5
 WATCH_GAP = 0.15
+FAVOURITE_DAYS = 182
+FAVOURITES_PER_SITE = 3
 RELIABILITIES = ('indicative', 'first_signal', 'solid')
 THRESHOLDS = (
     ('RATINGS_WATCH_VOTES', 5),
@@ -73,6 +76,41 @@ def to_watch(reading: dict, baseline: float | None) -> bool:
         and baseline is not None
         and reading['adjusted'] <= baseline - WATCH_GAP
     )
+
+
+def crowd_favourites(sites: Iterable[Restaurant]) -> dict[int, dict]:
+    """Votes and likes of each site's best liked dishes, above its own share, by dish id,
+    on the sites that show them.
+    """
+    site_ids = [site.id for site in sites if site.show_crowd_favourites]
+    if not site_ids:
+        return {}
+    start = paris_today() - timedelta(days=FAVOURITE_DAYS)
+    baselines = site_shares(site_ids, start)
+    rows = (
+        db.session.query(
+            MenuVote.restaurant_id, menu_vote_dishes.c.dish_id,
+            db.func.count(MenuVote.id), liked_count(),
+        )
+        .join(menu_vote_dishes, menu_vote_dishes.c.vote_id == MenuVote.id)
+        .filter(MenuVote.restaurant_id.in_(site_ids), MenuVote.date >= start)
+        .group_by(MenuVote.restaurant_id, menu_vote_dishes.c.dish_id)
+        .having(db.func.count(MenuVote.id) >= threshold('RATINGS_FIRST_SIGNAL_VOTES'))
+        .all()
+    )
+    by_site: dict[int, list[tuple[int, dict]]] = {}
+    for site_id, dish_id, votes, liked in rows:
+        baseline = baselines[site_id]
+        reading = dish_reading(int(votes), int(liked), baseline)
+        if reading['adjusted'] > baseline:
+            by_site.setdefault(site_id, []).append((dish_id, reading))
+
+    favourites = {}
+    for readings in by_site.values():
+        readings.sort(key=lambda row: (-row[1]['adjusted'], -row[1]['votes'], row[0]))
+        for dish_id, reading in readings[:FAVOURITES_PER_SITE]:
+            favourites[dish_id] = {'votes': reading['votes'], 'liked': reading['liked']}
+    return favourites
 
 
 def site_shares(

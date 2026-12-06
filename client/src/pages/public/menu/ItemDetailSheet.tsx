@@ -1,3 +1,4 @@
+import { Heart } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import type { MenuItemData } from '../menu-types';
 import type { DietaryTag, CertificationItem } from '@/lib/api/taxonomy';
@@ -85,6 +86,7 @@ export function ItemDetailSheet({ item, open, onClose }: ItemDetailSheetProps) {
   const tags = item?.dish?.tags ?? [];
   const certs = item?.dish?.certifications ?? [];
   const isOutOfStock = item?.is_out_of_stock ?? false;
+  const favourite = item?.dish?.crowd_favourite;
 
   const tagsByCategory: Record<string, DietaryTag[]> = {};
   tags.forEach((tag) => {
@@ -114,6 +116,20 @@ export function ItemDetailSheet({ item, open, onClose }: ItemDetailSheetProps) {
             </DrawerHeader>
 
             <div className="flex-1 space-y-5 overflow-y-auto px-5 pb-8">
+              {favourite && (
+                <p className="flex items-start gap-2.5 rounded-2xl bg-[#F5A524]/15 px-3.5 py-3 text-sm leading-snug">
+                  <Heart
+                    aria-hidden
+                    className="mt-0.5 h-4 w-4 shrink-0 fill-[#F5A524] text-[#F5A524]"
+                  />
+                  <span>
+                    <span className="font-semibold">Coup de cœur des étudiants.</span>{' '}
+                    {Math.round((favourite.liked / favourite.votes) * 100)}&nbsp;% des{' '}
+                    {favourite.votes}&nbsp;étudiants qui l&rsquo;ont choisi en votant ont aimé leur
+                    repas, ces six derniers mois.
+                  </span>
+                </p>
+              )}
               {dishImage && (
                 <div className="overflow-hidden rounded-2xl bg-site-placeholder">
                   <div className="aspect-[4/3] w-full">

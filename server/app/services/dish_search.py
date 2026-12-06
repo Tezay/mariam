@@ -8,6 +8,7 @@ from ..extensions import db
 from ..models import DishCatalog, Menu, MenuCategory, MenuItem, Organization, Restaurant
 from ..models.search import NAME_TEXT
 from ..utils.urls import public_base_url, public_page_path
+from .ratings import crowd_favourites
 from .site_search import text_matches
 
 SERVING_DAYS = 30
@@ -43,17 +44,19 @@ def servings(filters: dict, today: date) -> list[dict]:
     if 'org' in filters:
         query = query.filter(Organization.slug == filters['org'])
 
+    rows = query.all()
+    favourites = crowd_favourites({site for _, site, _, _ in rows})
     base = public_base_url()
     seen = set()
     results = []
     # A dish listed in two categories of one menu is served once that day.
-    for day, site, category, dish in query.all():
+    for day, site, category, dish in rows:
         if (day, site.id, dish.id) in seen:
             continue
         seen.add((day, site.id, dish.id))
         results.append({
             'date': day,
-            'dish': dish,
+            'dish': {**dish.to_dict(), 'crowd_favourite': favourites.get(dish.id)},
             'category': {
                 'label': category.label,
                 'parent': category.parent.label if category.parent else None,

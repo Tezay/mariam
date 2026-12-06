@@ -8119,12 +8119,20 @@ export interface components {
             items: components["schemas"]["SiteResult"][];
             total_count: number;
         };
+        CrowdFavourite: {
+            /** @description Votes naming the dish */
+            votes: number;
+            /** @description Those that liked the meal */
+            liked: number;
+        };
         PublicDish: {
             id: number;
             name: string;
             image_url?: string | null;
             tags: components["schemas"]["DietaryTag"][];
             certifications: components["schemas"]["Certification"][];
+            /** @description One of its site's three best liked dishes, on a site showing them */
+            crowd_favourite?: components["schemas"]["CrowdFavourite"] | (Record<string, never> | null);
         };
         ServingCategory: {
             label: string;
@@ -8706,6 +8714,8 @@ export interface components {
             is_active?: boolean;
             /** @description For the site's editors: the categories a vote names */
             vote_category_ids?: number[];
+            /** @description For the site's editors: whether the public menus mark the crowd favourites */
+            show_crowd_favourites?: boolean;
             /** @description For the site's editors: how many days ahead `menu_window` reaches */
             menu_days_ahead?: number;
             /** @description For the site's editors: how many days back `menu_window` reaches */
@@ -8759,6 +8769,7 @@ export interface components {
             vote_enabled?: boolean;
             /** @enum {string} */
             vote_icon_preset?: "thumbs" | "faces" | "stars";
+            show_crowd_favourites?: boolean;
             /** @description Categories of the site a vote names */
             vote_category_ids?: number[];
             /** @description The dietary tags the site uses */
