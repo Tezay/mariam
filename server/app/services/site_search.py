@@ -7,7 +7,7 @@ from sqlalchemy.orm import aliased, contains_eager, selectinload
 
 from ..extensions import db
 from ..models import Menu, MenuCategory, MenuItem, Organization, PageViewRollup, Restaurant
-from ..models.search import ORG_TEXT, SITE_TEXT
+from ..models.search import NAME_TEXT, SITE_TEXT
 from ..models.telemetry import VISITOR_PAGE_KINDS
 from ..utils.urls import public_base_url, public_page_path
 from .site_status import SERVING, site_statuses
@@ -18,7 +18,7 @@ EARTH_RADIUS_M = 6_371_000
 MENU_DISHES_MAX = 3
 
 _SITE_TEXT: ColumnClause[str] = literal_column(SITE_TEXT.format(t='restaurants.'), String())
-_ORG_TEXT: ColumnClause[str] = literal_column(ORG_TEXT.format(t='organizations.'), String())
+_ORG_TEXT: ColumnClause[str] = literal_column(NAME_TEXT.format(t='organizations.'), String())
 
 
 def _normalized(value: str):
@@ -30,15 +30,13 @@ def _like(text, word: str):
     return text.like(func.concat('%', _normalized(escaped), '%'))
 
 
+def text_matches(text, word: str):
+    """A word found in an indexed text, as written or with a typo."""
+    return db.or_(_like(text, word), _normalized(word).op('<%')(text))
+
+
 def _matches(word: str):
-    """A word found in the site or its organization, as written or with a typo."""
-    normalized = _normalized(word)
-    return db.or_(
-        _like(_SITE_TEXT, word),
-        _like(_ORG_TEXT, word),
-        normalized.op('<%')(_SITE_TEXT),
-        normalized.op('<%')(_ORG_TEXT),
-    )
+    return db.or_(text_matches(_SITE_TEXT, word), text_matches(_ORG_TEXT, word))
 
 
 def _relevance(text: str):
@@ -97,6 +95,9 @@ def search_query(filters: dict, today: date):
         query = query.filter(_matches(word))
     if 'org' in filters:
         query = query.filter(Organization.slug == filters['org'])
+    if filters.get('site'):
+        pairs = [tuple(key.split('/')) for key in filters['site']]
+        query = query.filter(db.tuple_(Organization.slug, Restaurant.slug).in_(pairs))
     # Several choices within a facet widen the search; services narrow it, as
     # a student needing wifi and a microwave needs both.
     if filters.get('formula'):

@@ -7,6 +7,7 @@ from ..services.site_status import STATUSES
 from .common import NamedRefSchema, PageQuerySchema
 
 RADIUS_MAX_KM = 500
+SITES_MAX = 50
 
 
 class Coordinates(fields.Str):
@@ -32,6 +33,11 @@ class SiteSearchQuerySchema(PageQuerySchema):
                                  "organization's name; accents, case and small typos ignored"},
     )
     org = fields.Str(metadata={'description': "An organization's slug"})
+    site = fields.List(
+        fields.Str(validate=validate.Regexp(r'^[a-z0-9-]+/[a-z0-9-]+$', error='Un site « organisation/site ».')),
+        validate=validate.Length(max=SITES_MAX),
+        metadata={'description': "Repeatable `org/site`: these sites only, such as a visitor's favourites"},
+    )
     formula = fields.List(
         fields.Str(validate=validate.OneOf(FORMULAS)),
         metadata={'description': "Repeatable: sites offering any of them"},

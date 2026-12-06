@@ -25,6 +25,7 @@ import { useLiveStatus } from './use-live-status';
 import { useSiteDetails, useSiteMenus } from './use-site-page';
 import { qrSource, visitKind } from './visit-kind';
 import { NotificationsPanel } from './notifications/NotificationsPanel';
+import { SiteSearchPanel } from './SiteSearchPanel';
 import { useLaunchOffer } from './notifications/useLaunchOffer';
 import { NotificationsButton, SiteHeader } from './SiteHeader';
 
@@ -87,6 +88,7 @@ export function SitePage({
   );
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const openNotifications = useCallback(() => setNotificationsOpen(true), []);
+  const [searchOpen, setSearchOpen] = useState(false);
   useLaunchOffer(siteRef, openNotifications);
 
   useEffect(() => {
@@ -117,6 +119,7 @@ export function SitePage({
         now={now}
         capacityReached={reached === true}
         onOpenNotifications={openNotifications}
+        onOpenSearch={() => setSearchOpen(true)}
       />
 
       <main className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-8 pb-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_auto_1fr] lg:px-6 lg:pt-8">
@@ -131,6 +134,7 @@ export function SitePage({
             closure={closures.find((c) => c.start_date <= date && date <= c.end_date) ?? null}
             nextOpen={open.find((day) => day > date) ?? null}
             todayEvent={menu.todayEvent}
+            onNotify={openNotifications}
           />
         </div>
 
@@ -163,6 +167,7 @@ export function SitePage({
         <NotificationsButton onClick={openNotifications} className="w-full lg:hidden" />
       </PublicFooter>
 
+      <SiteSearchPanel open={searchOpen} onOpenChange={setSearchOpen} org={organization} />
       <NotificationsPanel
         site={siteRef}
         siteName={site.name}

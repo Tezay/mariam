@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An organization's page shows its sites now**: open, full or closing soon, what they offer and serve, on a map.
 - **Each site states its formulas**: restaurant, cafétéria, brasserie, point de vente rapide, épicerie, food truck.
 - **`GET /v1/sites` searches and filters every site**; `GET /v1/orgs/{org}/overview` and `/news` sum up an organization.
+- **Search finds dishes too**: where and when a dish is served in the menus published for the next 30 days.
+- **« Mes restaurants » keeps a visitor's favourite sites** on the device, with their state and today's dishes.
+- **A site's page searches restaurants and dishes**, in its organization or everywhere.
+- **An unpublished menu says it is coming** and offers to send it as soon as it is out.
+- **`GET /v1/servings` finds where and when a dish is served**; `GET /v1/sites` takes favourites as `site=org/site`.
 
 ### Changed
 

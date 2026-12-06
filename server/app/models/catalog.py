@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from ..extensions import db
+from .search import NAME_TEXT, trigram_index
 
 dish_dietary_tags = db.Table(
     'dish_dietary_tags',
@@ -79,6 +80,7 @@ class DishCatalog(db.Model):
     __table_args__ = (
         db.Index('ix_dish_catalog_restaurant', 'restaurant_id'),
         db.Index('ix_dish_catalog_category', 'category_id'),
+        trigram_index('ix_dish_catalog_search_text', NAME_TEXT),
     )
 
     def to_dict(self, usage_count: int = 0) -> dict:

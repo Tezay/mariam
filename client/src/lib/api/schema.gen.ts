@@ -3002,6 +3002,8 @@ export interface paths {
                     q?: string;
                     /** @description An organization's slug */
                     org?: string;
+                    /** @description Repeatable `org/site`: these sites only, such as a visitor's favourites */
+                    site?: string[];
                     /** @description Repeatable: sites offering any of them */
                     formula?: ("restaurant" | "cafeteria" | "brasserie" | "quick_service" | "grocery" | "food_truck")[];
                     /** @description Repeatable: sites taking any of them */
@@ -3032,6 +3034,54 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SiteResultList"];
+                    };
+                };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/servings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the dishes of the published menus of the next 30 days.
+         * @description Each match is a dish on a day at a site, soonest first.
+         */
+        get: {
+            parameters: {
+                query: {
+                    page?: number;
+                    per_page?: number;
+                    /** @description Words of a dish's name; accents, case and small typos ignored */
+                    q: string;
+                    /** @description An organization's slug */
+                    org?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServingList"];
                     };
                 };
                 422: components["responses"]["UNPROCESSABLE_ENTITY"];
@@ -8069,6 +8119,34 @@ export interface components {
             items: components["schemas"]["SiteResult"][];
             total_count: number;
         };
+        PublicDish: {
+            id: number;
+            name: string;
+            image_url?: string | null;
+            tags: components["schemas"]["DietaryTag"][];
+            certifications: components["schemas"]["Certification"][];
+        };
+        ServingCategory: {
+            label: string;
+            /** @description The category it is a subcategory of */
+            parent: string | null;
+            color_key: string | null;
+        };
+        Serving: {
+            /** Format: date */
+            date: string;
+            dish: components["schemas"]["PublicDish"];
+            /** @description The menu category it is in */
+            category: components["schemas"]["ServingCategory"];
+            site: components["schemas"]["NamedRef"];
+            org: components["schemas"]["NamedRef"];
+            /** @description The site's public page on that day */
+            url: string;
+        };
+        ServingList: {
+            items: components["schemas"]["Serving"][];
+            total_count: number;
+        };
         MemberSite: {
             slug: string;
             name: string;
@@ -8752,13 +8830,6 @@ export interface components {
         };
         LiveStatusInput: {
             capacity_reached: boolean;
-        };
-        PublicDish: {
-            id: number;
-            name: string;
-            image_url?: string | null;
-            tags: components["schemas"]["DietaryTag"][];
-            certifications: components["schemas"]["Certification"][];
         };
         PublicMenuItem: {
             id: number;

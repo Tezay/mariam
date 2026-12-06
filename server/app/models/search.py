@@ -19,7 +19,7 @@ SITE_TEXT = (
     "f_unaccent(lower({t}name || ' ' || coalesce({t}address_city, '') || ' '"
     " || coalesce({t}address_postcode, '') || ' ' || coalesce({t}address_label, '')))"
 )
-ORG_TEXT = 'f_unaccent(lower({t}name))'
+NAME_TEXT = 'f_unaccent(lower({t}name))'
 
 
 def trigram_index(name: str, expression: str) -> db.Index:

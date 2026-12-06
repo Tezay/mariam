@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
-import { Bell, ChevronRight, Gauge, MapPin } from 'lucide-react';
+import { Bell, ChevronRight, Gauge, MapPin, Search } from 'lucide-react';
 import type { Closure } from '@/lib/api/closures';
 import type { PublicOrg } from '@/lib/api/sites';
 import { cn } from '@/lib/utils';
+import { FavoriteButton } from '../favorites/FavoriteButton';
 import type { RestaurantPublic } from '../menu-types';
 import { addressLines } from './address';
 import { siteStatus, TONE_CLASSES, type SiteStatus } from './site-status';
@@ -41,6 +42,7 @@ interface SiteHeaderProps {
   now: Date;
   capacityReached: boolean;
   onOpenNotifications: () => void;
+  onOpenSearch: () => void;
 }
 
 export function SiteHeader({
@@ -50,7 +52,11 @@ export function SiteHeader({
   now,
   capacityReached,
   onOpenNotifications,
+  onOpenSearch,
 }: SiteHeaderProps) {
+  const favorite = (
+    <FavoriteButton siteKey={`${organization.slug}/${site.slug}`} name={site.name} />
+  );
   const status = siteStatus(site, closure, now, capacityReached);
   const address = addressLines(site);
   const orgName = (
@@ -71,7 +77,18 @@ export function SiteHeader({
             <ChevronRight aria-hidden className="h-3.5 w-3.5" />
             <span className="font-semibold text-site-text">{site.name}</span>
           </p>
-          <NotificationsButton onClick={onOpenNotifications} />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="flex h-11 items-center gap-2 rounded-xl border border-site-line px-4 text-sm font-semibold text-site-subtle transition-colors hover:border-site-brand hover:text-site-text"
+            >
+              <Search aria-hidden className="h-4 w-4" />
+              Rechercher
+            </button>
+            {favorite}
+            <NotificationsButton onClick={onOpenNotifications} />
+          </div>
         </nav>
 
         <div className="flex items-center gap-3 py-3 pl-4 pr-2 lg:gap-8 lg:px-0 lg:pb-9 lg:pt-5">
@@ -147,14 +164,25 @@ export function SiteHeader({
             />
           )}
 
-          <button
-            type="button"
-            onClick={onOpenNotifications}
-            aria-label="Recevoir les notifications"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-site-subtle transition-colors hover:bg-site-raised lg:hidden"
-          >
-            <Bell aria-hidden className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 self-start lg:hidden">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label="Rechercher un restaurant ou un plat"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-site-subtle transition-colors hover:bg-site-raised"
+            >
+              <Search aria-hidden className="h-5 w-5" />
+            </button>
+            {favorite}
+            <button
+              type="button"
+              onClick={onOpenNotifications}
+              aria-label="Recevoir les notifications"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-site-subtle transition-colors hover:bg-site-raised"
+            >
+              <Bell aria-hidden className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       </div>
     </header>

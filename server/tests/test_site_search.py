@@ -27,6 +27,7 @@ NOW = datetime(2026, 12, 8, 12, 0)
 def at_noon(monkeypatch):
     monkeypatch.setattr('app.routes.site_search.paris_now', lambda: NOW)
     monkeypatch.setattr('app.routes.orgs.paris_now', lambda: NOW)
+    monkeypatch.setattr('app.routes.servings.paris_now', lambda: NOW)
 
 
 def _org(name='Crous Démo', slug='crous-demo', is_active=True):
@@ -38,7 +39,7 @@ def _org(name='Crous Démo', slug='crous-demo', is_active=True):
 
 def _site(org, name, slug, **fields):
     site = Restaurant(
-        name=name, code=slug.upper(), slug=slug, organization_id=org.id,
+        name=name, code=fields.pop('code', slug.upper()), slug=slug, organization_id=org.id,
         is_active=fields.pop('is_active', True), **fields,
     )
     db.session.add(site)
@@ -320,3 +321,62 @@ def test_an_organization_overview_counts_what_its_sites_offer_now(client):
     assert body['formulas'] == {'restaurant': 1, 'cafeteria': 2}
     assert body['quality'] == {'menus': None, 'labels': []}
     assert [site['slug'] for site in body['sites']][0] == 'full'
+
+
+def test_favourites_are_named_by_organization_and_site(client):
+    org = _org()
+    _site(org, 'A', 'mail')
+    _site(org, 'B', 'nord')
+    _site(_org('Autre', 'autre'), 'C', 'mail', code='AUTRE-MAIL')
+
+    assert _slugs(_search(client, site=['crous-demo/mail', 'autre/mail', 'crous-demo/absent'])) == [
+        'mail', 'mail'
+    ]
+    assert client.get('/v1/sites', query_string={'site': 'mail'}).status_code == 422
+
+
+def _serve(site, day, *names, status='published', label='Plats', parent=None):
+    category = MenuCategory(restaurant_id=site.id, label=label, order=1)
+    if parent:
+        category.parent = MenuCategory(restaurant_id=site.id, label=parent, order=1, color_key='green')
+    menu = Menu(restaurant_id=site.id, date=day, status=status)
+    db.session.add_all([category, menu])
+    db.session.flush()
+    for order, name in enumerate(names):
+        dish = DishCatalog(restaurant_id=site.id, name=name, category_id=category.id)
+        db.session.add(dish)
+        db.session.flush()
+        db.session.add(MenuItem(menu_id=menu.id, category_id=category.id, dish_id=dish.id, order=order))
+    db.session.commit()
+
+
+def test_a_dish_is_found_where_and_when_it_is_served_soonest_first(client):
+    org = _org()
+    mail = _site(org, 'Le Mail', 'mail')
+    nord = _site(org, 'Nord', 'nord')
+    elsewhere = _site(_org('Autre', 'autre'), 'Ailleurs', 'ailleurs')
+    today = NOW.date()
+    _serve(nord, today + timedelta(days=2), 'Lasagnes végétariennes', label='Froides', parent='Entrées')
+    _serve(mail, today, 'Lasagnes à la bolognaise', 'Salade')
+    _serve(mail, today - timedelta(days=1), 'Lasagnes de la veille')
+    _serve(mail, today + timedelta(days=31), 'Lasagnes trop tard')
+    _serve(nord, today + timedelta(days=1), 'Lasagnes en brouillon', status='draft')
+    _serve(elsewhere, today + timedelta(days=3), 'Lasagne maison')
+
+    res = client.get('/v1/servings', query_string={'q': 'lasagnes'})
+
+    assert res.status_code == 200
+    assert [(item['dish']['name'], item['site']['slug'], item['date']) for item in res.get_json()['items']] == [
+        ('Lasagnes à la bolognaise', 'mail', '2026-12-08'),
+        ('Lasagnes végétariennes', 'nord', '2026-12-10'),
+        ('Lasagne maison', 'ailleurs', '2026-12-11'),
+    ]
+    first, second = res.get_json()['items'][:2]
+    assert first['category'] == {'label': 'Plats', 'parent': None, 'color_key': None}
+    assert second['category'] == {'label': 'Froides', 'parent': 'Entrées', 'color_key': 'green'}
+    assert (first['dish']['tags'], first['dish']['image_url']) == ([], None)
+    assert first['url'].endswith('/crous-demo/mail?date=2026-12-08')
+
+    scoped = client.get('/v1/servings', query_string={'q': 'vegetarienne', 'org': 'crous-demo'})
+    assert [item['dish']['name'] for item in scoped.get_json()['items']] == ['Lasagnes végétariennes']
+    assert client.get('/v1/servings', query_string={'q': 'l'}).status_code == 422

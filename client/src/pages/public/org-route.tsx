@@ -17,8 +17,10 @@ import { OrgQuality } from './org/OrgQuality';
 import { FilterBar } from './search/FilterBar';
 import { apiQuery, readFilters } from './search/search-params';
 import { SearchField } from './search/SearchField';
+import { DishResults } from './search/DishResults';
 import { SearchResults } from './search/SearchResults';
 import { useSearchState } from './search/use-search-state';
+import { useServings } from './search/use-servings';
 import { organizationJsonLd, siteName } from './seo/jsonld';
 import { pageMeta } from './seo/meta';
 import { tenantOf, useTenant } from './tenant';
@@ -86,6 +88,7 @@ export default function OrgRoute({ loaderData }: Route.ComponentProps) {
   const { organization } = useTenant();
   const { overview, first, news, everywhere, tiles, now } = loaderData;
   const state = useSearchState({ org: organization.slug, first, perPage: PAGE_SIZE, always: true });
+  const servings = useServings(state.filters.q, organization.slug);
   useEffect(() => {
     trackPageView('sites', organization.slug);
   }, [organization.slug]);
@@ -102,7 +105,13 @@ export default function OrgRoute({ loaderData }: Route.ComponentProps) {
           <h2 className="sr-only">Les restaurants</h2>
           <SearchField state={state} />
           <FilterBar filters={state.filters} onChange={(next) => state.update(next)} />
-          <SearchResults state={state} tiles={tiles} everywhere={everywhere} />
+          <SearchResults
+            state={state}
+            tiles={tiles}
+            everywhere={everywhere}
+            quietWhenEmpty={servings.items.length > 0}
+          />
+          <DishResults servings={servings} showOrg={false} />
         </section>
         <div className="order-3 empty:hidden">
           <NewsSection news={news} today={today(now)} title="Actualités des restaurants" />

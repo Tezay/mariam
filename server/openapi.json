@@ -2674,6 +2674,22 @@
           },
           {
             "in": "query",
+            "name": "site",
+            "description": "Repeatable `org/site`: these sites only, such as a visitor's favourites",
+            "schema": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+/[a-z0-9-]+$"
+              }
+            },
+            "required": false,
+            "explode": true,
+            "style": "form"
+          },
+          {
+            "in": "query",
             "name": "formula",
             "description": "Repeatable: sites offering any of them",
             "schema": {
@@ -2814,6 +2830,77 @@
         "description": "Each site comes with its status at the time of the request and the main\ndishes of today's menu. Filters of one kind widen the search, except\n`service`; different kinds narrow it.",
         "tags": [
           "site_search"
+        ],
+        "security": []
+      }
+    },
+    "/v1/servings": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "minimum": 1
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "description": "Words of a dish's name; accents, case and small typos ignored",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "org",
+            "description": "An organization's slug",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServingList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Search the dishes of the published menus of the next 30 days.",
+        "description": "Each match is a dish on a day at a site, soonest first.",
+        "tags": [
+          "servings"
         ],
         "security": []
       }
@@ -8580,6 +8667,10 @@
       "description": "Every active site, searched and filtered"
     },
     {
+      "name": "servings",
+      "description": "Where and when a dish is served in the coming days"
+    },
+    {
       "name": "members",
       "description": "Accounts and invitations, of a site or of the organization's supervisors"
     },
@@ -10581,6 +10672,121 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SiteResult"
+            }
+          },
+          "total_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_count"
+        ],
+        "additionalProperties": false
+      },
+      "PublicDish": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DietaryTag"
+            }
+          },
+          "certifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Certification"
+            }
+          }
+        },
+        "required": [
+          "certifications",
+          "id",
+          "name",
+          "tags"
+        ],
+        "additionalProperties": false
+      },
+      "ServingCategory": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string",
+            "description": "The category it is a subcategory of",
+            "nullable": true
+          },
+          "color_key": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "color_key",
+          "label",
+          "parent"
+        ],
+        "additionalProperties": false
+      },
+      "Serving": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "dish": {
+            "$ref": "#/components/schemas/PublicDish"
+          },
+          "category": {
+            "description": "The menu category it is in",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ServingCategory"
+              }
+            ]
+          },
+          "site": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "org": {
+            "$ref": "#/components/schemas/NamedRef"
+          },
+          "url": {
+            "type": "string",
+            "description": "The site's public page on that day"
+          }
+        },
+        "required": [
+          "category",
+          "date",
+          "dish",
+          "org",
+          "site",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "ServingList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Serving"
             }
           },
           "total_count": {
@@ -13119,40 +13325,6 @@
         "required": [
           "capacity_reached"
         ]
-      },
-      "PublicDish": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "image_url": {
-            "type": "string",
-            "nullable": true
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DietaryTag"
-            }
-          },
-          "certifications": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Certification"
-            }
-          }
-        },
-        "required": [
-          "certifications",
-          "id",
-          "name",
-          "tags"
-        ],
-        "additionalProperties": false
       },
       "PublicMenuItem": {
         "type": "object",
