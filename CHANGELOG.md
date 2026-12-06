@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-06
+
 ### Security
 
 - **React Router 7.18.5**, closing a denial of service and a prototype pollution rated high.
