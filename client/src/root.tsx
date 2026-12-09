@@ -10,6 +10,9 @@ import '@fontsource-variable/atkinson-hyperlegible-next';
 import '@fontsource/opendyslexic/400.css';
 import '@fontsource/opendyslexic/700.css';
 import './index.css';
+// Named by its content, so a page never runs one older than its bundle; `no-inline`, as
+// Vite would inline it as a data: URL, which the Content-Security-Policy refuses.
+import themeInit from './theme-init.js?url&no-inline';
 
 export const meta: Route.MetaFunction = () => [
   { title: 'Mariam – Menu du jour' },
@@ -39,8 +42,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <script src="/theme-init.js" />
-        <script src="/install-prompt.js" />
+        <script src={themeInit} />
+        <script src="/install-prompt.js" defer />
         <link
           rel="icon"
           href="/favicon.svg"

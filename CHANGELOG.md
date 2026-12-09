@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The error page shows a drawing, the support's address and the error's reference.**
 - **The vote preview in the settings is the students' card itself**, in light or dark like the dashboard.
 - **CI runs on Ubuntu 24.04, and the end-to-end tests in Playwright's image**, no longer stalled by the runner's package mirror.
+- **News and dish photos are stored at most 2000 and 1200 pixels wide, and every upload is cached for good.**
 
 ### Fixed
 
@@ -26,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **« Écrans TV » counts screens, not page loads**: the most screens on in one day, each known by a random id it keeps.
 - **On a day without service, the TV no longer says the menu is not published yet.**
 - **« J'ai aimé » stays legible in the dark theme.**
+- **A browser that visited before an update applies the reading settings too**: the head script is named by its content.
 
 ## [0.23.0] - 2026-12-06
 

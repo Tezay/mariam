@@ -77,7 +77,8 @@ class StorageService:
 
         key = self._generate_key(prefix, filename)
 
-        extra_args = {'ACL': 'public-read'}
+        # Each key is new (`_generate_key`): a file never changes under its address.
+        extra_args = {'ACL': 'public-read', 'CacheControl': 'public, max-age=31536000, immutable'}
         if content_type:
             extra_args['ContentType'] = content_type
 

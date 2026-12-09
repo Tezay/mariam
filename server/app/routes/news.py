@@ -31,6 +31,8 @@ news_bp = Blueprint(
 news_bp.after_request(finish_public_read)
 
 NEWS_IMAGES_MAX = 6
+# Longer side, in pixels: sharp on a wide screen at twice its density.
+NEWS_IMAGE_SIZE = 2000
 PUBLIC_NEWS_MAX = 6
 
 
@@ -290,7 +292,7 @@ def add_news_image(files, org: str, site: str, news_id: int):
         raise Problem(
             409, 'news_image_limit', f'Une actualité porte {NEWS_IMAGES_MAX} images au plus.'
         )
-    stored, filename = store_image(files['file'], f'events/{item.id}')
+    stored, filename = store_image(files['file'], f'events/{item.id}', NEWS_IMAGE_SIZE)
     image = EventImage(
         event_id=item.id,
         storage_key=stored['key'],

@@ -4,10 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { DisplaySettings } from '@/features/display/DisplaySettings';
 
-const script = fs.readFileSync(
-  path.resolve(import.meta.dirname, '../../../public/theme-init.js'),
-  'utf8'
-);
+const script = fs.readFileSync(path.resolve(import.meta.dirname, '../../theme-init.js'), 'utf8');
 const root = document.documentElement;
 
 function load(pathname: string, { dark = false, moreContrast = false } = {}) {

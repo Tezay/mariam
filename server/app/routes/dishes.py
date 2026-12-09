@@ -56,6 +56,9 @@ from .scope import member_site
 
 dishes_bp = Blueprint('dishes', __name__, description="A site's catalog of dishes")
 
+# Longer side, in pixels: a dish photo never shows wider than a card.
+DISH_IMAGE_SIZE = 1200
+
 
 def _csv(raw: str | None) -> list[str]:
     return [value.strip() for value in (raw or '').split(',') if value.strip()]
@@ -470,7 +473,7 @@ def put_dish_image(files, org: str, site: str, dish_id: int):
     """Set or replace a dish's photo: JPEG, PNG, WebP or HEIC, stored as JPEG."""
     restaurant = member_site(org, site)
     dish = _site_dish(restaurant, dish_id)
-    stored, filename = store_image(files['file'], 'catalog')
+    stored, filename = store_image(files['file'], 'catalog', DISH_IMAGE_SIZE)
     if dish.storage_key:
         storage.delete_file(dish.storage_key)
     dish.storage_key, dish.image_url = stored['key'], stored['url']
