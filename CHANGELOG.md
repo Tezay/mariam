@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The error page shows a drawing, the support's address and the error's reference.**
 - **The vote preview in the settings is the students' card itself**, in light or dark like the dashboard.
+- **CI runs on Ubuntu 24.04, and the end-to-end tests in Playwright's image**, no longer stalled by the runner's package mirror.
 
 ### Fixed
 
