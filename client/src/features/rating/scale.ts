@@ -20,7 +20,13 @@ export interface RatingLevel {
 
 export const RATING_LEVELS: RatingLevel[] = [
   { value: 1, label: "Je n'ai pas aimé", color: 'hsl(var(--color-error))' },
-  { value: 2, label: "J'ai aimé", color: 'hsl(var(--color-success) / 0.55)' },
+  // Mixed with white rather than made transparent: on a dark background, transparency
+  // would fade it to a barely visible green.
+  {
+    value: 2,
+    label: "J'ai aimé",
+    color: 'color-mix(in srgb, hsl(var(--color-success)) 55%, white)',
+  },
   { value: 3, label: "J'ai adoré", color: 'hsl(var(--color-success))' },
 ];
 

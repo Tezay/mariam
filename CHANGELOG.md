@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The TV shows a drawing when there is no menu**: closed, no service today, or the menu still to come with the students' favourite dishes.
 - **`GET /v1/orgs/{org}/sites/{site}/favourites` lists a site's crowd favourites.**
+- **« Affichage et accessibilité » on the public pages**: theme, high contrast, text size, spacing and font (Atkinson Hyperlegible, OpenDyslexic), kept on the device; « Mon compte » offers the last three.
 
 ### Changed
 
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **On a phone, the dashboard scrolls in one place**: the top bar stays, action bars sit above the bottom bar, nothing runs off the right edge.
 - **« Écrans TV » counts screens, not page loads**: the most screens on in one day, each known by a random id it keeps.
 - **On a day without service, the TV no longer says the menu is not published yet.**
+- **« J'ai aimé » stays legible in the dark theme.**
 
 ## [0.23.0] - 2026-12-06
 

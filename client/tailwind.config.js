@@ -5,15 +5,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: [
-          'Inter Variable',
-          'Inter',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          'Segoe UI',
-          'Roboto',
-          'sans-serif',
-        ],
+        // One list, in index.css: the reading settings swap it.
+        sans: ['var(--font-family)'],
       },
       colors: {
         // The names shadcn/ui components expect, mapped to the CSS variables in index.css.

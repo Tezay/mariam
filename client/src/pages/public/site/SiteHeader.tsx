@@ -7,6 +7,7 @@ import { FavoriteButton } from '../favorites/FavoriteButton';
 import type { RestaurantPublic } from '../menu-types';
 import { addressLines } from './address';
 import { siteStatus, TONE_CLASSES, type SiteStatus } from './site-status';
+import { DisplayButton } from '../display/DisplayButton';
 
 function StatusMark({ status }: { status: SiteStatus }) {
   if (status.full) return <Gauge aria-hidden className="h-4 w-4 shrink-0" />;
@@ -86,6 +87,7 @@ export function SiteHeader({
               <Search aria-hidden className="h-4 w-4" />
               Rechercher
             </button>
+            <DisplayButton variant="icon" />
             {favorite}
             <NotificationsButton onClick={onOpenNotifications} />
           </div>

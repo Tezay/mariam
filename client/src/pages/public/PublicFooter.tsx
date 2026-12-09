@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { DisplayButton } from './display/DisplayButton';
 
 const LINK = 'py-3 hover:text-site-text';
 
@@ -27,6 +28,7 @@ export function PublicFooter({
             <Link to="/privacy" className={LINK}>
               Confidentialité
             </Link>
+            <DisplayButton variant="link" />
           </span>
         </div>
       </div>

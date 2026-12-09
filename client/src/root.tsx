@@ -6,6 +6,9 @@ import { redirectHosts } from './host-redirects.server';
 import type { loader as siteLoader } from './pages/public/site-route';
 import type { Route } from './+types/root';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/atkinson-hyperlegible-next';
+import '@fontsource/opendyslexic/400.css';
+import '@fontsource/opendyslexic/700.css';
 import './index.css';
 
 export const meta: Route.MetaFunction = () => [
