@@ -9,6 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { parisToday } from '@/lib/date-utils';
+import { RatingStep, VOTE_CARD } from '@/pages/public/menu/RatingStep';
 import type { SettingsState } from './useSettingsState';
 
 /** A category holding subcategories groups them; only its children carry dishes. */
@@ -87,16 +89,11 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
                 )}
               >
                 <span className="text-xs font-medium text-foreground">{preset.label}</span>
-                {/* Neutral like the student card: a preview that recolours the
-                    icons would not show what the site actually serves. */}
-                <span className="mt-2 flex items-center justify-around text-muted-foreground">
+                <span className="mt-2 flex items-center justify-around">
                   {RATING_LEVELS.map((level) => (
-                    <RatingIcons
-                      key={level.value}
-                      preset={preset}
-                      value={level.value}
-                      className="h-5 w-5"
-                    />
+                    <span key={level.value} style={{ color: level.color }}>
+                      <RatingIcons preset={preset} value={level.value} className="h-5 w-5" />
+                    </span>
                   ))}
                 </span>
               </button>
@@ -172,32 +169,24 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
   );
 }
 
-/** The public menu is light-only, so the preview keeps its literal colours. */
+/** The student card itself, in the dashboard's theme; a rating picked here goes nowhere. */
 function StudentPreview({ presetId }: { presetId: string }) {
-  const preset = ratingPreset(presetId);
   return (
     <div className="mt-4">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         Aperçu
       </p>
-      <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-        <p className="text-center text-base font-semibold text-gray-800">Ce menu vous a plu ?</p>
-        <p className="mt-1 text-center text-xs text-gray-400">
-          Votre avis, c'est anonyme, et ça aide votre restaurant.
-        </p>
-        <div className="mt-4 flex items-stretch justify-center gap-3">
-          {RATING_LEVELS.map((level) => (
-            <div
-              key={level.value}
-              className="flex min-h-[76px] flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-gray-100 bg-gray-50 px-2 py-3 text-gray-500"
-            >
-              <RatingIcons preset={preset} value={level.value} className="h-7 w-7" />
-              <span className="text-center text-[11px] font-medium leading-tight">
-                {level.label}
-              </span>
-            </div>
-          ))}
-        </div>
+      <div className="public-page overflow-hidden rounded-3xl">
+        <section className={cn(VOTE_CARD, 'mx-0 mb-0')}>
+          <RatingStep
+            today={parisToday()}
+            preset={ratingPreset(presetId)}
+            current={null}
+            series={null}
+            disabled={false}
+            onRate={() => {}}
+          />
+        </section>
       </div>
     </div>
   );
