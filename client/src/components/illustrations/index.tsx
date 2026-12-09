@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import Calendar from '@/assets/illustrations/calendar.svg?react';
 import Catalogue from '@/assets/illustrations/catalogue.svg?react';
 import Closures from '@/assets/illustrations/closures.svg?react';
+import ErrorDrawing from '@/assets/illustrations/error.svg?react';
 import Forbidden from '@/assets/illustrations/forbidden.svg?react';
 import News from '@/assets/illustrations/news.svg?react';
 import NotFound from '@/assets/illustrations/not-found.svg?react';
@@ -31,6 +32,7 @@ function illustration(Drawing: ComponentType<SVGProps<SVGSVGElement>>) {
 export const CalendarIllustration = illustration(Calendar);
 export const CatalogueIllustration = illustration(Catalogue);
 export const ClosuresIllustration = illustration(Closures);
+export const ErrorIllustration = illustration(ErrorDrawing);
 export const ForbiddenIllustration = illustration(Forbidden);
 export const NewsIllustration = illustration(News);
 export const NotFoundIllustration = illustration(NotFound);

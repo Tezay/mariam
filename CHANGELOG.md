@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The error page shows a drawing, the support's address and the error's reference.**
+
+### Fixed
+
+- **The dashboard no longer sticks on « Une erreur est survenue » after an update**: it reloads once, and the worker refuses damaged files.
+
 ## [0.23.0] - 2026-12-06
 
 ### Security

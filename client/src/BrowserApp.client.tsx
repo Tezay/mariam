@@ -17,7 +17,7 @@ const queryClient = new QueryClient({
 
 export default function BrowserApp() {
   return (
-    <ErrorBoundary fallback={<AppErrorFallback />}>
+    <ErrorBoundary fallback={(error) => <AppErrorFallback error={error} />}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ThemeProvider>

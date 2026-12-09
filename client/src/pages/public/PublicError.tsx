@@ -26,7 +26,7 @@ export function PublicError({ error, org, site }: { error: unknown; org?: string
       ? error.data
       : '';
   const missing = MISSING[kind];
-  if (!missing) return <PublicErrorFallback />;
+  if (!missing) return <PublicErrorFallback error={error} />;
   const [back, label] = wayBack(kind, org, site);
   return (
     <main className="public-page flex min-h-screen flex-col items-center justify-center px-6 text-center">
