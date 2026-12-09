@@ -5,7 +5,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        // One list, in index.css: the reading settings swap it.
+        // Read from index.css, where the reading settings swap the font.
         sans: ['var(--font-family)'],
       },
       colors: {

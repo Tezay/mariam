@@ -1,8 +1,6 @@
-// Loaded as a blocking script before the first paint, so neither dark mode nor a reading
-// setting ever flashes. It lives outside index.html so the Content-Security-Policy can allow
-// scripts from 'self' only. The dashboard keeps its saved theme, the public pages take the
-// visitor's choices (system by default), the TV stays as it is drawn. React applies a change
-// through window.__mariamDisplay, so the rules below exist once.
+// Blocking, before the first paint, so neither the theme nor a reading setting flashes; outside
+// index.html so the Content-Security-Policy can allow scripts from 'self' only. React applies
+// later changes through window.__mariamDisplay, so these rules exist once.
 (function () {
   var dashboard = /^\/(admin|org|login|activate|reset-password|unsubscribe)(\/|$)/;
   var tv = /^\/[^/]+\/[^/]+\/tv\/?$/;

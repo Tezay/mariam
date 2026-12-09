@@ -12,12 +12,11 @@ const KEY = 'mariam-display';
 
 declare global {
   interface Window {
-    /** Set by public/theme-init.js, which applies the preferences before the first paint. */
+    /** Set by public/theme-init.js. */
     __mariamDisplay?: { read(): DisplayPrefs; apply(prefs: DisplayPrefs): void };
   }
 }
 
-/** The reading preferences of this device, applied to the page as soon as they change. */
 export function useDisplayPrefs() {
   const [prefs, setPrefs] = useState<DisplayPrefs>({});
 

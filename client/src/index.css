@@ -133,8 +133,7 @@
 }
 
 /* ========================================
-   CONFORT DE LECTURE
-   Posés sur <html> par public/theme-init.js, d'après les réglages de l'appareil.
+   READING SETTINGS, set on <html> by public/theme-init.js
    ======================================== */
 html[data-text-size='large'] {
   font-size: 112.5%;
@@ -152,7 +151,7 @@ html[data-font='opendyslexic'] {
   --font-family: 'OpenDyslexic', 'Inter Variable', sans-serif;
 }
 
-/* WCAG 1.4.12's spacing, over the classes that set their own. */
+/* WCAG 1.4.12's spacing; !important wins over the tracking and leading classes. */
 html[data-spacing='airy'] body * {
   letter-spacing: 0.12em !important;
   word-spacing: 0.16em !important;

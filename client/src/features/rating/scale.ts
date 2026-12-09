@@ -20,8 +20,7 @@ export interface RatingLevel {
 
 export const RATING_LEVELS: RatingLevel[] = [
   { value: 1, label: "Je n'ai pas aimé", color: 'hsl(var(--color-error))' },
-  // Mixed with white rather than made transparent: on a dark background, transparency
-  // would fade it to a barely visible green.
+  // Mixed with white, not made transparent: transparency fades it on a dark background.
   {
     value: 2,
     label: "J'ai aimé",

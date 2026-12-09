@@ -18,7 +18,6 @@ interface Option {
   value: string;
   label: string;
   icon?: LucideIcon;
-  /** A word drawn the way the option sets the text, to see it before reading the label. */
   sample?: CSSProperties;
   font?: string;
 }
@@ -109,10 +108,6 @@ const TONES = {
   },
 };
 
-/**
- * The reading settings of this device; `only` keeps those that apply where it is shown,
- * `compact` lays each one on a line, without its help.
- */
 export function DisplaySettings({
   only,
   tone,

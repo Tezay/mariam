@@ -61,7 +61,6 @@ function DisplayPanel({
   );
 }
 
-/** Opens the reading settings: an icon in a header, a link in the footer. */
 export function DisplayButton({
   variant,
   className,

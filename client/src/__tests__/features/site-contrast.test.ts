@@ -4,7 +4,7 @@ import path from 'path';
 
 const css = fs.readFileSync(path.resolve(import.meta.dirname, '../../index.css'), 'utf8');
 
-/** The `--site-*` colours of the block opened by `selector` that declares them. */
+/** `:root` and `.dark` open other blocks too: this reads the one declaring `--site-*`. */
 function colours(selector: string): Record<string, number[]> {
   const block =
     css
