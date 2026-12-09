@@ -79,6 +79,6 @@ export default function Root() {
   return <Outlet />;
 }
 
-export function ErrorBoundary() {
-  return <AppErrorFallback />;
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <AppErrorFallback error={error} />;
 }

@@ -1,5 +1,7 @@
 // Runs after the app build: the precache list is read from the files that
 // build wrote.
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { build } from 'vite';
 import { injectManifest } from 'workbox-build';
 
@@ -33,8 +35,20 @@ const { count, size, warnings } = await injectManifest({
   ],
   // The map needs its tiles, which no offline copy has.
   globIgnores: [worker, 'assets/leaflet-*'],
-  // Vite already hashes these names.
-  dontCacheBustURLsMatching: /^assets\//,
+  // A revision and an integrity per file, even under a hashed name: the worker then
+  // refuses to cache a damaged copy, and replaces one it kept from before.
+  manifestTransforms: [
+    async (entries) => ({
+      manifest: await Promise.all(
+        entries.map(async (entry) => ({
+          ...entry,
+          integrity: `sha384-${createHash('sha384')
+            .update(await readFile(`${outDir}/${entry.url}`))
+            .digest('base64')}`,
+        }))
+      ),
+    }),
+  ],
 });
 
 if (warnings.length > 0) {

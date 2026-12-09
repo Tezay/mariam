@@ -228,6 +228,8 @@ Browser ──(1) subscribe──→ Backend ──(2) signed message──→ P
 Development registers the minimal worker directly. A production build bundles the other one and
 injects its precache list once the app is built; `client/src/entry.client.tsx` registers it, and
 a page still running the previous build reloads when the new worker takes over.
+Precached files carry an integrity hash; a module that fails to load reloads the page once, caches
+emptied (`client/src/lib/stale-build.ts`).
 
 ### Headers
 
