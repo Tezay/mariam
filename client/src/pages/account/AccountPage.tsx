@@ -8,6 +8,7 @@ import { APP_ENVIRONMENT, APP_VERSION, DOCUMENT_URLS } from '@/lib/runtime-confi
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { userApi } from '@/lib/api/user';
 import { publicApi } from '@/lib/api/public';
+import { DisplaySettings } from '@/features/display/DisplaySettings';
 import { NotificationSection } from '@/features/notifications/NotificationSection';
 import { notify } from '@/lib/toast';
 import { nowInstant } from '@/lib/date-utils';
@@ -625,6 +626,14 @@ export function AccountPage() {
 
       {/* Personal by nature, so they live with the account rather than with the site. */}
       <NotificationSection />
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">Confort de lecture</h2>
+        <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Ces réglages restent sur cet appareil.</p>
+          <DisplaySettings tone="dashboard" only={['textSize', 'spacing', 'font']} compact />
+        </div>
+      </section>
 
       {!!user?.sites.length && (
         <>

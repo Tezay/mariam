@@ -133,6 +133,14 @@ export function PrivacyPage({
             <Basis>Base légale : intérêt légitime (répondre à la recherche que vous lancez).</Basis>
           </Section>
 
+          <Section title="Vos réglages d’affichage">
+            <p>
+              Le thème, le contraste, la taille du texte, l’espacement et la police que vous
+              choisissez dans «&nbsp;Affichage et accessibilité&nbsp;» restent dans le stockage de
+              votre navigateur, sur cet appareil seulement. Ils ne nous sont jamais envoyés.
+            </p>
+          </Section>
+
           <Section title="Vos restaurants favoris">
             <p>
               Les restaurants que vous ajoutez à «&nbsp;Mes restaurants&nbsp;» restent dans le

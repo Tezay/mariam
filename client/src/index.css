@@ -133,6 +133,66 @@
 }
 
 /* ========================================
+   READING SETTINGS, set on <html> by public/theme-init.js
+   ======================================== */
+html[data-text-size='large'] {
+  font-size: 112.5%;
+}
+
+html[data-text-size='larger'] {
+  font-size: 125%;
+}
+
+html[data-font='atkinson'] {
+  --font-family: 'Atkinson Hyperlegible Next Variable', 'Inter Variable', sans-serif;
+}
+
+html[data-font='opendyslexic'] {
+  --font-family: 'OpenDyslexic', 'Inter Variable', sans-serif;
+}
+
+/* WCAG 1.4.12's spacing; !important wins over the tracking and leading classes. */
+html[data-spacing='airy'] body * {
+  letter-spacing: 0.12em !important;
+  word-spacing: 0.16em !important;
+}
+
+html[data-spacing='airy'] :where(p, li, dt, dd, label, blockquote, h1, h2, h3, h4, h5, h6) {
+  line-height: 1.6 !important;
+}
+
+/* At least 7:1 for text and 3:1 for lines (WCAG 1.4.6 and 1.4.11), checked by a test. */
+html[data-contrast='more'] {
+  --site-page: 255 255 255;
+  --site-surface: 255 255 255;
+  --site-raised: 240 242 245;
+  --site-text: 12 14 20;
+  --site-subtle: 52 57 68;
+  --site-line: 112 118 132;
+  --site-brand: 7 45 130;
+  --site-brand-solid: 7 45 130;
+  --site-ok: 6 82 60;
+  --site-soon: 105 57 0;
+  --site-danger: 130 20 12;
+  --site-note-text: 88 52 0;
+}
+
+html.dark[data-contrast='more'] {
+  --site-page: 10 12 16;
+  --site-surface: 20 23 30;
+  --site-raised: 30 34 44;
+  --site-text: 255 255 255;
+  --site-subtle: 218 222 230;
+  --site-line: 128 136 154;
+  --site-brand: 198 214 255;
+  --site-brand-solid: 28 66 176;
+  --site-ok: 140 232 196;
+  --site-soon: 255 214 140;
+  --site-danger: 255 198 192;
+  --site-note-text: 255 228 170;
+}
+
+/* ========================================
    ILLUSTRATIONS : LE THÈME SOMBRE
    Le thème clair est celui des fichiers SVG.
    ======================================== */
