@@ -2947,7 +2947,8 @@ export interface paths {
         /**
          * Count one view of a public page.
          * @description Body: `page_kind` (`today`, `tomorrow`, `day`, `tv` or `sites`), plus `site`, the
-         *     slug of the site a page belongs to. Read whatever the content type, which
+         *     slug of the site a page belongs to, and for `tv` the `screen`'s random id (32
+         *     hexadecimal characters), which counts screens. Read whatever the content type, which
          *     `navigator.sendBeacon` sets to text/plain to avoid a CORS preflight.
          *
          *     Always answers 204, even when telemetry is off or the body is wrong: a
@@ -8419,6 +8420,8 @@ export interface components {
             views: number;
             unique_visitors: number;
             org_root_views: number;
+            /** @description Most TV screens on in a single day of the period */
+            screens: number | null;
         };
         CapacityReached: {
             services: number;

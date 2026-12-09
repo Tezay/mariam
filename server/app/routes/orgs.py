@@ -1,3 +1,5 @@
+import re
+
 from flask import request
 from flask_smorest import Blueprint
 from sqlalchemy.orm import selectinload
@@ -165,6 +167,9 @@ def list_sites(org: str):
     ]}
 
 
+SCREEN_ID = re.compile(r'[0-9a-f]{32}')
+
+
 @orgs_bp.route('/<org>/page-views', methods=['POST'])
 @orgs_bp.doc(security=[])
 @limiter.limit(public_limit)
@@ -173,7 +178,8 @@ def record_view(org: str):
     """Count one view of a public page.
 
     Body: `page_kind` (`today`, `tomorrow`, `day`, `tv` or `sites`), plus `site`, the
-    slug of the site a page belongs to. Read whatever the content type, which
+    slug of the site a page belongs to, and for `tv` the `screen`'s random id (32
+    hexadecimal characters), which counts screens. Read whatever the content type, which
     `navigator.sendBeacon` sets to text/plain to avoid a CORS preflight.
 
     Always answers 204, even when telemetry is off or the body is wrong: a
@@ -198,5 +204,10 @@ def record_view(org: str):
         if not site:
             return '', 204
         owner = {'restaurant_id': site.id}
-    record_page_view(page_kind, get_client_ip(), request.headers.get('User-Agent', ''), **owner)
+    screen = payload.get('screen')
+    if not (isinstance(screen, str) and SCREEN_ID.fullmatch(screen)):
+        screen = None
+    record_page_view(
+        page_kind, get_client_ip(), request.headers.get('User-Agent', ''), **owner, screen=screen
+    )
     return '', 204

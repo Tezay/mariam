@@ -62,6 +62,14 @@ def _uniques_key(restaurant_id: int, day: date) -> str:
     return f'mariam:uv:{restaurant_id}:{day.isoformat()}'
 
 
+# Far above a campus's screens behind one address; bounds forged ids.
+SCREENS_PER_ADDRESS = 200
+
+
+def _screens_key(restaurant_id: int, day: date) -> str:
+    return f'mariam:screens:{restaurant_id}:{day.isoformat()}'
+
+
 def _budget_key(scope: str, owner: str, day: date, source: str) -> str:
     return f'mariam:cap:{scope}:{owner}:{day.isoformat()}:{source[:32]}'
 
@@ -91,8 +99,10 @@ def record_page_view(
     user_agent: str,
     restaurant_id: int | None = None,
     organization_id: int | None = None,
+    screen: str | None = None,
 ) -> None:
-    """Count one view, and the visitor when the page belongs to a site.
+    """Count one view, and the visitor when the page belongs to a site, or the
+    screen when the page is a site's TV display.
 
     Two budgets bound how far one source can move the figures. The per-visitor
     one is tight and catches a refresh loop; the per-address one is deliberately
@@ -114,6 +124,10 @@ def record_page_view(
             return
         visitor = digest(salt, ip, user_agent)
         address = digest(salt, ip)
+        # Before the view budgets: identical screens behind one address share a
+        # visitor, and its budget spent must not stop the next screen from counting.
+        if screen and restaurant_id and page_kind == 'tv':
+            _count_screen(client, restaurant_id, day, screen, address)
         if not claim_budget(
             client,
             _budget_key('visitor', owner, day, visitor),
@@ -154,6 +168,16 @@ def _count_visitor(client, restaurant_id: int, day: date, visitor: str, address:
     if client.pfadd(_uniques_key(restaurant_id, day), visitor):
         claim_budget(client, budget, cap)
     client.expire(_uniques_key(restaurant_id, day), _DAY_TTL)
+
+
+def _count_screen(client, restaurant_id: int, day: date, screen: str, address: str) -> None:
+    """Add the screen to the day's count, within this address's budget of new screens."""
+    budget = _budget_key('screens', _owner_token(restaurant_id, None), day, address)
+    if int(client.get(budget) or 0) >= SCREENS_PER_ADDRESS:
+        return
+    if client.pfadd(_screens_key(restaurant_id, day), screen):
+        claim_budget(client, budget, SCREENS_PER_ADDRESS)
+    client.expire(_screens_key(restaurant_id, day), _DAY_TTL)
 
 
 def _upsert_views(rows) -> None:
@@ -213,7 +237,7 @@ def flush_view_counters(app, days: list[date] | None = None) -> int:
 
 
 def persist_uniques(app, days: list[date] | None = None) -> int:
-    """Write the visitor estimates of the given days (today by default) to Postgres.
+    """Write the visitor and screen counts of the given days (today by default) to Postgres.
 
     GREATEST on conflict keeps this monotonic, so a day still in progress can be
     written at every flush rather than only once, at its close.
@@ -232,19 +256,22 @@ def persist_uniques(app, days: list[date] | None = None) -> int:
                         continue
                     restaurant_id = int(token[1:])
                     count = client.pfcount(_uniques_key(restaurant_id, target))
-                    if not count:
+                    screens = client.pfcount(_screens_key(restaurant_id, target))
+                    if not count and not screens:
                         continue
                     statement = insert(VisitorDailyUnique).values(
-                        restaurant_id=restaurant_id, date=target, unique_visitors=count
+                        restaurant_id=restaurant_id, date=target,
+                        unique_visitors=count or 0, screens=screens or 0,
                     )
                     db.session.execute(
                         statement.on_conflict_do_update(
                             constraint='uq_uv_site_date',
                             set_={
-                                'unique_visitors': db.func.greatest(
-                                    VisitorDailyUnique.unique_visitors,
-                                    statement.excluded.unique_visitors,
+                                column: db.func.greatest(
+                                    getattr(VisitorDailyUnique, column),
+                                    getattr(statement.excluded, column),
                                 )
+                                for column in ('unique_visitors', 'screens')
                             },
                         )
                     )
@@ -294,7 +321,9 @@ def forget_site(site_id: int) -> bool:
     try:
         for day in (today, today - timedelta(days=1)):
             client.srem(_dirty_key(day), token)
-            client.delete(_views_key(token, day), _uniques_key(site_id, day))
+            client.delete(
+                _views_key(token, day), _uniques_key(site_id, day), _screens_key(site_id, day)
+            )
     except Exception:
         logger.warning('Redis unavailable, counters of site %s not dropped', site_id)
         return False
@@ -319,6 +348,17 @@ def live_uniques(site_ids, day: date) -> dict[int, int]:
         return {}
     try:
         return {site_id: client.pfcount(_uniques_key(site_id, day)) or 0 for site_id in site_ids}
+    except Exception:
+        return {}
+
+
+def live_screens(site_ids, day: date) -> dict[int, int]:
+    """Screens of a day still held in Redis, before the day close."""
+    client = get_redis()
+    if client is None or not site_ids:
+        return {}
+    try:
+        return {site_id: client.pfcount(_screens_key(site_id, day)) or 0 for site_id in site_ids}
     except Exception:
         return {}
 

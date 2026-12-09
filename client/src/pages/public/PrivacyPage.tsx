@@ -50,7 +50,8 @@ export function PrivacyPage({
               Nous comptons les consultations des pages de menu, par site, par jour, par heure et
               selon le type de page consultée (menu du jour, semaine, écran d’affichage). Ces
               compteurs sont agrégés et ne contiennent aucune donnée vous concernant. Rien n’est
-              déposé sur votre appareil.
+              déposé sur votre appareil (sauf écran d’affichage TV : il garde un identifiant
+              aléatoire, renouvelé chaque année, qui sert seulement à compter les écrans).
             </p>
             <p>
               Pour estimer le nombre de visiteurs distincts, votre adresse IP et votre navigateur
