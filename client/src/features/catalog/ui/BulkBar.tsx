@@ -1,6 +1,7 @@
 import { Download, FolderInput, Scale, Tags, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { canCompare } from '../rules';
+import { ActionBar } from '@/components/layout/ActionBar';
 
 export interface BulkActions {
   askDelete: () => void;
@@ -54,7 +55,7 @@ export function BulkBar({
   onCompare: () => void;
 }) {
   return (
-    <div className="sticky bottom-4 z-20 mx-auto w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1.5 shadow-lg">
+    <ActionBar className="mx-auto w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-card p-1.5 shadow-lg">
       <div className="flex items-center gap-1">
         <span
           title={`${count} sélectionnés`}
@@ -95,6 +96,6 @@ export function BulkBar({
           <X className="h-4 w-4" />
         </button>
       </div>
-    </div>
+    </ActionBar>
   );
 }

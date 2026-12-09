@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { plural } from '@/features/analytics/format';
+import { ActionBar } from '@/components/layout/ActionBar';
 
 export function SaveBar({
   changes,
@@ -16,7 +17,7 @@ export function SaveBar({
 }) {
   if (changes === 0) return null;
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-border bg-card/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+    <ActionBar className="mt-6 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm text-muted-foreground">
           {changes} {plural(changes, 'modification')} non {plural(changes, 'enregistrée')}
@@ -30,6 +31,6 @@ export function SaveBar({
           </Button>
         </div>
       </div>
-    </div>
+    </ActionBar>
   );
 }

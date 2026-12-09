@@ -366,7 +366,7 @@ export function SatisfactionView({ sites = [], onSiteClick, onDishClick }: Satis
 
           {!isLoading && data && hasVotes && (
             <>
-              <section className="grid gap-4 lg:grid-cols-2">
+              <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="space-y-3">
                   <div>
                     <h2 className="text-sm font-semibold text-foreground">

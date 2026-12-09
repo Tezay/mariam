@@ -366,7 +366,7 @@ export function CalendarPage() {
   }, []);
 
   return (
-    <div className="flex h-[calc(100dvh-9rem)] flex-col overflow-hidden sidebar:h-[calc(100dvh-4rem)]">
+    <div className="flex h-full flex-col overflow-hidden">
       {onboardingDate && categoriesReady && (
         <MenuOnboardingWizard
           date={onboardingDate}

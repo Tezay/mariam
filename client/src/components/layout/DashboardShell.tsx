@@ -138,7 +138,15 @@ function DashboardShellContent({
 
   return (
     <>
-      <div className="flex h-screen overflow-hidden bg-background">
+      <div
+        className={cn(
+          'flex h-dvh overflow-hidden bg-background',
+          // How far the phone's floating bottom bar reaches up from the screen's edge.
+          immersive
+            ? '[--dashboard-bottom-inset:0rem]'
+            : '[--dashboard-bottom-inset:4.75rem] sidebar:[--dashboard-bottom-inset:0rem]'
+        )}
+      >
         <Sidebar navItems={navItems} homePath={homePath} extra={sidebarExtra} />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -151,7 +159,12 @@ function DashboardShellContent({
             extra={topbarExtra}
           />
           {banner ?? (pathname !== accountPath && <PushOffer />)}
-          <main className={cn('flex-1 overflow-auto', immersive ? 'pb-0' : 'pb-24 sidebar:pb-0')}>
+          <main
+            className={cn(
+              'relative flex-1 overflow-auto overscroll-contain',
+              immersive ? 'pb-0' : 'pb-[calc(var(--dashboard-bottom-inset)+1.25rem)] sidebar:pb-0'
+            )}
+          >
             <Suspense fallback={<ContentSkeleton />}>
               {/* A page keeps its place's data in its state: another place starts it afresh. */}
               <Outlet key={place && placePath(place)} />
