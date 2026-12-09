@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The error page shows a drawing, the support's address and the error's reference.**
+- **The vote preview in the settings is the students' card itself**, in light or dark like the dashboard.
 
 ### Fixed
 
