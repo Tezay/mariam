@@ -5167,6 +5167,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/sites/{site}/favourites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+                site: string;
+            };
+            cookie?: never;
+        };
+        /** The site's crowd favourites, best liked first, when it shows them. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    org: string;
+                    site: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FavouriteDishList"];
+                    };
+                };
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/sites/{site}/menus": {
         parameters: {
             query?: never;
@@ -8841,6 +8884,18 @@ export interface components {
              * @description When it was reached today
              */
             reached_at: string | null;
+        };
+        FavouriteDish: {
+            /** @description Votes naming the dish */
+            votes: number;
+            /** @description Those that liked the meal */
+            liked: number;
+            name: string;
+            image_url: string | null;
+        };
+        FavouriteDishList: {
+            /** @description Best liked first; empty on a site that does not show them */
+            items: components["schemas"]["FavouriteDish"][];
         };
         LiveStatusInput: {
             capacity_reached: boolean;

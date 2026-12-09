@@ -1,11 +1,17 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react';
-import { CalendarOff, Heart } from 'lucide-react';
+import { Heart } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { CapacityDial } from '@/components/CapacityDial';
+import {
+  ClosuresIllustration,
+  NoServiceIllustration,
+  UpcomingMenuIllustration,
+} from '@/components/illustrations';
 import { TagIcon } from '@/components/TagIcon';
 import type { Closure } from '@/lib/api/closures';
 import type { News } from '@/lib/api/news';
-import type { LiveStatus, PublicOrg } from '@/lib/api/sites';
+import { sitesApi, type FavouriteDish, type LiveStatus, type PublicOrg } from '@/lib/api/sites';
 import { capacityState, capacityText, type CapacityState } from '@/lib/capacity-state';
 import { getCategoryColor } from '@/lib/category-colors';
 import { formatParisTime, parisToday } from '@/lib/date-utils';
@@ -16,6 +22,7 @@ import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
 import { newsLabel } from '../menu/news-label';
 import type { PublicMenuData, RestaurantPublic } from '../menu-types';
+import { isServed } from '../site/days';
 import { siteStatus, type SiteStatus } from '../site/site-status';
 import { useLiveStatus } from '../site/use-live-status';
 import { usePublicMenu } from '../use-public-menu';
@@ -24,6 +31,7 @@ import {
   reopeningDay,
   screenQrUrl,
   tvCategories,
+  tvMain,
   type TvCategory,
   type TvDish,
 } from './tv-layout';
@@ -252,17 +260,11 @@ function TvMenu({
       <h1 className="m-0 font-extrabold" style={{ fontSize: u(38), letterSpacing: '-0.01em' }}>
         Menu du jour
       </h1>
-      {categories.length > 0 ? (
-        <div ref={ref} data-density={density} className="tv-menu min-h-0 flex-1 overflow-hidden">
-          {categories.map((category) => (
-            <TvCategoryCard key={category.id} category={category} />
-          ))}
-        </div>
-      ) : (
-        <p className="m-0 flex-1 text-site-subtle" style={{ fontSize: u(30) }}>
-          Le menu du jour n'est pas encore publié.
-        </p>
-      )}
+      <div ref={ref} data-density={density} className="tv-menu min-h-0 flex-1 overflow-hidden">
+        {categories.map((category) => (
+          <TvCategoryCard key={category.id} category={category} />
+        ))}
+      </div>
       {note && (
         <p
           className="m-0 flex items-baseline border border-site-note-line bg-site-note text-site-note-text"
@@ -276,33 +278,121 @@ function TvMenu({
   );
 }
 
+const NOTICE_ILLUSTRATION = 'w-[calc(var(--u)*300)]';
+
+/** The main area when there is no menu to show: a drawing, what is happening, what comes next. */
+function TvNotice({
+  illustration,
+  title,
+  children,
+}: {
+  illustration: ReactNode;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section
+      className="tv-main flex min-h-0 flex-col items-center justify-center border border-site-line bg-site-surface text-center"
+      style={{ gap: u(20), borderRadius: u(28), padding: u(48) }}
+    >
+      {illustration}
+      <h1 className="m-0 font-extrabold" style={{ fontSize: u(64), letterSpacing: '-0.02em' }}>
+        {title}
+      </h1>
+      {children}
+    </section>
+  );
+}
+
+function TvNext({ children }: { children: string }) {
+  return (
+    <p className="m-0 font-bold text-site-brand" style={{ fontSize: u(32) }}>
+      {children}
+    </p>
+  );
+}
+
 function TvClosure({ closure, serviceDays }: { closure: Closure; serviceDays: number[] }) {
   const reopening = reopeningDay(closure.end_date, serviceDays);
   return (
-    <section
-      className="tv-main flex flex-col items-center justify-center border border-site-line bg-site-surface text-center"
-      style={{ gap: u(20), borderRadius: u(28), padding: u(48) }}
+    <TvNotice
+      illustration={<ClosuresIllustration className={NOTICE_ILLUSTRATION} />}
+      title="Fermé aujourd'hui"
     >
-      <CalendarOff
-        aria-hidden
-        className="text-site-subtle"
-        strokeWidth={1.6}
-        style={{ width: u(120), height: u(120) }}
-      />
-      <h1 className="m-0 font-extrabold" style={{ fontSize: u(72), letterSpacing: '-0.02em' }}>
-        Fermé aujourd'hui
-      </h1>
       {closure.reason && (
         <p className="m-0 text-site-subtle" style={{ fontSize: u(34) }}>
           {closure.reason}
         </p>
       )}
-      {reopening && (
-        <p className="m-0 font-bold text-site-brand" style={{ fontSize: u(32) }}>
-          {`Réouverture ${dayOf(reopening).toLowerCase()}`}
-        </p>
+      {reopening && <TvNext>{`Réouverture ${dayOf(reopening).toLowerCase()}`}</TvNext>}
+    </TvNotice>
+  );
+}
+
+function TvNoService({ today, serviceDays }: { today: string; serviceDays: number[] }) {
+  const next = reopeningDay(today, serviceDays);
+  return (
+    <TvNotice
+      illustration={<NoServiceIllustration className={NOTICE_ILLUSTRATION} />}
+      title="Pas de service aujourd'hui"
+    >
+      {next && <TvNext>{`Prochain service ${dayOf(next).toLowerCase()}`}</TvNext>}
+    </TvNotice>
+  );
+}
+
+function TvMenuPending({ favourites }: { favourites: FavouriteDish[] }) {
+  return (
+    <TvNotice
+      illustration={<UpcomingMenuIllustration className={NOTICE_ILLUSTRATION} />}
+      title="Le menu arrive bientôt"
+    >
+      <p className="m-0 text-site-subtle" style={{ fontSize: u(30) }}>
+        Il s'affichera ici dès qu'il sera publié.
+      </p>
+      {favourites.length > 0 && (
+        <div className="w-full" style={{ marginTop: u(24) }}>
+          <h2
+            className="m-0 flex items-center justify-center font-extrabold uppercase text-site-subtle"
+            style={{ gap: u(10), fontSize: u(22), letterSpacing: '0.06em' }}
+          >
+            <Heart
+              aria-hidden
+              className="fill-current text-[#F5A524]"
+              style={{ width: u(24), height: u(24) }}
+            />
+            Les coups de cœur des étudiants
+          </h2>
+          <ul
+            className="m-0 flex list-none justify-center p-0"
+            style={{ gap: u(20), marginTop: u(16) }}
+          >
+            {favourites.map((dish) => (
+              <li
+                key={dish.name}
+                className="flex min-w-0 flex-1 flex-col items-center border border-site-line bg-site-raised"
+                style={{ maxWidth: u(320), gap: u(10), borderRadius: u(22), padding: u(16) }}
+              >
+                {dish.image_url && (
+                  <img
+                    src={dish.image_url}
+                    alt=""
+                    className="w-full object-cover"
+                    style={{ aspectRatio: '4 / 3', borderRadius: u(14) }}
+                  />
+                )}
+                <span className="font-bold leading-tight" style={{ fontSize: u(28) }}>
+                  {dish.name}
+                </span>
+                <span className="text-site-subtle" style={{ fontSize: u(21) }}>
+                  {`${Math.round((dish.liked / dish.votes) * 100)} % ont aimé`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </section>
+    </TvNotice>
   );
 }
 
@@ -445,6 +535,8 @@ function TvQr({ url }: { url: string }) {
   );
 }
 
+const FAVOURITES_STALE_MS = 60 * 60_000;
+
 export function TvScreen({
   organization,
   siteSlug,
@@ -484,6 +576,13 @@ export function TvScreen({
 
   const today = parisToday(now);
   const categories = menu.today?.menu ? tvCategories(menu.today.menu) : [];
+  const main = tvMain(!!closure, isServed(today, site.service_days), categories.length > 0);
+  const favourites = useQuery({
+    queryKey: ['tv-favourites', organization.slug, siteSlug],
+    queryFn: () => sitesApi.listFavourites({ org: organization.slug, site: siteSlug }),
+    enabled: main === 'pending',
+    staleTime: FAVOURITES_STALE_MS,
+  });
   const capacity = closure ? null : site.service_capacity;
   const todayItem = closure ? null : menu.todayEvent;
   const next = menu.upcomingEvents[0] ?? null;
@@ -523,6 +622,10 @@ export function TvScreen({
       <div className="tv-body" style={bodyStyle}>
         {closure ? (
           <TvClosure closure={closure} serviceDays={site.service_days} />
+        ) : main === 'no-service' ? (
+          <TvNoService today={today} serviceDays={site.service_days} />
+        ) : main === 'pending' ? (
+          <TvMenuPending favourites={favourites.data ?? []} />
         ) : (
           <TvMenu
             categories={categories}

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The TV shows a drawing when there is no menu**: closed, no service today, or the menu still to come with the students' favourite dishes.
+- **`GET /v1/orgs/{org}/sites/{site}/favourites` lists a site's crowd favourites.**
+
 ### Changed
 
 - **The error page shows a drawing, the support's address and the error's reference.**
@@ -17,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The dashboard no longer sticks on « Une erreur est survenue » after an update**: it reloads once, and the worker refuses damaged files.
 - **On a phone, the dashboard scrolls in one place**: the top bar stays, action bars sit above the bottom bar, nothing runs off the right edge.
 - **« Écrans TV » counts screens, not page loads**: the most screens on in one day, each known by a random id it keeps.
+- **On a day without service, the TV no longer says the menu is not published yet.**
 
 ## [0.23.0] - 2026-12-06
 

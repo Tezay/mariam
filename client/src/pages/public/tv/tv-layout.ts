@@ -86,6 +86,15 @@ export function menuDensity(categories: TvCategory[], portrait: boolean): number
   return level === -1 ? MAX_DENSITY : level;
 }
 
+export type TvMain = 'closed' | 'no-service' | 'pending' | 'menu';
+
+/** What the main area shows: a day without service is not a menu still to come. */
+export function tvMain(closed: boolean, served: boolean, hasMenu: boolean): TvMain {
+  if (closed) return 'closed';
+  if (!served) return 'no-service';
+  return hasMenu ? 'menu' : 'pending';
+}
+
 export function reopeningDay(end: string, serviceDays: number[]): string | null {
   for (let offset = 1; offset <= 14; offset += 1) {
     const day = addDays(end, offset);

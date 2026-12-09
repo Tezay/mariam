@@ -214,6 +214,18 @@ class CrowdFavouriteSchema(Schema):
     liked = fields.Int(required=True, metadata={'description': "Those that liked the meal"})
 
 
+class FavouriteDishSchema(CrowdFavouriteSchema):
+    name = fields.Str(required=True)
+    image_url = fields.Str(required=True, allow_none=True)
+
+
+class FavouriteDishListSchema(Schema):
+    items = fields.List(
+        fields.Nested(FavouriteDishSchema), required=True,
+        metadata={'description': "Best liked first; empty on a site that does not show them"},
+    )
+
+
 class PublicDishSchema(Schema):
     id = fields.Int(required=True)
     name = fields.Str(required=True)
