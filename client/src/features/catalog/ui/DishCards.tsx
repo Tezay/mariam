@@ -14,7 +14,7 @@ import { ReliabilityBadge } from '@/features/rating/ReliabilityBadge';
 
 export function DishCardsSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, index) => (
         <li key={index}>
           <Skeleton className="h-[96px] w-full rounded-xl" />
@@ -38,7 +38,7 @@ export function DishCards({
   selection?: Set<string>;
 }) {
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map((row) => {
         const path = categoryPath(categories ?? [], row.categoryId);
         const color = path ? getCategoryColor(path.leaf.color_key, path.leaf.order) : null;
@@ -91,7 +91,7 @@ export function DishCards({
                   )}
                   <TaxonomyBadges tags={row.tags} certifications={row.certifications} />
                 </div>
-                <div className="mt-1.5 flex items-center gap-3">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <DishMetrics metrics={metricsOf(row)} />
                   <ReliabilityBadge value={row.reliability} />
                   {scope === 'org' && (

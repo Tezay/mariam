@@ -32,6 +32,7 @@ import {
 import { isRichTextHtml } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
+import { ActionBar } from '@/components/layout/ActionBar';
 
 export function EditorToolbar({ editor }: { editor: ReturnType<typeof useEditor> }) {
   // Tiptap's state lives outside React: without this subscription a button only
@@ -604,7 +605,7 @@ export function NewsEditPage() {
           </div>
         </aside>
       </div>
-      <div className="fixed bottom-16 left-0 right-0 z-40 px-4 pb-2 lg:hidden">
+      <ActionBar className="mt-6 sidebar:hidden">
         <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-lg">
           {isDirty && (
             <span className="shrink-0 text-xs font-medium text-amber-600">Non enregistré</span>
@@ -634,7 +635,7 @@ export function NewsEditPage() {
             {status === 'published' ? 'Mettre à jour' : 'Publier'}
           </Button>
         </div>
-      </div>
+      </ActionBar>
     </Page>
   );
 }

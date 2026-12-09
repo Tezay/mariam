@@ -97,7 +97,7 @@ export function Sidebar({ navItems, homePath = '/admin', extra }: SidebarProps) 
     <motion.aside
       animate={{ width: isCollapsed ? 56 : 224 }}
       transition={{ duration: 0.2, ease: 'easeInOut' }}
-      className="hidden h-screen shrink-0 flex-col overflow-hidden border-r border-border bg-card sidebar:flex"
+      className="hidden h-full shrink-0 flex-col overflow-hidden border-r border-border bg-card sidebar:flex"
     >
       <div className="relative h-14 shrink-0 overflow-hidden border-b border-border">
         <NavLink to={homePath} aria-label="Accueil" className="absolute inset-0">

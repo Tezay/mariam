@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { ActionBar } from '@/components/layout/ActionBar';
 
 // Sticky, not fixed: at the end of the page the bar takes its own place after
 // the last field instead of covering it.
@@ -60,7 +61,7 @@ export function UnsavedChanges({
   return (
     <>
       {hasChanges && (
-        <div className={cn('sticky bottom-[4.75rem] z-30 mt-8 sidebar:bottom-4', className)}>
+        <ActionBar className={cn('mt-8', className)}>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 shadow-lg animate-in fade-in slide-in-from-bottom-2">
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
@@ -72,7 +73,7 @@ export function UnsavedChanges({
               {isSaving ? 'Enregistrement…' : 'Enregistrer'}
             </Button>
           </div>
-        </div>
+        </ActionBar>
       )}
 
       <AlertDialog

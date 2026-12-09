@@ -81,12 +81,12 @@ export function HorairesTab({ state }: { state: SettingsState }) {
               </label>
 
               {sameHoursForAll ? (
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2 sm:gap-4">
                   <div>
                     <Label className="mb-1 block text-xs text-muted-foreground">Ouverture</Label>
                     <Input
                       type="time"
-                      className="w-32"
+                      className="w-[6.5rem] sm:w-32"
                       value={Object.values(serviceHours)[0]?.open ?? '11:30'}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -108,7 +108,7 @@ export function HorairesTab({ state }: { state: SettingsState }) {
                     <Label className="mb-1 block text-xs text-muted-foreground">Fermeture</Label>
                     <Input
                       type="time"
-                      className="w-32"
+                      className="w-[6.5rem] sm:w-32"
                       value={Object.values(serviceHours)[0]?.close ?? '14:00'}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -131,15 +131,18 @@ export function HorairesTab({ state }: { state: SettingsState }) {
                   {[...serviceDays]
                     .sort((a, b) => a - b)
                     .map((d) => (
-                      <div key={d} className="flex items-center gap-4">
-                        <span className="w-24 text-sm font-medium">{DAY_NAMES[d]}</span>
+                      <div
+                        key={d}
+                        className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap sm:gap-4"
+                      >
+                        <span className="w-full text-sm font-medium sm:w-24">{DAY_NAMES[d]}</span>
                         <div>
                           <Label className="mb-1 block text-xs text-muted-foreground">
                             Ouverture
                           </Label>
                           <Input
                             type="time"
-                            className="w-32"
+                            className="w-[6.5rem] sm:w-32"
                             value={serviceHours[String(d)]?.open ?? '11:30'}
                             onChange={(e) =>
                               setServiceHours((prev) => ({
@@ -159,7 +162,7 @@ export function HorairesTab({ state }: { state: SettingsState }) {
                           </Label>
                           <Input
                             type="time"
-                            className="w-32"
+                            className="w-[6.5rem] sm:w-32"
                             value={serviceHours[String(d)]?.close ?? '14:00'}
                             onChange={(e) =>
                               setServiceHours((prev) => ({

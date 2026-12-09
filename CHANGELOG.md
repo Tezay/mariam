@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The dashboard no longer sticks on « Une erreur est survenue » after an update**: it reloads once, and the worker refuses damaged files.
+- **On a phone, the dashboard scrolls in one place**: the top bar stays, action bars sit above the bottom bar, nothing runs off the right edge.
 
 ## [0.23.0] - 2026-12-06
 
