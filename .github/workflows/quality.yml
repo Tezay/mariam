@@ -20,7 +20,7 @@ concurrency:
 jobs:
   changes:
     name: Detect changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.decide.outputs.backend }}
@@ -147,7 +147,7 @@ jobs:
     name: Backend lint (ruff + mypy)
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -173,7 +173,7 @@ jobs:
     name: Backend tests (pytest)
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
@@ -220,7 +220,7 @@ jobs:
     name: Frontend lint (ESLint + Prettier)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -253,7 +253,7 @@ jobs:
     name: Frontend tests (Vitest)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -282,7 +282,7 @@ jobs:
     name: Frontend build (tsc + Vite)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -315,7 +315,7 @@ jobs:
     name: Backend image (build only)
     needs: changes
     if: needs.changes.outputs.image_backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -339,7 +339,7 @@ jobs:
     name: Frontend image (build only)
     needs: changes
     if: needs.changes.outputs.image_frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -363,7 +363,7 @@ jobs:
     name: Backup image (ShellCheck + round trip)
     needs: changes
     if: needs.changes.outputs.backup == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -380,7 +380,7 @@ jobs:
     name: Proxy image (ShellCheck + routing and client address)
     needs: changes
     if: needs.changes.outputs.proxy == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,7 +397,7 @@ jobs:
     name: End-to-end (Playwright)
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
@@ -470,10 +470,6 @@ jobs:
         working-directory: client
         run: bun run build
 
-      - name: Install Chromium
-        working-directory: client
-        run: bunx playwright install --with-deps chromium
-
       - name: Start the frontend server
         working-directory: client
         env:
@@ -486,9 +482,17 @@ jobs:
           done
           exit 1
 
+      # The official image carries the browsers and their system libraries: installing them
+      # here goes through the runner's apt mirror, which stalls for minutes at times.
       - name: Run the tests
         working-directory: client
-        run: bunx playwright test
+        run: |
+          version=$(node -p "require('./node_modules/@playwright/test/package.json').version")
+          docker run --rm --network host --ipc host \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI -e E2E_PASSWORD \
+            -v "$PWD:/work" -w /work \
+            "mcr.microsoft.com/playwright:v${version}-noble" \
+            npx playwright test
 
       - name: Keep the logs and the report
         if: failure()
@@ -505,7 +509,7 @@ jobs:
     name: API contract (OpenAPI + client types)
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       FLASK_APP: run.py
@@ -568,7 +572,7 @@ jobs:
       - api-contract
     # always(), not !cancelled(): a required check that is skipped counts as passed.
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Fail on a failed or cancelled job

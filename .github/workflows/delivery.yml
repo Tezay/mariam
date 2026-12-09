@@ -36,7 +36,7 @@ jobs:
   release:
     name: Tag names the release
     if: ${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,7 +55,7 @@ jobs:
     name: Publish ${{ matrix.component }} image
     needs: [quality, release]
     if: ${{ !cancelled() && needs.quality.result == 'success' && needs.release.result != 'failure' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -139,7 +139,7 @@ jobs:
     needs: build
     # A skipped job skips every job after it: on main, the release check is skipped.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
       name: staging
@@ -231,7 +231,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.staging.result == 'success'
       && github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
       name: production
