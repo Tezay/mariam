@@ -44,7 +44,7 @@ dependencies = [
     # HTML sanitizing
     "nh3>=0.3.0",
     # WSGI
-    "gunicorn==26.2.0",
+    "gunicorn==27.0.1",
     # Error tracking
     "sentry-sdk[flask]>=2.0.0",
 ]
