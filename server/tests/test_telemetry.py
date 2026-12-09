@@ -11,11 +11,13 @@ from conftest import TEST_ORG_SLUG, FakeRedis, auth_headers, get_token, make_res
 
 
 def _track(client, page_kind, site=None, ip='198.51.100.4', user_agent='Mozilla/5.0',
-           origin='http://localhost:5173'):
+           origin='http://localhost:5173', screen=None):
     """Post a beacon the way a browser does, to the test's one organization."""
     payload = {'page_kind': page_kind}
     if site:
         payload['site'] = site
+    if screen:
+        payload['screen'] = screen
     headers = {'X-Real-IP': ip, 'User-Agent': user_agent}
     if origin:
         headers['Origin'] = origin
@@ -87,6 +89,60 @@ class TestCollection:
         res = _track(client, 'today', 'nope')
         assert res.status_code == 204
         assert fake.hashes == {}
+
+
+SCREEN_A, SCREEN_B, SCREEN_C = 'a' * 32, 'b' * 32, 'c' * 32
+
+
+class TestScreens:
+    def _screens(self, fake, rid):
+        return fake.pfcount(f'mariam:screens:{rid}:{paris_today().isoformat()}')
+
+    def test_a_screen_that_reloads_counts_once(self, app, client, monkeypatch):
+        fake = _use_fake_redis(monkeypatch)
+        _, rid = _org_with_site('scr-org', 'SCR')
+
+        for _ in range(5):
+            _track(client, 'tv', 'scr', screen=SCREEN_A)
+
+        assert self._screens(fake, rid) == 1
+
+    def test_identical_screens_behind_one_address_count_apart(self, app, client, monkeypatch):
+        monkeypatch.setenv('TELEMETRY_VISITOR_DAILY_CAP', '1')
+        fake = _use_fake_redis(monkeypatch)
+        _, rid = _org_with_site('scr-org', 'SCR')
+
+        _track(client, 'tv', 'scr', screen=SCREEN_A)
+        _track(client, 'tv', 'scr', screen=SCREEN_B)
+
+        assert self._screens(fake, rid) == 2
+
+    def test_one_address_cannot_mint_screens(self, app, client, monkeypatch):
+        monkeypatch.setattr(telemetry, 'SCREENS_PER_ADDRESS', 2)
+        fake = _use_fake_redis(monkeypatch)
+        _, rid = _org_with_site('scr-org', 'SCR')
+
+        for screen in (SCREEN_A, SCREEN_B, SCREEN_C):
+            _track(client, 'tv', 'scr', screen=screen)
+
+        assert self._screens(fake, rid) == 2
+
+    @pytest.mark.parametrize('screen', ['A' * 32, 'a' * 31, 'not-a-screen-id-at-all-not-a-scr'])
+    def test_a_malformed_screen_id_is_not_counted(self, app, client, monkeypatch, screen):
+        fake = _use_fake_redis(monkeypatch)
+        _, rid = _org_with_site('scr-org', 'SCR')
+
+        _track(client, 'tv', 'scr', screen=screen)
+
+        assert self._screens(fake, rid) == 0
+
+    def test_only_the_tv_page_counts_screens(self, app, client, monkeypatch):
+        fake = _use_fake_redis(monkeypatch)
+        _, rid = _org_with_site('scr-org', 'SCR')
+
+        _track(client, 'today', 'scr', screen=SCREEN_A)
+
+        assert self._screens(fake, rid) == 0
 
 
 class TestAbuseResistance:
@@ -308,6 +364,23 @@ class TestTrafficEndpoint:
         assert {row['page_kind']: row['views'] for row in body['by_page_kind']} == {
             'today': 1, 'screen_qr': 1, 'tv': 9
         }
+
+    def test_screens_report_the_busiest_day(self, app, client, monkeypatch):
+        _use_fake_redis(monkeypatch)
+        org_id, rid = _org_with_site('screens-org', 'SCN')
+        self._supervisor(org_id, rid)
+        token = get_token(client, email='sup@mariam.app')
+        assert self._traffic(client, org_id, token, '7d')['totals']['screens'] is None
+
+        yesterday = paris_today() - datetime.timedelta(days=1)
+        db.session.add(VisitorDailyUnique(restaurant_id=rid, date=yesterday, screens=3))
+        db.session.commit()
+        for screen in (SCREEN_A, SCREEN_B):
+            for _ in range(4):
+                _track(client, 'tv', 'scn', screen=screen)
+
+        assert self._traffic(client, org_id, token, '7d')['totals']['screens'] == 3
+        assert self._traffic(client, org_id, token, '1d')['totals']['screens'] == 2
 
     def test_todays_visitors_are_not_counted_twice(self, app, client, monkeypatch):
         _use_fake_redis(monkeypatch)

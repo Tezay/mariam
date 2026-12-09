@@ -361,7 +361,7 @@ campus behind a single address rather than for one visitor.
 | `GET` | `/v1/orgs/{org}/sites/{site}/menus/{date}/vote` | What the device in `Device-Id` may rate today, its own vote, and while the vote is open the site's last 100 days with a published menu (`service_days`), from which the page draws the visitor's series |
 | `PUT` | `/v1/orgs/{org}/sites/{site}/menus/{date}/vote` | Rate today's meal: `rating` 1-3, optional `dish_ids` and `fingerprint`; `201` for the first vote, `200` for a change |
 | `POST` | `/v1/devices` | A signed device token, for `Device-Id` |
-| `POST` | `/v1/orgs/{org}/page-views` | Count one view of a public page (`page_kind`, and `site` for a site's page); always `204` |
+| `POST` | `/v1/orgs/{org}/page-views` | Count one view of a public page (`page_kind`, `site` for a site's page, `screen` for its TV display); always `204` |
 
 ```bash
 curl https://crous-example.mariam.app/v1/orgs/crous-example/sites/sciences/menus/2026-10-16
@@ -646,7 +646,8 @@ Notes:
 - Rates are `null` when their denominator is zero.
 - The status matrix covers the last 30 days, whatever the period.
 - Traffic excludes signage screens (`page_kind` `tv`), which refresh unattended;
-  those appear only in the page-kind split. The page of an organization, which
+  those appear only in the page-kind split. `totals.screens` is the most screens
+  on in one day of the period, each known by the random `screen` id it sends. The page of an organization, which
   lists its sites, is counted against the organization and reported separately
   as `totals.org_root_views`, under `O` only.
 - `capacity_reached` counts the services a team said full over the period, and their sites;

@@ -2610,7 +2610,7 @@
           }
         },
         "summary": "Count one view of a public page.",
-        "description": "Body: `page_kind` (`today`, `tomorrow`, `day`, `tv` or `sites`), plus `site`, the\nslug of the site a page belongs to. Read whatever the content type, which\n`navigator.sendBeacon` sets to text/plain to avoid a CORS preflight.\n\nAlways answers 204, even when telemetry is off or the body is wrong: a\nvisitor must never see a page degraded by a counter.",
+        "description": "Body: `page_kind` (`today`, `tomorrow`, `day`, `tv` or `sites`), plus `site`, the\nslug of the site a page belongs to, and for `tv` the `screen`'s random id (32\nhexadecimal characters), which counts screens. Read whatever the content type, which\n`navigator.sendBeacon` sets to text/plain to avoid a CORS preflight.\n\nAlways answers 204, even when telemetry is off or the body is wrong: a\nvisitor must never see a page degraded by a counter.",
         "tags": [
           "orgs"
         ],
@@ -11758,10 +11758,16 @@
           },
           "org_root_views": {
             "type": "integer"
+          },
+          "screens": {
+            "type": "integer",
+            "description": "Most TV screens on in a single day of the period",
+            "nullable": true
           }
         },
         "required": [
           "org_root_views",
+          "screens",
           "unique_visitors",
           "views"
         ],

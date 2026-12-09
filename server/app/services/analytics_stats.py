@@ -28,7 +28,7 @@ from .dish_stats import last_served
 from .ratings import dish_reading, liked_count, share, threshold, to_watch
 from .redis_client import get_redis
 from .service_calendar import closures_by_site
-from .telemetry import live_uniques
+from .telemetry import live_screens, live_uniques
 
 PERIODS = {'1d': 1, '7d': 7, '30d': 30, '90d': 90}
 DEFAULT_PERIOD = '30d'
@@ -588,17 +588,18 @@ def votes_per_site(site_ids, start: date, end: date) -> dict[int, tuple[int, flo
 
 
 def _daily_uniques(site_ids, start: date, end: date) -> dict[tuple[int, date], int]:
-    """The estimate of each site and day of the window, summable over either axis.
+    """The estimate of each site and day of the window, summable over either axis."""
+    return _daily_counts(site_ids, start, end, VisitorDailyUnique.unique_visitors, live_uniques)
+
+
+def _daily_counts(site_ids, start: date, end: date, column, live) -> dict[tuple[int, date], int]:
+    """A daily count of each site and day of the window.
 
     Today's stored row trails Redis between two flushes: comparing the two rather
     than adding them keeps the same visitors from being counted twice.
     """
     rows = (
-        db.session.query(
-            VisitorDailyUnique.restaurant_id,
-            VisitorDailyUnique.date,
-            VisitorDailyUnique.unique_visitors,
-        )
+        db.session.query(VisitorDailyUnique.restaurant_id, VisitorDailyUnique.date, column)
         .filter(
             VisitorDailyUnique.restaurant_id.in_(site_ids),
             VisitorDailyUnique.date >= start,
@@ -610,9 +611,21 @@ def _daily_uniques(site_ids, start: date, end: date) -> dict[tuple[int, date], i
 
     today = paris_today()
     if start <= today <= end:
-        for site_id, count in live_uniques(site_ids, today).items():
+        for site_id, count in live(site_ids, today).items():
             daily[(site_id, today)] = max(daily.get((site_id, today), 0), count)
     return daily
+
+
+def screens_peak(site_ids, start: date, end: date) -> int | None:
+    """The most screens on in one day: distinct within a day, not across days, whose
+    ids are not comparable. None before any screen was counted.
+    """
+    by_day: dict[date, int] = {}
+    for (_, day), count in _daily_counts(
+        site_ids, start, end, VisitorDailyUnique.screens, live_screens
+    ).items():
+        by_day[day] = by_day.get(day, 0) + count
+    return max(by_day.values(), default=0) or None
 
 
 def uniques_per_site(site_ids, start: date, end: date) -> dict[int, int]:
@@ -653,7 +666,7 @@ def traffic_stats(scope: Scope, organization_id=None) -> dict:
         return {
             'granularity': 'day',
             'series': [], 'by_site': [], 'by_page_kind': [], 'hour_profile': [],
-            'totals': {'views': 0, 'unique_visitors': 0, 'org_root_views': 0},
+            'totals': {'views': 0, 'unique_visitors': 0, 'org_root_views': 0, 'screens': None},
             'capacity_reached': {'services': 0, 'sites': 0, 'usual_time': None},
         }
 
@@ -729,6 +742,7 @@ def traffic_stats(scope: Scope, organization_id=None) -> dict:
             'views': sum(views_by_date.values()),
             'unique_visitors': sum(uniques_by_site.values()),
             'org_root_views': _org_root_views(organization_id, scope.start, scope.end),
+            'screens': screens_peak(site_ids, scope.start, scope.end),
         },
         'capacity_reached': _capacity_reached(site_ids, scope.start, scope.end),
     }

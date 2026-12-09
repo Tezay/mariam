@@ -11,6 +11,7 @@ import { getCategoryColor } from '@/lib/category-colors';
 import { formatParisTime, parisToday } from '@/lib/date-utils';
 import { getServiceStatus } from '@/lib/service-utils';
 import { trackPageView } from '@/lib/telemetry';
+import { screenId } from './screen-id';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
 import { newsLabel } from '../menu/news-label';
@@ -463,7 +464,7 @@ export function TvScreen({
 }) {
   useSignage();
   useEffect(() => {
-    trackPageView('tv', organization.slug, siteSlug);
+    trackPageView('tv', organization.slug, siteSlug, screenId() ?? undefined);
   }, [organization.slug, siteSlug]);
 
   const now = useNow(serverNow, 15_000);

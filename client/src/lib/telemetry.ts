@@ -21,13 +21,19 @@ export const QR_SOURCES = [
 // day within the same page is not.
 const sent = new Set<string>();
 
-export function trackPageView(pageKind: PageKind, org: string, site?: string): void {
+/** `screen`, the TV display's own id, counts screens apart from page loads. */
+export function trackPageView(
+  pageKind: PageKind,
+  org: string,
+  site?: string,
+  screen?: string
+): void {
   const key = `${pageKind}:${org}:${site ?? ''}`;
   if (sent.has(key)) return;
   sent.add(key);
 
   const url = `${API_URL}/orgs/${encodeURIComponent(org)}/page-views`;
-  const payload = JSON.stringify({ page_kind: pageKind, site });
+  const payload = JSON.stringify({ page_kind: pageKind, site, screen });
   try {
     // sendBeacon survives the page being closed and skips the CORS preflight.
     if (navigator.sendBeacon?.(url, new Blob([payload], { type: 'text/plain' }))) {

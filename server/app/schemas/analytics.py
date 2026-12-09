@@ -193,6 +193,10 @@ class TrafficTotalsSchema(Schema):
     views = fields.Int(required=True)
     unique_visitors = fields.Int(required=True)
     org_root_views = fields.Int(required=True)
+    screens = fields.Int(
+        required=True, allow_none=True,
+        metadata={'description': "Most TV screens on in a single day of the period"},
+    )
 
 
 class CapacityReachedSchema(Schema):

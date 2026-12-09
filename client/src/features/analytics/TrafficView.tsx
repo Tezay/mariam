@@ -86,10 +86,9 @@ export function TrafficView({ sites = [], onSiteClick }: TrafficViewProps) {
   const capacityLine = data ? capacityReachedLine(data.capacity_reached) : null;
   const kindViews = (kind: string) =>
     data?.by_page_kind.find((row) => row.page_kind === kind)?.views ?? 0;
-  const screenViews = kindViews('tv');
   const scans = qrLine(kindViews('screen_qr'), kindViews('poster_qr'));
   const isComparative = (data?.by_site.length ?? 0) > 1;
-  const hasTraffic = (totals?.views ?? 0) > 0 || screenViews > 0;
+  const hasTraffic = (totals?.views ?? 0) > 0 || (totals?.screens ?? 0) > 0;
 
   return (
     <div className="space-y-6">
@@ -138,8 +137,8 @@ export function TrafficView({ sites = [], onSiteClick }: TrafficViewProps) {
               label="Écrans TV"
               icon={MonitorPlay}
               loading={isLoading}
-              value={formatNumber(screenViews)}
-              hint="affichages, hors consultations"
+              value={totals?.screens != null ? formatNumber(totals.screens) : PLACEHOLDER}
+              hint="écrans allumés, au plus un même jour"
             />
           </div>
 

@@ -63,7 +63,7 @@ class PageViewRollup(db.Model):
 
 
 class VisitorDailyUnique(db.Model):
-    """Approximate unique visitors per site and day, closed from a Redis HyperLogLog.
+    """Approximate unique visitors and screens per site and day, closed from Redis HyperLogLogs.
 
     Daily granularity is imposed by the salt rotation: the hashes of two days are
     not comparable, so they cannot be merged into a finer bucket.
@@ -77,6 +77,8 @@ class VisitorDailyUnique(db.Model):
     )
     date = db.Column(db.Date, nullable=False)
     unique_visitors = db.Column(db.Integer, nullable=False, default=0)
+    # TV displays seen that day, each known by the random id it keeps.
+    screens = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(UTC))
 
     __table_args__ = (
