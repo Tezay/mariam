@@ -23,6 +23,7 @@ export type CalendarSettings = Schemas['CalendarSettings'];
 export type CalendarSettingsPatch = Schemas['CalendarSettingsPatch'];
 export type SitePhoto = Schemas['SitePhoto'];
 export type LiveStatus = Schemas['LiveStatus'];
+export type FavouriteDish = Schemas['FavouriteDish'];
 export type PosterLayout = 'a4' | 'tent';
 export type SiteTodo = Schemas['Todo'];
 
@@ -51,6 +52,10 @@ export const sitesApi = {
   getLiveStatus: async (ref: SiteRef): Promise<LiveStatus> =>
     (await publicAxios.get(`${sitePath(ref)}/live-status`, { timeout: PUBLIC_API_TIMEOUT_MS }))
       .data,
+
+  listFavourites: async (ref: SiteRef): Promise<FavouriteDish[]> =>
+    (await publicAxios.get(`${sitePath(ref)}/favourites`, { timeout: PUBLIC_API_TIMEOUT_MS })).data
+      .items,
 
   getOwnLiveStatus: async (ref: SiteRef): Promise<LiveStatus> =>
     (await api.get(`${sitePath(ref)}/live-status`)).data,

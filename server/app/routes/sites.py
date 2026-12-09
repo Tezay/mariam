@@ -11,6 +11,7 @@ from ..models import (
     AuditLog,
     Certification,
     DietaryTag,
+    DishCatalog,
     Restaurant,
     RestaurantPhoto,
     RestaurantServiceHours,
@@ -21,7 +22,7 @@ from ..models.restaurant_calendar import RestaurantCalendarSettings
 from ..multipart import LOCATION as MULTIPART
 from ..problems import Blueprint, Problem
 from ..schemas.common import FileUploadSchema
-from ..schemas.public import LiveStatusSchema
+from ..schemas.public import FavouriteDishListSchema, LiveStatusSchema
 from ..schemas.sites import (
     CalendarSettingsPatchSchema,
     CalendarSettingsSchema,
@@ -38,6 +39,7 @@ from ..schemas.sites import (
 )
 from ..security import limiter, public_limit
 from ..services.menu_window import visible_range
+from ..services.ratings import crowd_favourites
 from ..services.storage import storage
 from ..services.todo import todo_view
 from ..utils.time import paris_today
@@ -453,6 +455,25 @@ def get_live_status(org: str, site: str):
     """Whether the team says today's service has reached its capacity."""
     restaurant, _ = readable_site(org, site)
     return _live_status(restaurant)
+
+
+@sites_bp.route('/<site>/favourites', methods=['GET'])
+@sites_bp.doc(security=SESSION_OPTIONAL)
+@limiter.limit(public_limit)
+@sites_bp.response(200, FavouriteDishListSchema)
+def list_favourites(org: str, site: str):
+    """The site's crowd favourites, best liked first, when it shows them."""
+    restaurant, _ = readable_site(org, site)
+    favourites = crowd_favourites([restaurant])
+    dishes = {
+        dish.id: dish
+        for dish in DishCatalog.query.filter(DishCatalog.id.in_(list(favourites))).all()
+    } if favourites else {}
+    return {'items': [
+        {'name': dishes[dish_id].name, 'image_url': dishes[dish_id].image_url, **reading}
+        for dish_id, reading in favourites.items()
+        if dish_id in dishes
+    ]}
 
 
 @sites_bp.route('/<site>/live-status', methods=['PUT'])

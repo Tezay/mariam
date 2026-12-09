@@ -103,3 +103,18 @@ def test_a_new_site_shows_them_until_its_admin_turns_them_off(app, client):
 
     assert res.get_json()['show_crowd_favourites'] is False
     assert 'show_crowd_favourites' not in client.get(site_path(rid)).get_json()
+
+
+def test_the_screen_lists_them_best_liked_first(client, site):
+    items = client.get(f'{site_path(site)}/favourites').get_json()['items']
+
+    assert [(item['name'], item['liked']) for item in items] == [
+        ('Gratin', 10), ('Tarte', 9), ('Riz', 8)
+    ]
+
+
+def test_the_screen_lists_none_on_a_site_that_turned_them_off(client, site):
+    db.session.get(Restaurant, site).show_crowd_favourites = False
+    db.session.commit()
+
+    assert client.get(f'{site_path(site)}/favourites').get_json()['items'] == []

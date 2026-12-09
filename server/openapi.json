@@ -5565,6 +5565,58 @@
         ]
       }
     },
+    "/v1/orgs/{org}/sites/{site}/favourites": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouriteDishList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The site's crowd favourites, best liked first, when it shows them.",
+        "tags": [
+          "sites"
+        ],
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "site",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
     "/v1/orgs/{org}/sites/{site}/menus": {
       "get": {
         "parameters": [
@@ -13355,6 +13407,49 @@
         "required": [
           "capacity_reached",
           "reached_at"
+        ],
+        "additionalProperties": false
+      },
+      "FavouriteDish": {
+        "type": "object",
+        "properties": {
+          "votes": {
+            "type": "integer",
+            "description": "Votes naming the dish"
+          },
+          "liked": {
+            "type": "integer",
+            "description": "Those that liked the meal"
+          },
+          "name": {
+            "type": "string"
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "image_url",
+          "liked",
+          "name",
+          "votes"
+        ],
+        "additionalProperties": false
+      },
+      "FavouriteDishList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Best liked first; empty on a site that does not show them",
+            "items": {
+              "$ref": "#/components/schemas/FavouriteDish"
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },

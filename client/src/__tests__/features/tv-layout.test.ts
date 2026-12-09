@@ -9,7 +9,9 @@ import {
   rotationOf,
   screenQrUrl,
   tvCategories,
+  tvMain,
 } from '@/pages/public/tv/tv-layout';
+import { isServed } from '@/pages/public/site/days';
 
 function dish(id: number) {
   return { id, name: `Plat ${id}`, tags: [], certifications: [] };
@@ -118,5 +120,22 @@ describe('visits from the screen', () => {
     expect(qrLine(42, 3)).toBe(
       "Dont 42 par le QR code des écrans TV, 3 par le QR code de l'affiche."
     );
+  });
+});
+
+describe('the main area of the screen', () => {
+  // 2026-12-12 is a Saturday; the site serves Monday to Friday.
+  const weekdays = [0, 1, 2, 3, 4];
+
+  it('says there is no service on a day the site does not serve, not that a menu is coming', () => {
+    expect(tvMain(false, isServed('2026-12-12', weekdays), false)).toBe('no-service');
+  });
+
+  it('waits for the menu on a day the site serves', () => {
+    expect(tvMain(false, isServed('2026-12-11', weekdays), false)).toBe('pending');
+  });
+
+  it('shows the closure before anything else', () => {
+    expect(tvMain(true, true, true)).toBe('closed');
   });
 });
