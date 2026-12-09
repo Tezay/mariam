@@ -12,7 +12,7 @@ const KEY = 'mariam-display';
 
 declare global {
   interface Window {
-    /** Set by public/theme-init.js. */
+    /** Set by src/theme-init.js. */
     __mariamDisplay?: { read(): DisplayPrefs; apply(prefs: DisplayPrefs): void };
   }
 }

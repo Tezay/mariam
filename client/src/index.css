@@ -133,7 +133,7 @@
 }
 
 /* ========================================
-   READING SETTINGS, set on <html> by public/theme-init.js
+   READING SETTINGS, set on <html> by src/theme-init.js
    ======================================== */
 html[data-text-size='large'] {
   font-size: 112.5%;

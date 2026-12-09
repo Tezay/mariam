@@ -4,10 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { robotsTxt } from '@/pages/public/seo/robots';
 import { stubLocalStorage } from '../session-fixtures';
 
-const script = readFileSync(
-  path.resolve(import.meta.dirname, '../../../public/theme-init.js'),
-  'utf8'
-);
+const script = readFileSync(path.resolve(import.meta.dirname, '../../theme-init.js'), 'utf8');
 
 function themeAt(
   pathname: string,
