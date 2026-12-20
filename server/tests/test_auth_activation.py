@@ -3,12 +3,12 @@ from datetime import timedelta
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
-from flask_jwt_extended import decode_token
 from sqlalchemy.exc import IntegrityError
 from webauthn.helpers import base64url_to_bytes
 
 from app.extensions import db
 from app.models import ActivationLink, AuditLog, Organization, Passkey, User
+from app.step_tokens import Purpose, read_step_token
 from conftest import make_restaurant, make_user, session_tokens
 from tests.auth_support import (
     enroll_passkey,
@@ -104,7 +104,7 @@ class TestActivation:
         assert ActivationLink.query.filter_by(token=token).one().used_at is not None
         setup = res.get_json()['mfa_setup']
         assert setup['qr_code'].startswith('data:image/png;base64,')
-        assert decode_token(setup['setup_token'])['sub'] == str(user.id)
+        assert read_step_token(setup['setup_token'], Purpose.SETUP)['sub'] == str(user.id)
 
     def test_no_secret_is_stored_before_its_first_code(self, app, client):
         _activate(client, invite_link())
@@ -313,7 +313,7 @@ class TestTotpSetup:
         monkeypatch.setenv('MFA_ENCRYPTION_KEY', Fernet.generate_key().decode())
         user_id, secret, setup_token = _activated(client)
 
-        assert secret not in decode_token(setup_token)['setup_totp']
+        assert secret not in read_step_token(setup_token, Purpose.SETUP)['setup_totp']
         assert _verify(client, setup_token, pyotp.TOTP(secret).now()).status_code == 200
         assert db.session.get(User, user_id).mfa_secret == secret
 

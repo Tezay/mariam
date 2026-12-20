@@ -1,10 +1,10 @@
 """The account's authenticator app: enrolling, replacing, removing."""
 import pyotp
 from cryptography.fernet import Fernet
-from flask_jwt_extended import decode_token
 
 from app.extensions import db
 from app.models import AuditLog, User
+from app.step_tokens import Purpose, read_step_token
 from conftest import auth_headers, make_user
 from tests.auth_support import enable_totp, enroll_passkey, session_headers
 
@@ -70,7 +70,8 @@ class TestEnrolment:
 
         enrolment = _setup(client, session_headers(uid)).get_json()
 
-        carried = decode_token(enrolment['enrolment_token'])['totp_enrolment']
+        token = enrolment['enrolment_token']
+        carried = read_step_token(token, Purpose.TOTP_ENROLMENT)['totp_enrolment']
         assert enrolment['secret'] not in carried
         assert _confirm(client, uid, enrolment).status_code == 200
         assert db.session.get(User, uid).mfa_secret == enrolment['secret']
@@ -78,7 +79,10 @@ class TestEnrolment:
     def test_the_enrolment_token_opens_no_session(self, app, client):
         token = _setup(client, session_headers(make_user(app))).get_json()['enrolment_token']
 
-        assert client.get('/v1/user', headers=auth_headers(token)).status_code == 401
+        res = client.get('/v1/user', headers=auth_headers(token))
+
+        assert res.status_code == 401
+        assert res.get_json()['code'] == 'token_restricted'
 
 
 class TestReplacement:

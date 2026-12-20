@@ -1,6 +1,5 @@
 from datetime import UTC, datetime, timedelta
 
-from flask_jwt_extended import create_access_token, decode_token
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ...extensions import db
@@ -17,6 +16,7 @@ from ...schemas.auth import (
 from ...security import claim_token, get_client_ip, is_token_blacklisted, limiter
 from ...services import passkeys
 from ...services.passkeys import Ceremony
+from ...step_tokens import InvalidStepToken, Purpose, read_step_token, sign_step_token
 from ._common import (
     account_disabled,
     account_not_found,
@@ -72,11 +72,7 @@ def login(body):
     if user.mfa_enabled:
         return {
             'mfa_required': True,
-            'mfa_token': create_access_token(
-                identity=str(user.id),
-                additional_claims={'mfa_pending': True},
-                expires_delta=MFA_TOKEN_TTL,
-            ),
+            'mfa_token': sign_step_token(Purpose.MFA, user.id, MFA_TOKEN_TTL),
         }
 
     if user.passkeys.count() > 0:
@@ -103,16 +99,14 @@ def verify_mfa(body):
     The `mfa_token` from `/login` works once, within ten minutes.
     """
     try:
-        claims = decode_token(body['mfa_token'])
+        claims = read_step_token(body['mfa_token'], Purpose.MFA)
         user_id = int(claims['sub'])
-    except Exception:
+    except (InvalidStepToken, ValueError):
         raise _mfa_token_refused() from None
-    if not claims.get('mfa_pending'):
-        raise _mfa_token_refused()
 
     # Single use: a spent token is refused here, and a matching code spends it below.
-    jti = claims.get('jti')
-    if jti and is_token_blacklisted(jti):
+    jti = claims['jti']
+    if is_token_blacklisted(jti):
         raise _mfa_token_refused()
 
     user = db.session.get(User, user_id)
@@ -134,13 +128,11 @@ def verify_mfa(body):
         db.session.commit()
         raise refusal
 
-    if jti:
-        exp = claims.get('exp')
-        remaining = exp - datetime.now(UTC).timestamp() if exp else MFA_TOKEN_TTL.total_seconds()
-        # Decided here rather than by the lookup above: of two requests racing
-        # on the token with a right code, one only opens a session.
-        if not claim_token(jti, max(1, int(remaining))):
-            raise _mfa_token_refused()
+    remaining = claims['exp'] - datetime.now(UTC).timestamp()
+    # Decided here rather than by the lookup above: of two requests racing
+    # on the token with a right code, one only opens a session.
+    if not claim_token(jti, max(1, int(remaining))):
+        raise _mfa_token_refused()
 
     return complete_login(user)
 

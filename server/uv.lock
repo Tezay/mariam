@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1508,6 +1508,7 @@ dependencies = [
     { name = "pillow-heif" },
     { name = "psycopg2-binary" },
     { name = "py-vapid" },
+    { name = "pyjwt" },
     { name = "pyotp" },
     { name = "python-dotenv" },
     { name = "pywebpush" },
@@ -1555,6 +1556,7 @@ requires-dist = [
     { name = "pillow-heif", specifier = ">=0.16.0" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "py-vapid", specifier = ">=1.9.0" },
+    { name = "pyjwt", specifier = "==2.15.1" },
     { name = "pyotp", specifier = "==2.10.0" },
     { name = "python-dotenv", specifier = "==1.2.4" },
     { name = "pywebpush", specifier = ">=2.0.0" },

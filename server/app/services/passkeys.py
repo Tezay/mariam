@@ -6,7 +6,6 @@ from enum import StrEnum
 
 import webauthn
 from flask import current_app
-from flask_jwt_extended import create_access_token, decode_token
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers.structs import (
@@ -27,6 +26,7 @@ from webauthn.helpers.structs import (
 
 from ..models import Passkey, User
 from ..security import claim_token
+from ..step_tokens import InvalidStepToken, read_step_token, sign_step_token
 from ..utils.time import utc_now_naive
 
 CHALLENGE_TTL = timedelta(seconds=120)
@@ -61,26 +61,23 @@ class VerificationFailed(Exception):
 
 def issue_challenge(user_id: int, challenge: bytes, ceremony: Ceremony) -> str:
     """Carries the challenge in a signed token, so no ceremony state is kept server side."""
-    return create_access_token(
-        identity=str(user_id),
-        additional_claims={
-            'webauthn_challenge': bytes_to_base64url(challenge),
-            'webauthn_pending': True,
-            'webauthn_ceremony': ceremony.value,
-        },
-        expires_delta=CHALLENGE_TTL,
+    return sign_step_token(
+        _purpose(ceremony), user_id, CHALLENGE_TTL,
+        webauthn_challenge=bytes_to_base64url(challenge),
     )
 
 
+def _purpose(ceremony: Ceremony) -> str:
+    return f'webauthn:{ceremony}'
+
+
 def read_challenge(token: str, ceremony: Ceremony) -> tuple[int, bytes]:
-    try:
-        claims = decode_token(token)
-    except Exception as exc:
-        raise InvalidChallenge from exc
     # A challenge answers the ceremony that issued it: one begun with a mere reset
     # link must not complete a passkey setup, which opens a session.
-    if claims.get('webauthn_ceremony') != ceremony:
-        raise InvalidChallenge
+    try:
+        claims = read_step_token(token, _purpose(ceremony))
+    except InvalidStepToken as exc:
+        raise InvalidChallenge from exc
     # Spent on its first reading: a response signed over a challenge that could
     # serve again could be replayed with it.
     if not claim_token(claims['jti'], int(CHALLENGE_TTL.total_seconds())):
