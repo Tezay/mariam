@@ -65,6 +65,7 @@ class TestPasswordLogin:
         res = client.get('/v1/user', headers=auth_headers(mfa_token))
 
         assert res.status_code == 401
+        assert res.get_json()['code'] == 'authentication_incomplete'
 
 
 class TestTotpStep:

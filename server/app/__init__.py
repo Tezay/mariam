@@ -34,6 +34,7 @@ from .security import (
 )
 from .services.ratings import read_thresholds
 from .services.storage import storage
+from .step_tokens import Purpose, audience
 
 
 def create_app(config_class=None):
@@ -181,10 +182,12 @@ def create_app(config_class=None):
 
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(jwt_header, jwt_payload):
-        # A token issued for one step of a flow is never a session, whatever
-        # route it is shown to.
+        # A step token is never a session. The library checks no audience and would
+        # take one for an access token; the named claims mark the step tokens signed
+        # before `step_tokens`, alive for minutes after a deploy.
         if (
-            jwt_payload.get('mfa_pending')
+            'aud' in jwt_payload
+            or jwt_payload.get('mfa_pending')
             or jwt_payload.get('webauthn_pending')
             or jwt_payload.get('session_transfer')
             or jwt_payload.get('setup_phase')
@@ -216,11 +219,15 @@ def create_app(config_class=None):
 
     @jwt.revoked_token_loader
     def revoked_token_callback(jwt_header, jwt_payload):
-        if jwt_payload.get('mfa_pending'):
+        if jwt_payload.get('aud') == audience(Purpose.MFA) or jwt_payload.get('mfa_pending'):
             return problem_response(
                 401, 'authentication_incomplete', 'Veuillez compléter la vérification MFA.'
             )
-        if jwt_payload.get('webauthn_pending') or jwt_payload.get('setup_phase'):
+        if (
+            'aud' in jwt_payload
+            or jwt_payload.get('webauthn_pending')
+            or jwt_payload.get('setup_phase')
+        ):
             return problem_response(
                 401, 'token_restricted', 'Ce jeton ne peut pas être utilisé sur cette route.'
             )

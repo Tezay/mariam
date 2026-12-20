@@ -1,13 +1,7 @@
 from datetime import timedelta
 
 from flask import request
-from flask_jwt_extended import (
-    create_access_token,
-    decode_token,
-    get_jwt,
-    get_jwt_identity,
-    jwt_required,
-)
+from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required
 
 from ...extensions import db
 from ...models import AuditLog, User
@@ -24,6 +18,7 @@ from ...security import (
     is_token_blacklisted,
     limiter,
 )
+from ...step_tokens import InvalidStepToken, Purpose, read_step_token, sign_step_token
 from ..helpers import account_view, get_current_user, step_up_once_enrolled
 from ._common import (
     account_disabled,
@@ -104,14 +99,9 @@ def session_transfer_generate():
     user = get_current_user()
 
     presented = get_jwt()
-    transfer_token = create_access_token(
-        identity=str(user.id),
-        additional_claims={
-            'session_transfer': True,
-            _CONFIRMED_UNTIL: presented['fresh'],
-            SESSION_CLAIM: presented.get(SESSION_CLAIM),
-        },
-        expires_delta=TRANSFER_TTL,
+    transfer_token = sign_step_token(
+        Purpose.TRANSFER, user.id, TRANSFER_TTL,
+        **{_CONFIRMED_UNTIL: presented['fresh'], SESSION_CLAIM: presented.get(SESSION_CLAIM)},
     )
     return {'transfer_token': transfer_token, 'expires_in': int(TRANSFER_TTL.total_seconds())}
 
@@ -131,13 +121,12 @@ def session_transfer_validate(body):
     over: the receiving device has no second factor of its own to confirm with yet.
     """
     try:
-        claims = decode_token(body['transfer_token'])
-    except Exception:
+        claims = read_step_token(body['transfer_token'], Purpose.TRANSFER)
+        user_id = int(claims['sub'])
+    except (InvalidStepToken, ValueError):
         raise _transfer_refused() from None
-    if not claims.get('session_transfer'):
-        raise _transfer_refused()
 
-    user = db.session.get(User, int(claims['sub']))
+    user = db.session.get(User, user_id)
     if not user:
         raise account_not_found()
     if not user.is_active:

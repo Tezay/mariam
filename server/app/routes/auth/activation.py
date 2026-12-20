@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from flask import request
-from flask_jwt_extended import create_access_token, decode_token
 from psycopg2.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
 
@@ -23,6 +22,7 @@ from ...services import passkeys, totp
 from ...services.access import grant_invitation, site_is_full
 from ...services.crypto import decrypt_secret, encrypt_secret
 from ...services.passkeys import Ceremony
+from ...step_tokens import InvalidStepToken, Purpose, read_step_token, sign_step_token
 from ..helpers import account_view, member_limit
 from ._common import (
     CONFIRMATION_WINDOW,
@@ -42,15 +42,11 @@ _SETUP_SECRET = 'setup_totp'
 
 
 def _setup_token(user_id: int, secret: str) -> str:
-    """Its setup_phase claim keeps it off every regular endpoint: the token loader refuses it.
-
-    It carries the TOTP secret, encrypted like the column, so that none is stored
+    """Carries the TOTP secret, encrypted like the column, so that none is stored
     before its first code is checked.
     """
-    return create_access_token(
-        identity=str(user_id),
-        additional_claims={'setup_phase': True, _SETUP_SECRET: encrypt_secret(secret)},
-        expires_delta=SETUP_TTL,
+    return sign_step_token(
+        Purpose.SETUP, user_id, SETUP_TTL, **{_SETUP_SECRET: encrypt_secret(secret)}
     )
 
 
@@ -60,12 +56,11 @@ def _setup_refused() -> Problem:
 
 def _setup_account(token: str) -> tuple[User, dict]:
     try:
-        claims = decode_token(token)
-    except Exception:
+        claims = read_step_token(token, Purpose.SETUP)
+        user_id = int(claims['sub'])
+    except (InvalidStepToken, ValueError):
         raise _setup_refused() from None
-    if not claims.get('setup_phase'):
-        raise _setup_refused()
-    user = _account_to_set_up(int(claims['sub']))
+    user = _account_to_set_up(user_id)
     # Decoded by hand, so the token loader never saw it: ending the account's
     # sessions ends its setup too.
     if user.has_revoked(claims['iat'], None):
