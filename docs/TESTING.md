@@ -54,13 +54,13 @@ resolves a scope belongs there.
 Passkey flows run against `tests/webauthn_authenticator.py`, a software authenticator that
 answers the routes' options with genuine attestations and signed assertions, so the real
 WebAuthn verification runs. `tests/auth_support.py` puts an account in the states the routes
-branch on (TOTP enabled, passkey enrolled, reset link, confirmed session). A test that relies
-on a revoked or single-use token takes the `revocations` fixture, which keeps the blacklist in
-memory. A test that expects an email takes `smtp`, which records the messages instead of
+branch on (TOTP enabled, passkey enrolled, reset link, confirmed session); `issue_session`
+opens a session directly. A test that relies on a single-use token takes the `single_use`
+fixture, which keeps the spent tokens in memory. A test that expects an email takes `smtp`, which records the messages instead of
 sending them. A test that uploads an image takes `bucket`, which keeps what would be stored.
 
-A sign-in hands its tokens over in cookies. `get_token` and `session_tokens` take them out of
-the test client and leave it without them: the tests speak through the `Authorization` header,
+A sign-in hands its session over in a cookie. `get_token` and `session_tokens` take it out of
+the test client and leave it without it: the tests speak through the `Authorization` header,
 and a client left holding the cookies would turn its anonymous requests into sessions.
 
 ### Writing one

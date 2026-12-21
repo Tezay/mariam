@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Sessions live in the database, their token stored only as a hash**: signing out or disabling an account takes effect at once, and losing Redis signs nobody out.
+
+### Changed
+
+- **« Rester connecté » keeps the session 30 days after the last visit, a year at most**, after a passkey or a code; otherwise it ends with the browser. Everyone signs in again once.
+- **An account holds 10 sessions at most**: a new one ends the least recently used.
+
+### Removed
+
+- **`POST /v1/auth/refresh`**, with the access and refresh tokens: one session cookie replaces them.
+
 ## [0.23.1] - 2026-12-09
 
 ### Added

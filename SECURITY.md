@@ -24,7 +24,7 @@ report to **contact@mariam.app**, with:
 
 The following areas are in scope:
 
-- **Authentication & session management:** JWT handling, MFA/TOTP, Passkeys/WebAuthn
+- **Authentication & session management:** server-side sessions, MFA/TOTP, Passkeys/WebAuthn
 - **Authorization:** role enforcement (org_admin / admin / editor), route access control
 - **Tenant isolation:** data of one organization or site reachable from another
 - **File uploads:** MIME type validation, storage isolation

@@ -1,5 +1,4 @@
 import re
-from datetime import UTC, datetime
 
 from sqlalchemy.orm import validates
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -44,7 +43,8 @@ class User(db.Model):
 
     created_at = db.Column(db.DateTime, default=utc_now_naive)
     last_login = db.Column(db.DateTime, nullable=True)
-    # Any token issued before this instant is rejected.
+    # Read by 0.23 only, whose JWTs it cuts off; written whenever every session ends,
+    # so that a rollback cannot revive one.
     tokens_valid_after = db.Column(db.DateTime, nullable=True)
 
     notification_preferences = db.Column(db.JSON, nullable=True, default=None)
@@ -68,8 +68,6 @@ class User(db.Model):
     ROLE_ADMIN = 'admin'          # Admin of a single restaurant (site)
     ROLE_EDITOR = 'editor'
     VALID_ROLES = [ROLE_ORG_ADMIN, ROLE_ADMIN, ROLE_EDITOR]
-
-    REVOCATION_MARKER = 'revocation_marker'
 
     # On the model as well as in the request schemas: the CLI and the seed
     # commands write addresses without going through a schema.
@@ -119,25 +117,6 @@ class User(db.Model):
         """
         return bool(self.mfa_enabled) or self.passkeys.count() > 0
 
-
-    def revoke_tokens(self):
-        """Invalidate every token issued so far, refresh tokens included."""
-        self.tokens_valid_after = datetime.now(UTC).replace(tzinfo=None)
-
-    def revocation_marker(self) -> str:
-        return self.tokens_valid_after.isoformat()
-
-    def has_revoked(self, iat: float, marker: str | None) -> bool:
-        """Whether a token issued at `iat` falls under the last revocation.
-
-        `iat` counts whole seconds, so the pair a revocation issues for the
-        session it keeps predates the cutoff as well. That pair carries the
-        cutoff in a signed claim, and is told apart by it.
-        """
-        if self.tokens_valid_after is None or marker == self.revocation_marker():
-            return False
-        return iat < self.tokens_valid_after.replace(tzinfo=UTC).timestamp()
-    
     def get_notification_preferences(self) -> dict:
         defaults = {
             'notify_menu_unpublished': True,

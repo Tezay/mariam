@@ -18,7 +18,7 @@ NEW_PASSWORD = 'Changed-Pass123!'
 
 def _put(client, session, **body):
     return client.put(
-        '/v1/user/password', headers=auth_headers(session['access']),
+        '/v1/user/password', headers=auth_headers(session),
         json={'new_password': NEW_PASSWORD, **body},
     )
 
@@ -96,7 +96,7 @@ class TestWithPasskey:
     def _begin(self, client, session, current=TEST_PASSWORD):
         return client.post(
             '/v1/user/password/options',
-            headers=auth_headers(session['access']),
+            headers=auth_headers(session),
             json={'current_password': current},
         )
 

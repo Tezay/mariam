@@ -6,12 +6,10 @@ data: events, closures, users, settings, audit, imports. Also cover token
 revocation, org_admin scoping, and removal of the "first active restaurant"
 fallback.
 """
-import datetime
-
 import pyotp
-from flask_jwt_extended import decode_token
 
 from app.extensions import db
+from app.services import sessions
 from app.models import (
     ActivationLink,
     Event,
@@ -23,7 +21,7 @@ from app.models import (
 )
 from app.utils.time import paris_today
 from conftest import auth_headers, get_token, make_restaurant, make_user, site_path
-from tests.auth_support import confirmed_headers, enable_totp, session_headers
+from tests.auth_support import confirmed_headers, enable_totp, issue_session, session_headers
 
 
 def _today_iso():
@@ -196,8 +194,6 @@ class TestSettingsTenantIsolation:
 
 class TestAuditTenantIsolation:
     def test_audit_logs_scoped_to_tenant(self, app, client):
-        from flask_jwt_extended import create_access_token
-
         from app.models import AuditLog
 
         rid_a, rid_b = _two_tenants()
@@ -209,8 +205,7 @@ class TestAuditTenantIsolation:
         AuditLog.log(action='login', user_id=User.query.filter_by(email='b@mariam.app').first().id,
                      restaurant_id=rid_b)
         db.session.commit()
-        with app.app_context():
-            token_a = create_access_token(identity=str(reader.id))
+        token_a = issue_session(reader.id)
 
         logs = client.get(f'{site_path(rid_a)}/audit-logs', headers=auth_headers(token_a)).get_json()
         foreign = client.get(f'{site_path(rid_b)}/audit-logs', headers=auth_headers(token_a))
@@ -224,10 +219,7 @@ class TestTokenRevocation:
         rid_a, _ = _two_tenants()
         token = get_token(client, email='a@mariam.app')
         assert client.get('/v1/user', headers=auth_headers(token)).status_code == 200
-        # Simulate a password change: revoke tokens issued before now
-        decoded = decode_token(token)
-        user = User.query.filter_by(email='a@mariam.app').first()
-        user.tokens_valid_after = datetime.datetime.utcfromtimestamp(decoded['iat'] + 1)
+        sessions.end_all(User.query.filter_by(email='a@mariam.app').first())
         db.session.commit()
         assert client.get('/v1/user', headers=auth_headers(token)).status_code == 401
 

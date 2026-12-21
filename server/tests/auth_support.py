@@ -1,43 +1,38 @@
-from datetime import timedelta
+from datetime import UTC, datetime
 
 import pyotp
 from flask import current_app
-from flask_jwt_extended import create_access_token, create_refresh_token, get_jti
 
 from app.extensions import db
-from app.models import ActivationLink, Passkey, User
-from app.routes.auth._common import CONFIRMATION_WINDOW
-from app.security import SESSION_CLAIM
-from conftest import TEST_PASSWORD, auth_headers, session_tokens
+from app.models import ActivationLink, Passkey, SignInMethod, User
+from app.services import sessions
+from conftest import TEST_PASSWORD, auth_headers
 from tests.webauthn_authenticator import SoftAuthenticator
 
 
-def issue_session(user_id: int, *, confirmed: bool = False) -> dict[str, str]:
-    """Explicit lifetimes: the test config issues tokens without `exp`, and logout
-    only revokes a token that has one.
+def issue_session(user_id: int, *, confirmed: bool = False, persistent: bool = True) -> str:
+    """The token of a new session; `confirmed` grants the confirmation instead of
+    earning it, for an account whose own second factors are under test.
     """
-    identity = str(user_id)
-    refresh = create_refresh_token(identity=identity, expires_delta=timedelta(days=7))
-    return {
-        'access': create_access_token(
-            identity=identity,
-            expires_delta=timedelta(minutes=30),
-            fresh=CONFIRMATION_WINDOW if confirmed else False,
-            additional_claims={SESSION_CLAIM: get_jti(refresh)},
+    _, token = sessions.create(
+        db.session.get(User, user_id),
+        method=SignInMethod.PASSKEY,
+        persistent=persistent,
+        device_label='Test device',
+        confirmed_until=(
+            datetime.now(UTC) + sessions.CONFIRMATION_WINDOW if confirmed else None
         ),
-        'refresh': refresh,
-    }
+    )
+    db.session.commit()
+    return token
 
 
 def session_headers(user_id: int, *, confirmed: bool = False) -> dict[str, str]:
-    """`confirmed` mints the confirmation instead of earning it, for an account
-    whose own second factors are under test.
-    """
-    return auth_headers(issue_session(user_id, confirmed=confirmed)['access'])
+    return auth_headers(issue_session(user_id, confirmed=confirmed))
 
 
-def is_signed_in(client, session: dict[str, str]) -> bool:
-    return client.get('/v1/user', headers=auth_headers(session['access'])).status_code == 200
+def is_signed_in(client, token: str) -> bool:
+    return client.get('/v1/user', headers=auth_headers(token)).status_code == 200
 
 
 def enable_totp(user_id: int) -> str:
@@ -55,13 +50,14 @@ def confirmed_headers(
     new one.
     """
     secret = enable_totp(user_id)
+    headers = headers or session_headers(user_id)
     res = client.post(
         '/v1/auth/step-up/password',
-        headers=headers or session_headers(user_id),
+        headers=headers,
         json={'password': TEST_PASSWORD, 'code': pyotp.TOTP(secret).now()},
     )
     assert res.status_code == 200, res.get_json()
-    return auth_headers(session_tokens(client)['access_token'])
+    return headers
 
 
 def new_authenticator(aaguid: bytes = bytes(16)) -> SoftAuthenticator:

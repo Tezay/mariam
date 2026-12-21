@@ -1,8 +1,8 @@
-// Sole owner of what the page knows of its session. The tokens live in HttpOnly
-// cookies no script reads: the page sees only their CSRF values, and the time
+// Sole owner of what the page knows of its session. The session lives in an
+// HttpOnly cookie no script reads: the page sees only its CSRF value, and the time
 // until which the server said the session stays confirmed.
 const CONFIRMED_UNTIL_KEY = 'mariam-confirmed-until';
-const CSRF_COOKIES = { access: '__Host-csrf-access', refresh: '__Host-csrf-refresh' } as const;
+const CSRF_COOKIE = '__Host-csrf';
 
 const changeListeners = new Set<() => void>();
 const endListeners = new Set<() => void>();
@@ -25,13 +25,13 @@ function readCookie(name: string): string | null {
   return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null;
 }
 
-export function csrfToken(kind: keyof typeof CSRF_COOKIES): string | null {
-  return readCookie(CSRF_COOKIES[kind]);
+export function csrfToken(): string | null {
+  return readCookie(CSRF_COOKIE);
 }
 
-/** Its CSRF cookie lives as long as the refresh token. */
+/** Its CSRF cookie lives as long as the session cookie. */
 export function hasSession(): boolean {
-  return csrfToken('refresh') !== null;
+  return csrfToken() !== null;
 }
 
 export function setConfirmation(seconds: number): void {
@@ -76,12 +76,4 @@ export function signalWrite(): void {
 /** What the session wrote may change what the page shows of it elsewhere. */
 export function onWrite(listener: () => void): () => void {
   return subscribe(writeListeners, listener);
-}
-
-// What the release before the session cookies kept in storage. It can go with
-// the release after.
-export function dropStoredTokens(): void {
-  for (const key of ['access_token', 'refresh_token', 'access_token_confirmed_until']) {
-    localStorage.removeItem(key);
-  }
 }

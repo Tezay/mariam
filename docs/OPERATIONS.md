@@ -32,9 +32,9 @@ code on failure.
 | `user grant EMAIL ROLE [--restaurant S] [--org O]` | Gives an existing account a site with its role, or an organization to supervise; on a site it holds, changes its role |
 | `user revoke EMAIL [--restaurant S] [--org O]` | Takes a site or a supervision from an account, never its last one |
 | `user reset-password EMAIL` | Password reset link (72 h, single use) |
-| `user reset-2fa EMAIL [--totp] [--passkeys]` | Removes the second factor and revokes live sessions |
+| `user reset-2fa EMAIL [--totp] [--passkeys]` | Removes the second factor and ends the account's sessions |
 | `user set-email EMAIL NEW_EMAIL` | Changes the address, ends the sessions and alerts the old address |
-| `user enable EMAIL` / `user disable EMAIL` | Turns an account off without deleting it |
+| `user enable EMAIL` / `user disable EMAIL` | Turns an account off without deleting it; disabling ends its sessions |
 | `user delete EMAIL [--yes]` | Deletes the account and its passkeys; audit entries are kept |
 
 A site is named by its id or its slug; a slug is unique within its organization only, so one
@@ -176,8 +176,9 @@ encrypts existing secrets on the first `flask db upgrade`, so the key must alrea
 
 ### Redis
 
-Redis carries the JWT blacklist, rate limiting shared across workers, the analytics aggregate
-cache, traffic counters and scheduled-job locks. The production compose ships the service;
+Redis carries the single-use tokens (sign-in steps, passkey challenges, TOTP codes), rate
+limiting shared across workers, the analytics aggregate cache, traffic counters and
+scheduled-job locks. Sessions live in PostgreSQL. The production compose ships the service;
 `REDIS_URL` remains the abstraction, so a managed instance (`rediss://…`) works identically.
 
 `REDIS_URL` is required in production: the backend and the scheduler refuse to start without it,
@@ -197,12 +198,12 @@ The data is ephemeral by design, everything carries a TTL: losing the volume cos
 minutes of view counters and the current day's unique visitors. Two things to know:
 
 - `maxmemory-policy volatile-ttl` means that under memory pressure Redis evicts keys with a TTL,
-  **blacklist entries included**, which would make a revoked token valid again until it expires on
-  its own, 30 minutes at most. The 256 MB ceiling is far above real usage; watch
-  `redis-cli info memory` if the number of sites grows sharply.
-- The blacklist check **fails closed**: if `REDIS_URL` is set but Redis is unreachable,
-  authenticated requests are rejected. `restart: unless-stopped` and the healthcheck cover the
-  normal case.
+  **spent single-use tokens included**, which would let one serve again within its few minutes.
+  The 256 MB ceiling is far above real usage; watch `redis-cli info memory` if the number of
+  sites grows sharply.
+- Losing Redis's data signs nobody out. While Redis is unreachable, the rate limiter refuses
+  requests and sign-ins that spend a single-use token fail closed; nobody signs in again once it
+  is back. `restart: unless-stopped` and the healthcheck cover the normal case.
 
 ### TV display
 
@@ -335,8 +336,7 @@ docker compose exec -T db pg_restore -U mariam -d mariam_db --no-owner < mariam.
 docker compose up -d
 ```
 
-Redis starts empty, so the tokens the old deployment revoked are forgotten: change `JWT_SECRET_KEY`
-at the same time, and everyone signs in again. Media stay where they are: keep the `S3_*` values.
+Sessions travel with the dump, and Redis starting empty costs nothing but sign-ins in progress. Media stay where they are: keep the `S3_*` values.
 
 ## Updating
 
@@ -507,7 +507,10 @@ docker compose pull && docker compose up -d
 ```
 
 Migrations are forward-only: rolling back the code does not roll back the schema, so restore a
-dump if the schema has to go back too.
+dump if the schema has to go back too. An older image refuses to start on a database at a
+revision it does not know: set `alembic_version.version_num` to that release's head first, and
+back before rolling forward. Back on the newer release, end every session
+(`DELETE FROM user_sessions`): those ended under the older one would otherwise return.
 
 ### Error tracking
 

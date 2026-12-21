@@ -279,7 +279,7 @@ class TestTotpSetup:
 
         assert res.status_code == 200
         tokens = session_tokens(client)
-        assert tokens['access_token'] and tokens['refresh_token']
+        assert tokens['session_token'] and tokens['csrf_token']
         user = db.session.get(User, user_id)
         assert (user.mfa_enabled, user.mfa_secret) == (True, secret)
 
@@ -326,9 +326,9 @@ class TestTotpSetup:
         assert res.get_json()['code'] == 'setup_token_invalid'
         assert not db.session.get(User, user_id).mfa_enabled
 
-    def test_ending_the_sessions_ends_the_setup(self, app, client):
+    def test_a_password_change_ends_the_setup(self, app, client):
         user_id, secret, setup_token = _activated(client)
-        db.session.get(User, user_id).revoke_tokens()
+        db.session.get(User, user_id).set_password('Another-Pass123!')
         db.session.commit()
 
         res = _verify(client, setup_token, pyotp.TOTP(secret).now())
@@ -364,7 +364,7 @@ class TestPasskeySetup:
         )
 
         assert res.status_code == 200
-        assert session_tokens(client)['access_token']
+        assert session_tokens(client)['session_token']
         assert Passkey.query.filter_by(user_id=user_id).count() == 1
         assert db.session.get(User, user_id).mfa_secret is None
         assert AuditLog.query.filter_by(action=AuditLog.ACTION_PASSKEY_SETUP).count() == 1
@@ -413,7 +413,7 @@ class TestPasskeySetup:
             'email': 'new@mariam.app', 'password': STRONG_PASSWORD,
         })
 
-        res = self._begin(client, token or session_tokens(client)['access_token'])
+        res = self._begin(client, token or session_tokens(client)['session_token'])
 
         assert res.get_json()['code'] == 'setup_token_invalid'
 

@@ -1,12 +1,11 @@
 """The organization and site a path names, and what the caller may see of them."""
 from flask import Response, request
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 
-from ..extensions import db
-from ..models import Organization, Restaurant, User
+from ..models import Organization, Restaurant
 from ..problems import Problem
-from ..security import ACCESS_COOKIE
+from ..security import SESSION_COOKIE
 from ..services.access import site_role, supervises
+from .session_guard import current_session, optional_session
 
 # Documents a route open to anyone, where a session sees more.
 SESSION_OPTIONAL: list[dict] = [{}, {'bearer': []}, {'session': []}]
@@ -30,9 +29,9 @@ def public_org(slug: str) -> Organization:
 def get_current_user():
     """The account of the session, on a route that asks for one.
 
-    Never None: the token loader has already refused a token whose account is gone.
+    Never None: the session guard has already refused one whose account is gone.
     """
-    return db.session.get(User, int(get_jwt_identity()))
+    return current_session().user
 
 
 def member_org(slug: str) -> Organization:
@@ -45,8 +44,7 @@ def member_org(slug: str) -> Organization:
 
 def readable_org(slug: str) -> tuple[Organization, bool]:
     """The organization, and whether the caller is one of its supervisors."""
-    verify_jwt_in_request(optional=True)
-    if get_jwt_identity() is not None:
+    if optional_session() is not None:
         try:
             return member_org(slug), True
         except Problem:
@@ -86,8 +84,7 @@ def member_site(org_slug: str, site_slug: str) -> Restaurant:
 
 def readable_site(org_slug: str, site_slug: str) -> tuple[Restaurant, bool]:
     """The site, and whether the caller reads its drafts: a member of the site does."""
-    verify_jwt_in_request(optional=True)
-    if get_jwt_identity() is not None:
+    if optional_session() is not None:
         try:
             return member_site(org_slug, site_slug), True
         except Problem:
@@ -102,7 +99,7 @@ def finish_public_read(response: Response) -> Response:
     hold drafts. Writes are left to the application's CORS list, which skips a
     response that already names its allowed origin.
     """
-    carries_session = 'Authorization' in request.headers or ACCESS_COOKIE in request.cookies
+    carries_session = 'Authorization' in request.headers or SESSION_COOKIE in request.cookies
     if request.method not in ('GET', 'HEAD') or carries_session:
         return response
     response.headers.setdefault('Access-Control-Allow-Origin', '*')

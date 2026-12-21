@@ -32,7 +32,7 @@ from ..schemas.members import (
     SupervisorPatchSchema,
 )
 from ..security import spend
-from ..services import email_service
+from ..services import email_service, sessions
 from ..services.access import (
     ADMIN,
     SUPERVISOR,
@@ -170,10 +170,10 @@ def _patch(user, body: dict, restaurant: Restaurant | None, org: Organization) -
             raise Problem(403, 'own_account', 'Vous ne pouvez pas changer votre propre rôle.')
     if 'is_active' in body and body['is_active'] != user.is_active:
         _in_reach(user)
-        # A disabled account's tokens are refused as long as it stays disabled;
-        # revoking them keeps its old sessions from returning with it.
+        # A disabled account's sessions are refused as long as it stays disabled;
+        # ending them keeps them from returning with it.
         if not body['is_active']:
-            user.revoke_tokens()
+            sessions.end_all(user)
         user.is_active = body['is_active']
     if membership and 'role' in body:
         membership.role = body['role']

@@ -20,6 +20,7 @@ from ..models.audit_log import AuditLog
 from ..models.membership import OrgSupervision, SiteMembership
 from ..models.restaurant import Restaurant
 from ..models.user import User
+from ..services import sessions
 from ..services.access import mirror_first_place
 from ..services.account import (
     SecurityEvent,
@@ -293,7 +294,7 @@ def set_email(email, new_email):
         raise click.ClickException(f'An account with {new_email} already exists.')
 
     previous = change_email(user, new_email)
-    user.revoke_tokens()
+    sessions.end_all(user)
     _audit(AuditLog.ACTION_EMAIL_CHANGE, user, success=True, old=previous, new=new_email)
     db.session.commit()
     alerted = notify_email_changed(previous, new_email)
@@ -332,7 +333,7 @@ def grant_place(email, role, restaurant, org):
         else:
             previous, membership.role = membership.role, role
     mirror_first_place(user)
-    user.revoke_tokens()
+    sessions.end_all(user)
     _audit(
         AuditLog.ACTION_USER_UPDATE, user, restaurant_id, organization_id,
         field='role', old=previous, new=role,
@@ -368,7 +369,7 @@ def revoke_place(email, restaurant, org):
 
     places.remove(place)
     mirror_first_place(user)
-    user.revoke_tokens()
+    sessions.end_all(user)
     _audit(AuditLog.ACTION_MEMBER_REMOVE, user, restaurant_id, organization_id)
     db.session.commit()
     click.echo(f'{email} no longer holds {destination}.')
@@ -392,7 +393,7 @@ def disable_user(email):
     """Disable an account without deleting it."""
     user = _find_user(email)
     user.is_active = False
-    user.revoke_tokens()
+    sessions.end_all(user)
     _audit(AuditLog.ACTION_USER_UPDATE, user, field='is_active', new=False)
     db.session.commit()
     click.echo(f'Account disabled: {email}')

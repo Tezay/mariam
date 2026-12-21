@@ -39,7 +39,7 @@ class TestPasswordLogin:
 
         assert res.status_code == 403
         assert res.get_json()['code'] == 'passkey_only'
-        assert session_tokens(client)['access_token'] is None
+        assert session_tokens(client)['session_token'] is None
 
     def test_the_address_is_matched_whatever_its_case(self, app, client):
         make_user(app)
@@ -72,21 +72,21 @@ class TestTotpStep:
     def _verify(self, client, mfa_token, code):
         return client.post('/v1/auth/mfa/verify', json={'mfa_token': mfa_token, 'code': code})
 
-    def test_a_password_step_taken_before_the_sessions_ended_does_not_finish(
-        self, app, client, revocations
+    def test_a_password_step_taken_before_a_password_change_does_not_finish(
+        self, app, client, single_use
     ):
         uid = make_user(app)
         secret = enable_totp(uid)
         mfa_token = _login(client).get_json()['mfa_token']
-        db.session.get(User, uid).revoke_tokens()
+        db.session.get(User, uid).set_password('Another-Pass123!')
         db.session.commit()
 
         res = self._verify(client, mfa_token, pyotp.TOTP(secret).now())
 
         assert res.status_code == 401
-        assert session_tokens(client)['access_token'] is None
+        assert session_tokens(client)['session_token'] is None
 
-    def test_no_code_matches_once_totp_is_off(self, app, client, revocations):
+    def test_no_code_matches_once_totp_is_off(self, app, client, single_use):
         uid = make_user(app)
         enable_totp(uid)
         mfa_token = _login(client).get_json()['mfa_token']
@@ -95,7 +95,7 @@ class TestTotpStep:
 
         assert self._verify(client, mfa_token, '123456').status_code == 401
 
-    def test_a_code_serves_once(self, app, client, revocations):
+    def test_a_code_serves_once(self, app, client, single_use):
         secret = enable_totp(make_user(app))
         code = pyotp.TOTP(secret).now()
         first, second = (_login(client).get_json()['mfa_token'] for _ in range(2))

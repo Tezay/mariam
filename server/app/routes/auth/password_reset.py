@@ -9,7 +9,7 @@ from ...schemas.auth import (
     WebAuthnOptionsSchema,
 )
 from ...security import get_client_ip, limiter
-from ...services import passkeys
+from ...services import passkeys, sessions
 from ...services.account import SecurityEvent, notify_security_event
 from ...services.passkeys import Ceremony
 from ._common import (
@@ -52,7 +52,7 @@ def _audit(user: User, details: dict) -> None:
 
 def _reset(user: User, link, password: str, method: str) -> None:
     user.set_password(password)
-    user.revoke_tokens()
+    sessions.end_all(user)
     link.mark_as_used()
     _audit(user, {'success': True, 'method': method})
     db.session.commit()

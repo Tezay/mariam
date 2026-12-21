@@ -13,6 +13,7 @@ import { readOfferAnswer, shouldOfferPasskey } from '@/lib/passkey-offer';
 import { signalUnknownPasskey } from '@/lib/passkey-signals';
 import { publicHomeUrl } from '@/lib/public-page';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/Logo';
@@ -55,6 +56,7 @@ export function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [passkeyOnly, setPasskeyOnly] = useState(false);
+  const [persistent, setPersistent] = useState(true);
 
   const goTo = (next: Step) => {
     setError('');
@@ -98,7 +100,7 @@ export function Login() {
   ) => {
     let account: Account;
     try {
-      account = await authApi.passkeyLoginComplete(challengeToken, credential);
+      account = await authApi.passkeyLoginComplete(challengeToken, credential, persistent);
     } catch (err: unknown) {
       if (rpId && getProblemCode(err) === 'passkey_unknown') {
         void signalUnknownPasskey(rpId, credential.id);
@@ -173,7 +175,7 @@ export function Login() {
     setIsLoading(true);
 
     try {
-      const account = await authApi.verifyMfa(mfaToken, mfaCode);
+      const account = await authApi.verifyMfa(mfaToken, mfaCode, persistent);
       window.umami?.track('login-success', { method: 'password+mfa' });
       await finishSignIn(account, 'password');
     } catch (err: unknown) {
@@ -207,8 +209,8 @@ export function Login() {
   );
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-4 sm:py-6">
-      <div className="w-full max-w-md space-y-4 sm:space-y-6">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-3 sm:py-4">
+      <div className="w-full max-w-md space-y-3 sm:space-y-5">
         <div className="flex flex-col items-center text-center">
           <Logo className="h-12 w-auto sm:h-16" />
           <p className="mt-2 text-sm text-muted-foreground">Plateforme de gestion des menus</p>
@@ -219,7 +221,7 @@ export function Login() {
             <form
               method="post"
               onSubmit={step === 'identify' ? handleEmailSubmit : handlePasswordSubmit}
-              className="space-y-4"
+              className="space-y-3"
             >
               {step === 'identify' ? (
                 <>
@@ -297,14 +299,33 @@ export function Login() {
               </div>
 
               {step === 'identify' ? (
-                <Button
-                  type="submit"
-                  variant={addressFirst ? 'default' : 'outline'}
-                  className="w-full"
-                  disabled={isLoading}
-                >
-                  Continuer
-                </Button>
+                <>
+                  <Button
+                    type="submit"
+                    variant={addressFirst ? 'default' : 'outline'}
+                    className="w-full"
+                    disabled={isLoading}
+                  >
+                    Continuer
+                  </Button>
+
+                  <div className="mx-auto flex w-fit items-start gap-3">
+                    <Checkbox
+                      id="persistent"
+                      checked={persistent}
+                      onCheckedChange={(checked) => setPersistent(checked === true)}
+                      className="mt-0.5"
+                    />
+                    <div className="grid">
+                      <Label htmlFor="persistent" className="cursor-pointer">
+                        Rester connecté sur cet appareil
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Décochez sur un ordinateur partagé.
+                      </p>
+                    </div>
+                  </div>
+                </>
               ) : (
                 <>
                   <div>
@@ -410,21 +431,22 @@ export function Login() {
         </div>
 
         {step === 'identify' && (
-          <p className="text-center text-sm text-muted-foreground">
-            Vous cherchez un menu ?{' '}
-            <a
-              href={publicHomeUrl()}
-              target="_blank"
-              rel="noopener"
-              className="inline-flex items-center gap-0.5 font-medium text-foreground underline-offset-4 hover:underline"
-            >
-              Menus des restaurants
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only">(nouvel onglet)</span>
-            </a>
+          <div className="space-y-0.5 text-center text-sm text-muted-foreground">
+            <p>
+              Vous cherchez un menu ?{' '}
+              <a
+                href={publicHomeUrl()}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center gap-0.5 font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                Menus des restaurants
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">(nouvel onglet)</span>
+              </a>
+            </p>
             {DOCUMENT_URLS.legalNotice && (
-              <>
-                {' · '}
+              <p>
                 <a
                   href={DOCUMENT_URLS.legalNotice}
                   target="_blank"
@@ -433,9 +455,9 @@ export function Login() {
                 >
                   Mentions légales
                 </a>
-              </>
+              </p>
             )}
-          </p>
+          </div>
         )}
       </div>
     </div>

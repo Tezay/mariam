@@ -1,15 +1,10 @@
-import axios, {
-  AxiosError,
-  type AxiosAdapter,
-  type AxiosResponse,
-  type InternalAxiosRequestConfig,
-} from 'axios';
+import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { api, publicAxios } from '@/lib/api/client';
 import { onSessionEnd, onWrite } from '@/lib/api/session';
 import { stubCookies, stubLocalStorage } from '../session-fixtures';
 
-const SESSION = '__Host-csrf-access=access-csrf; __Host-csrf-refresh=refresh-csrf';
+const SESSION = '__Host-csrf=session-csrf';
 
 function refuse(config: InternalAxiosRequestConfig): Promise<never> {
   return Promise.reject(
@@ -25,17 +20,6 @@ function refuse(config: InternalAxiosRequestConfig): Promise<never> {
 
 function answer(config: InternalAxiosRequestConfig): Promise<AxiosResponse> {
   return Promise.resolve({ status: 200, statusText: 'OK', data: {}, headers: {}, config });
-}
-
-function expiredOnce(): AxiosAdapter & { seen: InternalAxiosRequestConfig[] } {
-  const seen: InternalAxiosRequestConfig[] = [];
-  return Object.assign(
-    (config: InternalAxiosRequestConfig) => {
-      seen.push(config);
-      return seen.length === 1 ? refuse(config) : answer(config);
-    },
-    { seen }
-  );
 }
 
 let ended: Mock<() => void>;
@@ -85,41 +69,19 @@ describe('a cookie session', () => {
       }
     );
 
-    expect(sent?.headers['X-CSRF-TOKEN']).toBe('access-csrf');
+    expect(sent?.headers['X-CSRF-TOKEN']).toBe('session-csrf');
     expect(sent?.headers.Authorization).toBeUndefined();
   });
 
-  it('renews itself once refused, then replays the request', async () => {
+  it('ends once refused, without trying the request again', async () => {
     stubCookies(SESSION);
-    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({ status: 204 });
-    const adapter = expiredOnce();
+    const adapter = vi.fn(refuse);
 
-    await api.get('/user', { adapter });
+    await expect(api.get('/user', { adapter })).rejects.toMatchObject({
+      response: { status: 401 },
+    });
 
-    expect(refresh).toHaveBeenCalledWith(
-      expect.stringMatching(/\/auth\/refresh$/),
-      null,
-      expect.objectContaining({ headers: { 'X-CSRF-TOKEN': 'refresh-csrf' } })
-    );
-    expect(adapter.seen).toHaveLength(2);
-    expect(ended).not.toHaveBeenCalled();
-  });
-
-  it('ends once its renewal is refused', async () => {
-    stubCookies(SESSION);
-    vi.spyOn(axios, 'post').mockRejectedValue(new Error('401'));
-
-    await expect(api.get('/user', { adapter: refuse })).rejects.toBeDefined();
-
-    expect(ended).toHaveBeenCalledTimes(1);
-  });
-
-  it('is not renewed when the browser holds none', async () => {
-    const refresh = vi.spyOn(axios, 'post');
-
-    await expect(api.get('/user', { adapter: refuse })).rejects.toBeDefined();
-
-    expect(refresh).not.toHaveBeenCalled();
+    expect(adapter).toHaveBeenCalledTimes(1);
     expect(ended).toHaveBeenCalledTimes(1);
   });
 });

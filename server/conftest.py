@@ -47,11 +47,7 @@ def app():
 
     try:
         application = create_app()
-        application.config.update({
-            'TESTING': True,
-            'JWT_ACCESS_TOKEN_EXPIRES': False,
-            'JWT_REFRESH_TOKEN_EXPIRES': False,
-        })
+        application.config.update({'TESTING': True})
         _limiter.enabled = False
 
         with application.app_context():
@@ -164,10 +160,10 @@ def documented_auth_responses(app):
 
 
 @pytest.fixture()
-def revocations(monkeypatch):
-    """Token revocations held in memory for one test, instead of the ambient Redis."""
-    store = MemoryRevocations()
-    monkeypatch.setattr('app.security._get_blacklist_redis', lambda: store)
+def single_use(monkeypatch):
+    """Spent single-use tokens held in memory for one test, instead of the ambient Redis."""
+    store = MemoryClaims()
+    monkeypatch.setattr('app.security._get_redis', lambda: store)
     return store
 
 
@@ -306,14 +302,11 @@ class SmtpRecorder:
         SmtpRecorder.sent.append(message)
 
 
-class MemoryRevocations:
-    """The two calls the token blacklist makes on Redis."""
+class MemoryClaims:
+    """The two calls the single-use tokens make on Redis."""
 
     def __init__(self):
         self.keys: set[str] = set()
-
-    def setex(self, key, _ttl, _value):
-        self.keys.add(key)
 
     def set(self, key, _value, nx=False, ex=None):
         if nx and key in self.keys:
@@ -327,7 +320,7 @@ class MemoryRevocations:
 
 _ARGUMENT = re.compile(r'<(?:(\w+)(?:\([^)]*\))?:)?(\w+)>')
 # A value each URL converter accepts, so that a probe reaches the view.
-_CONVERTER_SAMPLES = {'date': '2026-01-05'}
+_CONVERTER_SAMPLES = {'date': '2026-01-05', 'uuid': '00000000-0000-0000-0000-000000000000'}
 
 
 def probe_path(rule: str) -> str:
@@ -422,12 +415,10 @@ def make_restaurant(app, name='RU Test', code='RU_TEST', organization_id=None):
 
 def own_site(client, token) -> tuple[int, str]:
     """The id and address of the caller's own site, the address as its profile names it."""
-    from flask_jwt_extended import decode_token
-
-    from app.models import User
+    from app.services import sessions
     account = client.get('/v1/user', headers=auth_headers(token)).get_json()
     return (
-        _db.session.get(User, int(decode_token(token)['sub'])).memberships[0].restaurant_id,
+        sessions.find(token).user.memberships[0].restaurant_id,
         f"/v1/orgs/{account['sites'][0]['organization']['slug']}/sites/{account['sites'][0]['slug']}",
     )
 
@@ -447,12 +438,7 @@ def make_category(app, restaurant_id, label='Plat principal', order=0):
     return category.id
 
 
-SESSION_COOKIES = {
-    'access_token': '__Host-Http-access',
-    'refresh_token': '__Host-Http-refresh',
-    'csrf_access': '__Host-csrf-access',
-    'csrf_refresh': '__Host-csrf-refresh',
-}
+SESSION_COOKIES = {'session_token': '__Host-Http-session', 'csrf_token': '__Host-csrf'}
 
 
 def session_tokens(client) -> dict[str, str | None]:
@@ -475,7 +461,7 @@ def get_token(client, email=None, password=None):
         'password': password or TEST_PASSWORD,
     })
     assert res.status_code == 200, f'Login failed: {res.get_json()}'
-    return session_tokens(client)['access_token']
+    return session_tokens(client)['session_token']
 
 
 def auth_headers(token):

@@ -5,7 +5,7 @@ from psycopg2.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
 
 from ...extensions import db
-from ...models import AuditLog, Organization, Restaurant, User
+from ...models import AuditLog, Organization, Restaurant, SignInMethod, User
 from ...problems import Problem
 from ...schemas.auth import (
     ActivateAccountSchema,
@@ -22,17 +22,22 @@ from ...services import passkeys, totp
 from ...services.access import grant_invitation, site_is_full
 from ...services.crypto import decrypt_secret, encrypt_secret
 from ...services.passkeys import Ceremony
-from ...step_tokens import InvalidStepToken, Purpose, read_step_token, sign_step_token
+from ...step_tokens import (
+    InvalidStepToken,
+    Purpose,
+    password_claim,
+    password_unchanged,
+    read_step_token,
+    sign_step_token,
+)
 from ..helpers import account_view, member_limit
 from ._common import (
-    CONFIRMATION_WINDOW,
     account_disabled,
     account_not_found,
     challenge_refused,
     code_refusal,
     complete_login,
     invitation_link,
-    open_session,
     passkey_refused,
 )
 from .blueprint import auth_bp
@@ -41,12 +46,13 @@ SETUP_TTL = timedelta(minutes=15)
 _SETUP_SECRET = 'setup_totp'
 
 
-def _setup_token(user_id: int, secret: str) -> str:
+def _setup_token(user: User, secret: str) -> str:
     """Carries the TOTP secret, encrypted like the column, so that none is stored
     before its first code is checked.
     """
     return sign_step_token(
-        Purpose.SETUP, user_id, SETUP_TTL, **{_SETUP_SECRET: encrypt_secret(secret)}
+        Purpose.SETUP, user.id, SETUP_TTL,
+        **password_claim(user.password_hash), **{_SETUP_SECRET: encrypt_secret(secret)},
     )
 
 
@@ -61,9 +67,7 @@ def _setup_account(token: str) -> tuple[User, dict]:
     except (InvalidStepToken, ValueError):
         raise _setup_refused() from None
     user = _account_to_set_up(user_id)
-    # Decoded by hand, so the token loader never saw it: ending the account's
-    # sessions ends its setup too.
-    if user.has_revoked(claims['iat'], None):
+    if not password_unchanged(claims, user.password_hash):
         raise _setup_refused()
     return user, claims
 
@@ -181,7 +185,7 @@ def activate_account(body):
         'mfa_setup': {
             'qr_code': totp.provisioning_qr(secret, email),
             'secret': secret,
-            'setup_token': _setup_token(user.id, secret),
+            'setup_token': _setup_token(user, secret),
         },
     }, 201
 
@@ -207,12 +211,7 @@ def verify_mfa_setup(body):
 
     user.set_mfa_secret(secret)
     AuditLog.log(action=AuditLog.ACTION_MFA_SETUP, user_id=user.id, ip_address=get_client_ip())
-    db.session.commit()
-
-    return {
-        'user': account_view(user),
-        **open_session(user, confirmed=CONFIRMATION_WINDOW),
-    }
+    return complete_login(user, method=SignInMethod.ACTIVATION, persistent=True)
 
 
 @auth_bp.route('/passkey/setup/begin', methods=['POST'])
@@ -263,6 +262,4 @@ def passkey_setup_complete(body):
         details={'device_name': passkey.device_name},
         ip_address=get_client_ip(),
     )
-    db.session.commit()
-
-    return complete_login(user)
+    return complete_login(user, method=SignInMethod.ACTIVATION, persistent=True)

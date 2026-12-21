@@ -3,7 +3,6 @@ import io
 from datetime import timedelta
 
 from flask import Response, url_for
-from flask_jwt_extended import jwt_required
 from flask_smorest import Blueprint
 from sqlalchemy.orm import selectinload
 
@@ -53,6 +52,7 @@ from ..services.storage import storage
 from ..utils.time import paris_today
 from .helpers import audit, editor_required, normalize_dish_name, store_image
 from .scope import member_site
+from .session_guard import session_required
 
 dishes_bp = Blueprint('dishes', __name__, description="A site's catalog of dishes")
 
@@ -228,7 +228,7 @@ def _filtered_dishes(restaurant: Restaurant, query: dict) -> list:
 
 
 @dishes_bp.route('', methods=['GET'])
-@jwt_required()
+@session_required
 @dishes_bp.arguments(DishQuerySchema, location='query')
 @dishes_bp.response(200, DishListSchema)
 def list_dishes(query, org: str, site: str):
@@ -291,7 +291,7 @@ def create_dish(body, org: str, site: str):
 
 
 @dishes_bp.route('/<int:dish_id>', methods=['GET'])
-@jwt_required()
+@session_required
 @dishes_bp.response(200, DishSchema)
 def get_dish(org: str, site: str, dish_id: int):
     """One dish, with its use and votes of all time."""
@@ -350,7 +350,7 @@ def delete_dish(org: str, site: str, dish_id: int):
 
 
 @dishes_bp.route('/stats', methods=['GET'])
-@jwt_required()
+@session_required
 @dishes_bp.arguments(DishCompareQuerySchema, location='query')
 @dishes_bp.response(200, DishStatsListSchema)
 def compare_dishes(query, org: str, site: str):
@@ -362,7 +362,7 @@ def compare_dishes(query, org: str, site: str):
 
 
 @dishes_bp.route('/<int:dish_id>/stats', methods=['GET'])
-@jwt_required()
+@session_required
 @dishes_bp.arguments(DishStatsQuerySchema, location='query')
 @dishes_bp.response(200, DishStatsSchema)
 def get_dish_stats(query, org: str, site: str, dish_id: int):
@@ -438,7 +438,7 @@ def batch_update_dishes(body, org: str, site: str):
 
 
 @dishes_bp.route('/export', methods=['GET'])
-@jwt_required()
+@session_required
 @dishes_bp.arguments(DishExportQuerySchema, location='query')
 @dishes_bp.response(
     200, {'type': 'string'}, content_type='text/csv', description='Semicolon-separated, UTF-8'

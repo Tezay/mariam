@@ -579,7 +579,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasskeyAssertion"
+                "$ref": "#/components/schemas/PasskeyLogin"
               }
             }
           }
@@ -884,23 +884,6 @@
         "security": []
       }
     },
-    "/v1/auth/refresh": {
-      "post": {
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "default": {
-            "$ref": "#/components/responses/DEFAULT_ERROR"
-          }
-        },
-        "summary": "Renew the access token of the session.",
-        "description": "Authenticated by the refresh token. The new access token is never confirmed:\nonly presenting a second factor confirms a session.",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
     "/v1/auth/logout": {
       "post": {
         "responses": {
@@ -911,8 +894,7 @@
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
-        "summary": "Sign out.",
-        "description": "Authenticated by the refresh token, which is revoked with every access token issued\nfrom it.",
+        "summary": "Sign out, ending the session of this browser.",
         "tags": [
           "auth"
         ]
@@ -1071,7 +1053,7 @@
           }
         },
         "summary": "Confirm identity with the password and the TOTP code.",
-        "description": "Replaces the access cookie with one that opens the routes asking for a\nconfirmed session, for ten minutes. A confirmation always attests a second\nfactor: an account without TOTP confirms through `/step-up/passkey/*`.",
+        "description": "Opens the routes asking for a confirmed session, for ten minutes. A confirmation always attests a second\nfactor: an account without TOTP confirms through `/step-up/passkey/*`.",
         "tags": [
           "auth"
         ]
@@ -9244,6 +9226,11 @@
           "code": {
             "type": "string",
             "description": "Current authenticator-app code"
+          },
+          "persistent": {
+            "type": "boolean",
+            "default": false,
+            "description": "Keep the session for 30 days of inactivity, a year at most; otherwise it ends with the browser, 12 hours at most"
           }
         },
         "required": [
@@ -9251,7 +9238,7 @@
           "mfa_token"
         ]
       },
-      "PasskeyAssertion": {
+      "PasskeyLogin": {
         "type": "object",
         "properties": {
           "challenge_token": {
@@ -9262,6 +9249,11 @@
             "type": "object",
             "description": "The PublicKeyCredential the browser returned, JSON-encoded",
             "additionalProperties": {}
+          },
+          "persistent": {
+            "type": "boolean",
+            "default": false,
+            "description": "Keep the session for 30 days of inactivity, a year at most; otherwise it ends with the browser, 12 hours at most"
           }
         },
         "required": [
@@ -9406,6 +9398,24 @@
           "confirmed_for"
         ],
         "additionalProperties": false
+      },
+      "PasskeyAssertion": {
+        "type": "object",
+        "properties": {
+          "challenge_token": {
+            "type": "string",
+            "description": "Returned with the options"
+          },
+          "credential": {
+            "type": "object",
+            "description": "The PublicKeyCredential the browser returned, JSON-encoded",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "challenge_token",
+          "credential"
+        ]
       },
       "DietaryTag": {
         "type": "object",
@@ -15437,13 +15447,12 @@
     "securitySchemes": {
       "bearer": {
         "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "JWT"
+        "scheme": "bearer"
       },
       "session": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "__Host-Http-access"
+        "name": "__Host-Http-session"
       }
     }
   }

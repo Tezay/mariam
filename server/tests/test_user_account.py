@@ -1,9 +1,9 @@
 """The signed-in account: its profile, its preferences and its alerts."""
 import pytest
-from flask_jwt_extended import decode_token
 
 from app.extensions import db
 from app.models import ActivationLink, AuditLog, ExceptionalClosure, Organization, Restaurant, User
+from app.services import sessions
 from app.utils.time import paris_today
 from conftest import auth_headers, make_restaurant, make_user, session_tokens
 from tests.auth_support import (
@@ -24,16 +24,9 @@ def _update(client, user_id, **changes):
     )
 
 
-def _update_from(client, user_id, access_token, **changes):
-    """From a session an earlier change kept: one minted here, within the second
-    of that change, would fall under its revocation.
-    """
-    headers = confirmed_headers(client, user_id, auth_headers(access_token))
+def _update_from(client, user_id, token, **changes):
+    headers = confirmed_headers(client, user_id, auth_headers(token))
     return client.patch('/v1/user', json=changes, headers=headers)
-
-
-def _refresh(client, refresh_token):
-    return client.post('/v1/auth/refresh', headers=auth_headers(refresh_token))
 
 
 class TestConfirmation:
@@ -50,8 +43,9 @@ class TestConfirmation:
 
     def test_a_new_address_closes_the_confirmation(self, app, client):
         uid = make_user(app)
-        _update(client, uid, email=NEW_ADDRESS)
-        kept = auth_headers(session_tokens(client)['access_token'])
+        token = issue_session(uid)
+        _update_from(client, uid, token, email=NEW_ADDRESS)
+        kept = auth_headers(token)
 
         refused = client.patch('/v1/user', json={'username': 'Jean Dupont'}, headers=kept)
         confirmed = client.patch(
@@ -72,7 +66,7 @@ class TestName:
 
         assert res.status_code == 200
         assert res.get_json()['username'] == 'Jean Dupont'
-        assert session_tokens(client)['access_token'] is None
+        assert session_tokens(client)['session_token'] is None
         assert is_signed_in(client, session)
         entry = AuditLog.query.filter_by(action=AuditLog.ACTION_USER_UPDATE).one()
         assert entry.get_details() == {'field': 'username', 'old': 'admin', 'new': 'Jean Dupont'}
@@ -98,40 +92,33 @@ class TestAddress:
             'success': True, 'old': 'admin@mariam.app', 'new': NEW_ADDRESS,
         }
 
-    def test_every_other_session_ends_and_the_caller_keeps_one(self, app, client):
+    def test_every_other_session_ends_and_the_caller_keeps_its_own(self, app, client):
         uid = make_user(app)
-        elsewhere = issue_session(uid)
+        mine, elsewhere = issue_session(uid), issue_session(uid)
 
-        _update(client, uid, email=NEW_ADDRESS)
-        kept = session_tokens(client)
+        _update_from(client, uid, mine, email=NEW_ADDRESS)
 
         assert not is_signed_in(client, elsewhere)
-        assert _refresh(client, elsewhere['refresh']).status_code == 401
-        assert client.get('/v1/user', headers=auth_headers(kept['access_token'])).status_code == 200
+        assert is_signed_in(client, mine)
+        assert session_tokens(client)['session_token'] is None
 
-    def test_the_kept_session_refreshes(self, app, client):
+    def test_the_kept_session_is_no_longer_confirmed(self, app, client):
         uid = make_user(app)
-        _update(client, uid, email=NEW_ADDRESS)
-        kept = session_tokens(client)
+        mine = issue_session(uid)
 
-        _refresh(client, kept['refresh_token'])
-        refreshed = session_tokens(client)['access_token']
+        _update_from(client, uid, mine, email=NEW_ADDRESS)
 
-        assert client.get('/v1/user', headers=auth_headers(refreshed)).status_code == 200
-        assert decode_token(refreshed)[User.REVOCATION_MARKER] == (
-            db.session.get(User, uid).revocation_marker()
-        )
+        assert sessions.find(mine).confirmed_until is None
 
-    def test_a_later_revocation_ends_the_session_an_earlier_one_kept(self, app, client):
+    def test_ending_every_session_later_ends_the_kept_one(self, app, client):
         uid = make_user(app)
-        _update(client, uid, email=NEW_ADDRESS)
-        kept = session_tokens(client)
+        mine = issue_session(uid)
+        _update_from(client, uid, mine, email=NEW_ADDRESS)
 
-        db.session.get(User, uid).revoke_tokens()
+        sessions.end_all(db.session.get(User, uid))
         db.session.commit()
 
-        assert client.get('/v1/user', headers=auth_headers(kept['access_token'])).status_code == 401
-        assert _refresh(client, kept['refresh_token']).status_code == 401
+        assert not is_signed_in(client, mine)
 
     def test_an_address_in_use_is_refused_and_audited(self, app, client):
         uid = make_user(app)
@@ -168,12 +155,11 @@ class TestAddress:
 
     def test_a_third_change_within_a_day_is_refused_and_audited(self, app, client):
         uid = make_user(app)
-        _update(client, uid, email='first@mariam.app')
-        first = session_tokens(client)
-        _update_from(client, uid, first['access_token'], email='second@mariam.app')
-        second = session_tokens(client)
+        mine = issue_session(uid)
+        _update_from(client, uid, mine, email='first@mariam.app')
+        _update_from(client, uid, mine, email='second@mariam.app')
 
-        res = _update_from(client, uid, second['access_token'], email='third@mariam.app')
+        res = _update_from(client, uid, mine, email='third@mariam.app')
 
         assert res.get_json()['code'] == 'email_change_limit'
         assert int(res.headers['Retry-After']) > 0
@@ -200,7 +186,7 @@ class TestAddress:
         res = _update(client, uid, email='admin@mariam.app')
 
         assert res.status_code == 200
-        assert session_tokens(client)['access_token'] is None
+        assert session_tokens(client)['session_token'] is None
         assert is_signed_in(client, session)
 
     def test_pending_reset_links_are_spent(self, app, client):

@@ -1,7 +1,7 @@
 """Shared Redis accessor for features that degrade gracefully without it.
 
-Distinct from `app.security`, which owns the rate limiter and the token
-blacklist: those fail closed, while callers here (analytics caches, telemetry)
+Distinct from `app.security`, which owns the rate limiter and the single-use
+tokens: those fail closed, while callers here (analytics caches, telemetry)
 must keep working when Redis is absent — local dev may run without it.
 """
 import logging

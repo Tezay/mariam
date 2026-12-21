@@ -14,7 +14,7 @@ class TestLogin:
         assert res.status_code == 200
         assert res.get_json()['user']['email'] == 'admin@mariam.app'
         tokens = session_tokens(client)
-        assert tokens['access_token'] and tokens['refresh_token']
+        assert tokens['session_token'] and tokens['csrf_token']
 
     def test_login_wrong_password(self, app, client):
         make_restaurant(app)
@@ -95,7 +95,7 @@ class TestMFA:
             'code': code,
         })
         assert res2.status_code == 200
-        assert session_tokens(client)['access_token']
+        assert session_tokens(client)['session_token']
 
     def test_mfa_verify_wrong_code(self, app, client):
         import pyotp
@@ -118,19 +118,3 @@ class TestMFA:
             'code': '000000',
         })
         assert res2.status_code == 401
-
-
-class TestRefreshAndLogout:
-    def test_refresh_token(self, app, client):
-        make_restaurant(app)
-        make_user(app)
-        login_res = client.post('/v1/auth/login', json={
-            'email': 'admin@mariam.app',
-            'password': TEST_PASSWORD,
-        })
-        assert login_res.status_code == 200
-        refresh_token = session_tokens(client)['refresh_token']
-        res = client.post('/v1/auth/refresh',
-                          headers={'Authorization': f'Bearer {refresh_token}'})
-        assert res.status_code == 204
-        assert session_tokens(client)['access_token']

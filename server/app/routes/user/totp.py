@@ -1,5 +1,3 @@
-from flask_jwt_extended import jwt_required
-
 from ...extensions import db
 from ...models import AuditLog
 from ...problems import Problem
@@ -9,12 +7,13 @@ from ...services import totp
 from ...services.account import SecurityEvent, notify_security_event
 from ..auth._common import code_refusal
 from ..helpers import account_view, get_current_user, step_up_once_enrolled, step_up_required
+from ..session_guard import session_required
 from .blueprint import user_bp
 
 
 @user_bp.route('/totp/enrolment', methods=['POST'])
 @limiter.limit('5 per minute')
-@jwt_required()
+@session_required
 @step_up_once_enrolled
 @user_bp.response(200, TotpEnrolmentSchema)
 @user_bp.problem(403, 'step_up_required')
@@ -36,7 +35,7 @@ def enrol_totp():
 
 @user_bp.route('/totp', methods=['PUT'])
 @limiter.limit('10 per minute')
-@jwt_required()
+@session_required
 @step_up_once_enrolled
 @user_bp.arguments(TotpInputSchema)
 @user_bp.response(200, AccountSchema)
@@ -72,7 +71,7 @@ def put_totp(body):
 
 @user_bp.route('/totp', methods=['DELETE'])
 @limiter.limit('5 per minute')
-@jwt_required()
+@session_required
 @step_up_required
 @user_bp.response(204)
 @user_bp.problem(403, 'step_up_required')

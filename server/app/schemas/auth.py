@@ -12,6 +12,12 @@ from .common import (
 from .user import AccountSchema, TotpSecretSchema
 
 CODE = {'description': "Current authenticator-app code"}
+PERSISTENT = {
+    'description': (
+        "Keep the session for 30 days of inactivity, a year at most; otherwise it ends "
+        "with the browser, 12 hours at most"
+    ),
+}
 
 
 class LoginSchema(RequestSchema):
@@ -22,6 +28,7 @@ class LoginSchema(RequestSchema):
 class MFAVerifySchema(RequestSchema):
     mfa_token = fields.Str(required=True, metadata={'description': "Returned by `/login`"})
     code = fields.Str(required=True, metadata=CODE)
+    persistent = fields.Bool(load_default=False, metadata=PERSISTENT)
 
 
 class ActivateAccountSchema(RequestSchema):
@@ -72,6 +79,10 @@ class PasskeyAssertionSchema(RequestSchema):
         required=True,
         metadata={'description': "The PublicKeyCredential the browser returned, JSON-encoded"},
     )
+
+
+class PasskeyLoginSchema(PasskeyAssertionSchema):
+    persistent = fields.Bool(load_default=False, metadata=PERSISTENT)
 
 
 class PasskeyRegistrationSchema(PasskeyAssertionSchema):

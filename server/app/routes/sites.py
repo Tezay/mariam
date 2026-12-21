@@ -2,7 +2,6 @@
 from datetime import UTC, datetime
 
 from flask import Response
-from flask_jwt_extended import jwt_required
 from sqlalchemy.dialects.postgresql import insert
 
 from ..data.site_profile import FORMULAS, SERVICES
@@ -45,6 +44,7 @@ from ..services.todo import todo_view
 from ..utils.time import paris_today
 from .helpers import audit, editor_required, get_current_user, site_admin_required, store_image
 from .scope import SESSION_OPTIONAL, finish_public_read, member_site, readable_site
+from .session_guard import session_required
 
 sites_bp = Blueprint('sites', __name__, description="A site: its public page and its settings")
 sites_bp.after_request(finish_public_read)
@@ -388,7 +388,7 @@ def _calendar_settings(restaurant: Restaurant) -> RestaurantCalendarSettings:
 
 @sites_bp.route('/<site>/vote-poster', methods=['GET'])
 @limiter.limit('10 per minute')
-@jwt_required()
+@session_required
 @sites_bp.arguments(VotePosterQuerySchema, location='query')
 @sites_bp.response(200, {'type': 'string', 'format': 'binary'}, content_type='application/pdf')
 def get_vote_poster(query, org: str, site: str):
@@ -410,7 +410,7 @@ def get_vote_poster(query, org: str, site: str):
 
 
 @sites_bp.route('/<site>/calendar-settings', methods=['GET'])
-@jwt_required()
+@session_required
 @sites_bp.response(200, CalendarSettingsSchema)
 def get_calendar_settings(org: str, site: str):
     """What the site's calendar shows besides its menus: public and school holidays."""
@@ -440,7 +440,7 @@ def _live_status(restaurant: Restaurant) -> dict:
 
 
 @sites_bp.route('/<site>/todo', methods=['GET'])
-@jwt_required()
+@session_required
 @sites_bp.response(200, TodoSchema)
 def get_todo(org: str, site: str):
     """What is left to do on the site: the menus due soon, the next service day, the setup."""

@@ -1,19 +1,20 @@
 import re
+from datetime import UTC, datetime
 from functools import wraps
 
 from flask import request
-from flask_jwt_extended import jwt_required, verify_jwt_in_request
-from flask_jwt_extended.exceptions import FreshTokenRequired
 
 from ..extensions import db
 from ..models import AuditLog, DishCatalog, Organization, Restaurant
 from ..models.taxonomy import Certification, DietaryTag
 from ..problems import Problem
 from ..security import get_client_ip
+from ..services import sessions
 from ..services.access import ADMIN, SITE_MEMBERS_MAX, SUPERVISOR, Reach, oversees
 from ..services.storage import storage
 from ..utils.time import as_utc
 from .scope import get_current_user, member_org, site_access
+from .session_guard import current_session, session_required
 
 
 def refuse_supervisor(role: str) -> None:
@@ -64,7 +65,7 @@ def editor_required(f):
     on a disabled site.
     """
     @wraps(f)
-    @jwt_required()
+    @session_required
     def decorated_function(*args, **kwargs):
         site, role = site_access(kwargs['org'], kwargs['site'])
         if request.method != 'GET':
@@ -79,7 +80,7 @@ def site_admin_required(f):
     disabled site.
     """
     @wraps(f)
-    @jwt_required()
+    @session_required
     def decorated_function(*args, **kwargs):
         if request.method == 'GET':
             _oversee_path_site(kwargs)
@@ -96,7 +97,7 @@ def site_admin_required(f):
 def admin_required(f):
     """Admins of the site and its supervisors."""
     @wraps(f)
-    @jwt_required()
+    @session_required
     def decorated_function(*args, **kwargs):
         _oversee_path_site(kwargs)
         return f(*args, **kwargs)
@@ -106,7 +107,7 @@ def admin_required(f):
 def org_admin_required(f):
     """Supervisors of the organization; another organization reads as missing."""
     @wraps(f)
-    @jwt_required()
+    @session_required
     def decorated_function(*args, **kwargs):
         if not get_current_user().supervisions:
             raise Problem(403, 'supervisor_required', 'Réservé aux superviseurs.')
@@ -116,16 +117,12 @@ def org_admin_required(f):
 
 
 def _confirmation_required() -> Problem:
-    # 403, not 401: the client takes a 401 for an expired session and refreshes it.
+    # 403, not 401: the client takes a 401 for the end of the session.
     return Problem(403, 'step_up_required', 'Confirmation d’identité requise.')
 
 
 def _identity_confirmed() -> bool:
-    try:
-        verify_jwt_in_request(fresh=True)
-    except FreshTokenRequired:
-        return False
-    return True
+    return sessions.is_confirmed(current_session(), datetime.now(UTC))
 
 
 def step_up_required(f):

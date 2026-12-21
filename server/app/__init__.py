@@ -1,13 +1,11 @@
 import os
-from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask
 from flask_cors import CORS
-from flask_jwt_extended.exceptions import CSRFError
 
 from .converters import IsoDateConverter
-from .extensions import db, jwt, migrate
+from .extensions import db, migrate
 from .models import (
     AuditLog,
     CategorySubstitution,
@@ -23,18 +21,10 @@ from .models import (
     Restaurant,
     User,
 )
-from .problems import Api, Problem, answer_problem, problem_response
-from .security import (
-    ACCESS_COOKIE,
-    REFRESH_COOKIE,
-    SESSION_CLAIM,
-    is_token_blacklisted,
-    limiter,
-    public_limit,
-)
+from .problems import Api, Problem, answer_problem
+from .security import SESSION_COOKIE, limiter, public_limit
 from .services.ratings import read_thresholds
 from .services.storage import storage
-from .step_tokens import Purpose, audience
 
 
 def create_app(config_class=None):
@@ -84,8 +74,8 @@ def create_app(config_class=None):
             missing.append('MFA_ENCRYPTION_KEY')
         if not os.environ.get('DATABASE_URL'):
             missing.append('DATABASE_URL')
-        # Without it the token blacklist lets revoked tokens through, and the
-        # scheduler drops every traffic count without an error.
+        # Without it single-use tokens serve twice, and the scheduler drops every
+        # traffic count without an error.
         redis_url = os.environ.get('REDIS_URL', '')
         if not redis_url or redis_url.startswith('memory://'):
             missing.append('REDIS_URL')
@@ -100,20 +90,7 @@ def create_app(config_class=None):
                 'Missing or left at their development default in production: '
                 + ', '.join(missing)
             )
-    app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(
-        minutes=int(os.environ.get('JWT_ACCESS_TOKEN_MINUTES', 30))
-    )
-    app.config['JWT_REFRESH_TOKEN_EXPIRES'] = timedelta(days=7)
     app.config['RATING_THRESHOLDS'] = read_thresholds(os.environ)
-    # The browser holds its session in cookies no script can read; the header
-    # serves every other client.
-    app.config['JWT_TOKEN_LOCATION'] = ['headers', 'cookies']
-    app.config['JWT_ACCESS_COOKIE_NAME'] = ACCESS_COOKIE
-    app.config['JWT_REFRESH_COOKIE_NAME'] = REFRESH_COOKIE
-    app.config['JWT_ACCESS_CSRF_COOKIE_NAME'] = '__Host-csrf-access'
-    app.config['JWT_REFRESH_CSRF_COOKIE_NAME'] = '__Host-csrf-refresh'
-    app.config['JWT_COOKIE_SECURE'] = True
-    app.config['JWT_COOKIE_SAMESITE'] = 'Strict'
     app.config['SIGNED_IN_HINT_DOMAIN'] = os.environ.get('SIGNED_IN_HINT_DOMAIN', '').strip()
     
     app.config['MFA_ISSUER_NAME'] = os.environ.get('MFA_ISSUER_NAME', 'MARIAM')
@@ -159,94 +136,12 @@ def create_app(config_class=None):
         )
 
     db.init_app(app)
-    jwt.init_app(app)
     migrate.init_app(app, db)
     storage.init_app(app)
     limiter.init_app(app)
     
-    @jwt.invalid_token_loader
-    def invalid_token_callback(error_string):
-        return problem_response(
-            401, 'token_invalid', 'Session invalide, veuillez vous reconnecter.'
-        )
-
-    @jwt.unauthorized_loader
-    def missing_token_callback(error_string):
-        return problem_response(401, 'token_missing', 'Connexion requise.')
-
-    @jwt.expired_token_loader
-    def expired_token_callback(jwt_header, jwt_payload):
-        return problem_response(
-            401, 'token_expired', 'Votre session a expiré, veuillez vous reconnecter.'
-        )
-
-    @jwt.token_in_blocklist_loader
-    def check_if_token_revoked(jwt_header, jwt_payload):
-        # A step token is never a session. The library checks no audience and would
-        # take one for an access token; the named claims mark the step tokens signed
-        # before `step_tokens`, alive for minutes after a deploy.
-        if (
-            'aud' in jwt_payload
-            or jwt_payload.get('mfa_pending')
-            or jwt_payload.get('webauthn_pending')
-            or jwt_payload.get('session_transfer')
-            or jwt_payload.get('setup_phase')
-            or jwt_payload.get('totp_enrolment')
-        ):
-            return True
-
-        # Every view behind a session takes its account for granted: this is the
-        # one place that refuses a token whose account is gone or disabled.
-        sub = jwt_payload.get('sub')
-        iat = jwt_payload.get('iat')
-        if sub and iat:
-            user = db.session.get(User, int(sub))
-            if (
-                user is None
-                or not user.is_active
-                or user.has_revoked(iat, jwt_payload.get(User.REVOCATION_MARKER))
-            ):
-                return True
-
-        session = jwt_payload.get(SESSION_CLAIM)
-        if session and is_token_blacklisted(session):
-            return True
-
-        jti = jwt_payload.get('jti')
-        if not jti:
-            return False
-        return is_token_blacklisted(jti)
-
-    @jwt.revoked_token_loader
-    def revoked_token_callback(jwt_header, jwt_payload):
-        if jwt_payload.get('aud') == audience(Purpose.MFA) or jwt_payload.get('mfa_pending'):
-            return problem_response(
-                401, 'authentication_incomplete', 'Veuillez compléter la vérification MFA.'
-            )
-        if (
-            'aud' in jwt_payload
-            or jwt_payload.get('webauthn_pending')
-            or jwt_payload.get('setup_phase')
-        ):
-            return problem_response(
-                401, 'token_restricted', 'Ce jeton ne peut pas être utilisé sur cette route.'
-            )
-        if jwt_payload.get('session_transfer'):
-            return problem_response(
-                401, 'token_restricted', "Ce jeton ne peut pas être utilisé comme jeton d'accès."
-            )
-        return problem_response(
-            401, 'token_revoked', 'Votre session a été invalidée, veuillez vous reconnecter.'
-        )
-
-    # The library answers 401, after which the client renews a session that is
-    # fine: what is refused is the request.
-    def csrf_refused(error):
-        return problem_response(
-            403, 'csrf_invalid', "La requête n'a pas pu être vérifiée. Rechargez la page."
-        )
-
-    app.register_error_handler(CSRFError, csrf_refused)
+    from .routes.session_guard import register as register_session_guard
+    register_session_guard(app)
 
     frontend_urls = os.environ.get('FRONTEND_URL', 'http://localhost:5173')
     origins = [url.strip() for url in frontend_urls.split(',') if url.strip()]
@@ -264,11 +159,9 @@ def create_app(config_class=None):
 
     api = Api(app)
     app.register_error_handler(Problem, answer_problem)
+    api.spec.components.security_scheme('bearer', {'type': 'http', 'scheme': 'bearer'})
     api.spec.components.security_scheme(
-        'bearer', {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT'}
-    )
-    api.spec.components.security_scheme(
-        'session', {'type': 'apiKey', 'in': 'cookie', 'name': ACCESS_COOKIE}
+        'session', {'type': 'apiKey', 'in': 'cookie', 'name': SESSION_COOKIE}
     )
     app.url_map.converters['date'] = IsoDateConverter
     api.register_converter(IsoDateConverter, lambda _: {'type': 'string', 'format': 'date'})
@@ -351,7 +244,7 @@ def create_app(config_class=None):
         # pull a working backend out of rotation whenever the scheduler stops.
         from sqlalchemy import text
 
-        from .security import _get_blacklist_redis
+        from .security import _get_redis
         from .services.telemetry import flush_is_recent
         checks = {'db': False, 'redis': None, 'scheduler': None}
         healthy = True
@@ -362,7 +255,7 @@ def create_app(config_class=None):
         except Exception:
             healthy = False
 
-        redis_client = _get_blacklist_redis()
+        redis_client = _get_redis()
         if redis_client is not None:  # None in dev (no REDIS_URL) — not required
             try:
                 redis_client.ping()
@@ -515,7 +408,7 @@ def _start_scheduler(app):
             func=retention.run_purge_job,
             trigger='cron', day_of_week='sun', hour=3, minute=30, args=[app],
             id='retention_purge',
-            name='Purge expired audit logs',
+            name='Purge expired audit logs and sessions',
             replace_existing=True, misfire_grace_time=300,
         )
         # Hourly: each recipient picks the day and hour of their summary.

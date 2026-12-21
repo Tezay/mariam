@@ -1,4 +1,4 @@
-from flask_jwt_extended import jwt_required
+from datetime import UTC, datetime
 
 from ...extensions import db
 from ...models import Passkey
@@ -10,23 +10,29 @@ from ...schemas.auth import (
     WebAuthnOptionsSchema,
 )
 from ...security import limiter
-from ...services import passkeys
+from ...services import passkeys, sessions
 from ...services.passkeys import Ceremony
 from ..helpers import get_current_user
+from ..session_guard import current_session, session_required
 from ._common import (
-    CONFIRMATION_WINDOW,
     challenge_refused,
     code_refusal,
     credential_unreadable,
     passkey_refused,
-    renew_session,
 )
 from .blueprint import auth_bp
 
 
+def _confirm() -> dict[str, int]:
+    session = current_session()
+    sessions.confirm(session)
+    db.session.commit()
+    return {'confirmed_for': sessions.confirmed_for(session, datetime.now(UTC))}
+
+
 @auth_bp.route('/step-up/password', methods=['POST'])
 @limiter.limit('5 per minute')
-@jwt_required()
+@session_required
 @auth_bp.arguments(StepUpPasswordSchema)
 @auth_bp.response(200, ConfirmationSchema)
 @auth_bp.problem(
@@ -37,8 +43,7 @@ from .blueprint import auth_bp
 def step_up_password(body):
     """Confirm identity with the password and the TOTP code.
 
-    Replaces the access cookie with one that opens the routes asking for a
-    confirmed session, for ten minutes. A confirmation always attests a second
+    Opens the routes asking for a confirmed session, for ten minutes. A confirmation always attests a second
     factor: an account without TOTP confirms through `/step-up/passkey/*`.
     """
     user = get_current_user()
@@ -54,12 +59,12 @@ def step_up_password(body):
         raise Problem(403, 'password_invalid', 'Mot de passe incorrect.')
     if refusal := code_refusal(user.id, user.mfa_secret, body['code'], 403):
         raise refusal
-    return renew_session(confirmed=CONFIRMATION_WINDOW)
+    return _confirm()
 
 
 @auth_bp.route('/step-up/passkey/begin', methods=['POST'])
 @limiter.limit('5 per minute')
-@jwt_required()
+@session_required
 @auth_bp.response(200, WebAuthnOptionsSchema)
 @auth_bp.problem(409, 'no_passkey')
 def step_up_passkey_begin():
@@ -73,7 +78,7 @@ def step_up_passkey_begin():
 
 @auth_bp.route('/step-up/passkey/complete', methods=['POST'])
 @limiter.limit('5 per minute')
-@jwt_required()
+@session_required
 @auth_bp.arguments(PasskeyAssertionSchema)
 @auth_bp.response(200, ConfirmationSchema)
 @auth_bp.problem(403, 'challenge_invalid', 'passkey_refused')
@@ -98,5 +103,4 @@ def step_up_passkey_complete(body):
     except passkeys.VerificationFailed:
         raise passkey_refused(403) from None
 
-    db.session.commit()
-    return renew_session(confirmed=CONFIRMATION_WINDOW)
+    return _confirm()

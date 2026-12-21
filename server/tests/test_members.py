@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.extensions import db
 from app.models import ActivationLink, AuditLog, Organization, User
 from app.utils.time import utc_now_naive
-from conftest import auth_headers, join_site, make_restaurant, make_user, site_path
+from conftest import join_site, make_restaurant, make_user, site_path
 from tests.auth_support import (
     confirmed_headers,
     enable_totp,
@@ -121,11 +121,9 @@ class TestSiteMembers:
 
         client.patch(f'{path}/members/{editor}', json={'is_active': False}, headers=headers)
         suspended = is_signed_in(client, session)
-        refresh = client.post('/v1/auth/refresh', headers=auth_headers(session['refresh']))
         client.patch(f'{path}/members/{editor}', json={'is_active': True}, headers=headers)
 
         assert not suspended
-        assert refresh.status_code == 401
         assert not is_signed_in(client, session)
 
     def test_an_admin_keeps_its_own_account(self, app, client):
@@ -496,7 +494,7 @@ class TestSecondFactorReset:
         enroll_passkey(target)
         return target
 
-    def test_it_removes_both_methods_and_ends_the_sessions(self, app, client, revocations):
+    def test_it_removes_both_methods_and_ends_the_sessions(self, app, client, single_use):
         admin, path = _site_admin(app)
         target = self._target(app)
         session = issue_session(target)
@@ -510,7 +508,7 @@ class TestSecondFactorReset:
         assert (user.mfa_enabled, user.passkeys.count(), user.is_active) == (False, 0, True)
         assert not is_signed_in(client, session)
 
-    def test_it_is_audited_against_the_target(self, app, client, revocations):
+    def test_it_is_audited_against_the_target(self, app, client, single_use):
         admin, path = _site_admin(app)
         target = self._target(app)
 
@@ -533,7 +531,7 @@ class TestSecondFactorReset:
         assert res.get_json()['code'] == 'step_up_required'
         assert db.session.get(User, target).mfa_enabled is True
 
-    def test_an_admin_resets_its_own_elsewhere(self, app, client, revocations):
+    def test_an_admin_resets_its_own_elsewhere(self, app, client, single_use):
         admin, path = _site_admin(app)
 
         res = client.delete(
