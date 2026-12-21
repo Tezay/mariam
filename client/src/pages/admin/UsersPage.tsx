@@ -64,6 +64,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Page } from '@/components/layout/Page';
 import { TeamIllustration } from '@/components/illustrations';
 import { SUPPORT_EMAIL } from '@/lib/runtime-config';
+import { parisToday } from '@/lib/date-utils';
+import { lastActivity } from '@/lib/last-activity';
 
 const INVITATION_CONFIRMATION = { description: 'Pour inviter un nouvel utilisateur.' };
 
@@ -297,6 +299,16 @@ export function UsersPage() {
             </span>
           ),
         sortValue: (user) => (user.is_active ? 1 : 0),
+      },
+      {
+        key: 'activity',
+        header: 'Dernière activité',
+        render: (user) => (
+          <span className="whitespace-nowrap text-xs text-muted-foreground">
+            {lastActivity(user.last_active_on, parisToday())}
+          </span>
+        ),
+        sortValue: (user) => user.last_active_on ?? '',
       },
       {
         key: 'actions',

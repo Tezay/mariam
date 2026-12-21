@@ -1,8 +1,11 @@
 """`flask user` — account administration from the command line."""
+from datetime import datetime
+
 from app.extensions import db
 from app.models import ActivationLink, AuditLog, Organization, Restaurant, User
 from app.models.passkey import Passkey
 from app.services import sessions
+from app.utils.time import PARIS_TZ
 from conftest import make_restaurant, make_user
 from tests.auth_support import issue_session
 
@@ -33,6 +36,15 @@ class TestRead:
         assert result.exit_code == 0
         assert 'MacBook' in result.output
         assert 'enabled' in result.output
+
+    def test_show_tells_the_last_active_day_and_the_sessions(self, app):
+        issue_session(make_user(app))
+
+        result = _run(app, 'show', 'admin@mariam.app')
+
+        (line,) = [row for row in result.output.splitlines() if 'Last active' in row and ':' in row]
+        assert line.endswith(f': {datetime.now(PARIS_TZ).date()}')
+        assert 'Test device — passkey' in result.output
 
     def test_an_unknown_account_exits_with_an_error(self, app):
         result = _run(app, 'show', 'nobody@mariam.app')

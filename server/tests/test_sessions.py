@@ -1,5 +1,5 @@
 """How long a session lasts, how it slides, and what ends it."""
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -8,7 +8,8 @@ from app.models import SignInMethod, User, UserSession
 from app.routes.auth._common import open_session
 from app.security import CSRF_COOKIE, SESSION_COOKIE
 from app.services import retention, sessions
-from conftest import auth_headers, make_user
+from app.utils.time import PARIS_TZ
+from conftest import auth_headers, make_user, site_path
 from tests.auth_support import confirmed_headers, issue_session
 
 
@@ -125,6 +126,50 @@ class TestSliding:
         res = client.get('/v1/user')
 
         assert not res.headers.getlist('Set-Cookie')
+
+
+class TestLastActivity:
+    def _day(self, uid):
+        db.session.expire_all()
+        return db.session.get(User, uid).last_active_on
+
+    def test_a_sign_in_records_the_paris_day(self, app):
+        uid = make_user(app)
+
+        issue_session(uid)
+
+        assert self._day(uid) == datetime.now(PARIS_TZ).date()
+
+    def test_a_slide_records_a_new_day(self, app, client):
+        uid = make_user(app)
+        token = issue_session(uid)
+        db.session.get(User, uid).last_active_on = date(2026, 1, 5)
+        _age(token, last_used_at=datetime.now(UTC) - sessions.SLIDE_EVERY)
+
+        _me(client, token)
+
+        assert self._day(uid) == datetime.now(PARIS_TZ).date()
+
+    def test_the_day_is_the_one_in_paris(self, app):
+        uid = make_user(app)
+        token = issue_session(uid)
+        _age(token, last_used_at=datetime(2026, 12, 21, 20, 0, tzinfo=UTC))
+
+        sessions.touch(_row(token), datetime(2026, 12, 21, 23, 30, tzinfo=UTC))
+
+        assert self._day(uid) == date(2026, 12, 22)
+
+    def test_the_members_list_shows_the_day_only(self, app, client):
+        uid = make_user(app)
+        token = issue_session(uid)
+
+        items = client.get(
+            f'{site_path(db.session.get(User, uid).restaurant_id)}/members',
+            headers=auth_headers(token),
+        ).get_json()['items']
+
+        assert items[0]['last_active_on'] == datetime.now(PARIS_TZ).date().isoformat()
+        assert 'last_login' not in items[0]
 
 
 class TestCap:

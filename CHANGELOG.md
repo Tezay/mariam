@@ -17,15 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An email on each new sign-in with a password or a QR code**, with the device and the address; a passkey sign-in stays silent.
 - **An administrator signs a member out of every device**, and `flask user end-sessions` does it from the command line, for one account or everyone.
 - **Adding or removing a passkey or the authenticator app offers to sign the other devices out.**
+- **« Dernière activité » on the members page**, to the day: with sessions lasting months.
 
 ### Changed
 
 - **« Rester connecté » keeps the session 30 days after the last visit, a year at most**, after a passkey or a code; otherwise it ends with the browser. Everyone signs in again once.
 - **An account holds 10 sessions at most**: a new one ends the least recently used.
+- **« Mon compte » no longer shows the last sign-in**: « Appareils connectés » tells where and when the account is open.
 
 ### Removed
 
 - **`POST /v1/auth/refresh`**, with the access and refresh tokens: one session cookie replaces them.
+- **`last_login` from the account and the members**, replaced by `last_active_on`.
 
 ## [0.23.1] - 2026-12-09
 

@@ -792,7 +792,7 @@ organization out of the caller's reach answers 404.
 | `GET`, `POST`, `DELETE` | `O/invitations`, `O/invitations/{invitation_id}` | The supervisors' invitations, without `role` |
 
 Every account carries its `role` there (`org_admin` for a supervisor), its `sites` in that
-organization only, and `shared` when it holds a place beyond the
+organization only, `last_active_on` (the Paris day of its last activity, `null` before any), and `shared` when it holds a place beyond the
 caller's reach. A shared account is turned off only by whoever reaches all its places (`403
 account_shared`); its reset link leaves by email only (`409 email_unavailable` without email,
 `502 email_failed` when it could not leave). A site holds 200 accounts at most (`409

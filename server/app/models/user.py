@@ -43,6 +43,8 @@ class User(db.Model):
 
     created_at = db.Column(db.DateTime, default=utc_now_naive)
     last_login = db.Column(db.DateTime, nullable=True)
+    # The day only, in Paris: what the members page shows, and all it needs.
+    last_active_on = db.Column(db.Date, nullable=True)
     # Read by 0.23 only, whose JWTs it cuts off; written whenever every session ends,
     # so that a rollback cannot revive one.
     tokens_valid_after = db.Column(db.DateTime, nullable=True)
