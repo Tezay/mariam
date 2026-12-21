@@ -41,6 +41,8 @@ const ACTION_LABELS: Record<string, string> = {
   login: 'Connexion',
   login_failed: 'Échec connexion',
   logout: 'Déconnexion',
+  session_end: 'Appareil déconnecté',
+  sessions_end: 'Appareils déconnectés',
   mfa_setup: 'Config. A2F',
   mfa_disabled: 'Désactivation A2F',
   user_create: 'Création utilisateur',

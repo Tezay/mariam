@@ -29,6 +29,8 @@ class AuditLog(db.Model):
     ACTION_LOGIN = 'login'
     ACTION_LOGIN_FAILED = 'login_failed'
     ACTION_LOGOUT = 'logout'
+    ACTION_SESSION_END = 'session_end'
+    ACTION_SESSIONS_END = 'sessions_end'
     ACTION_MFA_SETUP = 'mfa_setup'
     ACTION_USER_CREATE = 'user_create'
     ACTION_USER_UPDATE = 'user_update'

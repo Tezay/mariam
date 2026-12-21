@@ -1999,6 +1999,120 @@
         }
       ]
     },
+    "/v1/user/sessions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedDeviceList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "The browsers where the account is signed in, this one first.",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/v1/user/sessions/{session_id}": {
+      "delete": {
+        "responses": {
+          "409": {
+            "description": "`current_session`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`step_up_required`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Sign another browser out, from a confirmed session.",
+        "description": "This browser signs out with `POST /v1/auth/logout`.",
+        "tags": [
+          "user"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/v1/user/sessions/end-others": {
+      "post": {
+        "responses": {
+          "403": {
+            "description": "`step_up_required`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsEnded"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Sign every other browser out, from a confirmed session.",
+        "tags": [
+          "user"
+        ]
+      }
+    },
     "/v1/user/totp/enrolment": {
       "post": {
         "responses": {
@@ -3082,6 +3196,51 @@
         }
       ]
     },
+    "/v1/orgs/{org}/sites/{site}/members/{user_id}/sessions": {
+      "delete": {
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Sign an account out of every device, from a confirmed session.",
+        "tags": [
+          "members"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "site",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "user_id",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ]
+    },
     "/v1/orgs/{org}/sites/{site}/members/{user_id}/password-reset": {
       "post": {
         "responses": {
@@ -3399,6 +3558,42 @@
           }
         },
         "summary": "Remove a supervisor's second factors and end its sessions, from a confirmed session.",
+        "tags": [
+          "members"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "user_id",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ]
+    },
+    "/v1/orgs/{org}/members/{user_id}/sessions": {
+      "delete": {
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Sign a supervisor out of every device, from a confirmed session.",
         "tags": [
           "members"
         ]
@@ -10018,6 +10213,82 @@
           "endpoint",
           "keys"
         ]
+      },
+      "ConnectedDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "device_label": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "passkey",
+              "password_totp",
+              "password",
+              "transfer",
+              "activation"
+            ],
+            "description": "How the session was signed in"
+          },
+          "persistent": {
+            "type": "boolean",
+            "description": "Kept beyond the browser"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "The session of this request"
+          }
+        },
+        "required": [
+          "created_at",
+          "current",
+          "device_label",
+          "id",
+          "last_used_at",
+          "method",
+          "persistent"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectedDeviceList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectedDevice"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "SessionsEnded": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ended"
+        ],
+        "additionalProperties": false
       },
       "TotpEnrolment": {
         "type": "object",

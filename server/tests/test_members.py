@@ -542,6 +542,73 @@ class TestSecondFactorReset:
         assert db.session.get(User, admin).mfa_enabled is True
 
 
+class TestEndSessions:
+    def _member(self, app):
+        target = make_user(app, role='editor', email='target@mariam.app')
+        return target, [issue_session(target), issue_session(target)]
+
+    def test_a_site_admin_signs_a_member_out_everywhere(self, app, client, single_use, smtp):
+        admin, path = _site_admin(app)
+        target, tokens = self._member(app)
+
+        res = client.delete(
+            f'{path}/members/{target}/sessions', headers=confirmed_headers(client, admin)
+        )
+
+        assert res.status_code == 204
+        assert not any(is_signed_in(client, token) for token in tokens)
+        assert db.session.get(User, target).is_active is True
+        entry = AuditLog.query.filter_by(action=AuditLog.ACTION_SESSIONS_END).one()
+        assert (entry.user_id, entry.target_id, entry.get_details()) == (admin, target, {'ended': 2})
+        assert entry.restaurant_id == db.session.get(User, admin).restaurant_id
+        assert smtp.sent[0]['To'] == 'target@mariam.app'
+
+    def test_it_needs_a_confirmed_session(self, app, client):
+        admin, path = _site_admin(app)
+        enable_totp(admin)
+        target, tokens = self._member(app)
+
+        res = client.delete(f'{path}/members/{target}/sessions', headers=session_headers(admin))
+
+        assert res.get_json()['code'] == 'step_up_required'
+        assert all(is_signed_in(client, token) for token in tokens)
+
+    def test_an_admin_signs_itself_out_from_its_account(self, app, client, single_use):
+        admin, path = _site_admin(app)
+
+        res = client.delete(
+            f'{path}/members/{admin}/sessions', headers=confirmed_headers(client, admin)
+        )
+
+        assert res.get_json()['code'] == 'own_account'
+
+    def test_a_supervisor_signs_another_supervisor_out(self, app, client, single_use):
+        org = _org()
+        peer = _supervisor(org, email='peer@mariam.app')
+        token = issue_session(peer)
+
+        res = client.delete(
+            f'/v1/orgs/{org.slug}/members/{peer}/sessions',
+            headers=confirmed_headers(client, _supervisor(org)),
+        )
+
+        assert res.status_code == 204
+        assert not is_signed_in(client, token)
+
+    def test_an_account_of_another_site_reads_as_missing(self, app, client, single_use):
+        admin, path = _site_admin(app)
+        other_site = make_restaurant(app, name='Ailleurs', code='RU_OTHER', organization_id=_org().id)
+        outsider = make_user(app, role='editor', email='out@mariam.app', restaurant_id=other_site)
+        token = issue_session(outsider)
+
+        res = client.delete(
+            f'{path}/members/{outsider}/sessions', headers=confirmed_headers(client, admin)
+        )
+
+        assert res.status_code == 404
+        assert is_signed_in(client, token)
+
+
 class TestPasswordResetLink:
     def _target(self, app, **account):
         target = make_user(app, role='editor', email='target@mariam.app', **account)

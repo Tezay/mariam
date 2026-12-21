@@ -26,7 +26,8 @@ session sees more (a site's drafts); Swagger UI counts its anonymous option as a
 
 - **Resources.** Plural English nouns in kebab-case, under the organization and the site they
   belong to: `/v1/orgs/{org}/sites/{site}/menus/2026-10-16`. Organizations and sites are named
-  by slug, a menu by its date (one per site and day), anything else by an integer id.
+  by slug, a menu by its date (one per site and day), a session by its uuid, anything else by an
+  integer id.
 - **Visibility.** Without a session, a route shows the published content of an active
   organization and site; a session adds drafts and private fields. What the caller may not
   reach answers `404`, as if it did not exist.
@@ -264,6 +265,9 @@ neither cannot confirm (`403 second_factor_required`).
 | `GET` | `U/push-devices` | The browsers where the account receives its alerts |
 | `POST` | `U/push-devices` | `{endpoint, keys}`: this browser receives them; `201`. `409 device_limit` past 10 |
 | `DELETE` | `U/push-devices/{device_id}` | `204`; `404 push_device_not_found` |
+| `GET` | `U/sessions` | The browsers where the account is signed in, this one first (`current`) |
+| `DELETE` | `U/sessions/{session_id}` | Sign another browser out (*confirmed*); `204`. `404 session_not_found`, `409 current_session` for this one, which signs out with `POST /v1/auth/logout` |
+| `POST` | `U/sessions/end-others` | Sign every other browser out (*confirmed*); `{ended}` |
 | `POST` | `U/invitations` | Accept an invitation's `token` with this account: it gains the site and its role, or the supervision; `201`, the account. `409 already_member`, `410 link_expired` |
 | `GET` | `U/passkeys` | The account's passkeys, with `rp_id` and the account as they know it (`user`) |
 | `POST` | `U/passkeys/options` | Creation options and a `challenge_token` (*confirmed once enrolled*); `this_device` for this device's own authenticator |
@@ -776,13 +780,14 @@ organization out of the caller's reach answers 404.
 | `PATCH` | `S/members/{user_id}` | `role` on the site (`admin` or `editor`) and `is_active`; turning an account off ends its sessions |
 | `DELETE` | `S/members/{user_id}` | Remove the account from the site (*confirmed*); its last place deletes it; `204` |
 | `DELETE` | `S/members/{user_id}/second-factors` | Remove its TOTP and passkeys and end its sessions (*confirmed*); `204` |
+| `DELETE` | `S/members/{user_id}/sessions` | Sign it out of every device, emailing it (*confirmed*); `204`. Its devices are never listed |
 | `POST` | `S/members/{user_id}/password-reset` | Email it a link to choose a new password, returned as `reset_url` only when it could not be emailed (*confirmed*); `201` |
 | `GET` | `S/invitations` | The 50 latest pending invitations, each with whether it was emailed; the site's admins only, a link being enough to create the account |
 | `POST` | `S/invitations` | Invite someone (*confirmed*): `role`, an optional `email` that pre-fills the activation form, `send_email` to email it as well; `201` |
 | `DELETE` | `S/invitations/{invitation_id}` | Revoke a pending invitation: its link stops working at once; `204` |
 | `GET` | `O/members` | Every account of the organization, for its supervisors |
 | `PATCH` | `O/members/{user_id}` | `is_active` of a supervisor |
-| `DELETE` | `O/members/{user_id}`, `…/second-factors` | As for a site, on a supervisor: the first removes the supervision (*confirmed*) |
+| `DELETE` | `O/members/{user_id}`, `…/second-factors`, `…/sessions` | As for a site, on a supervisor: the first removes the supervision (*confirmed*) |
 | `POST` | `O/members/{user_id}/password-reset` | As for a site, on a supervisor (*confirmed*) |
 | `GET`, `POST`, `DELETE` | `O/invitations`, `O/invitations/{invitation_id}` | The supervisors' invitations, without `role` |
 
@@ -792,7 +797,7 @@ caller's reach. A shared account is turned off only by whoever reaches all its p
 account_shared`); its reset link leaves by email only (`409 email_unavailable` without email,
 `502 email_failed` when it could not leave). A site holds 200 accounts at most (`409
 member_limit`, at invitation and at acceptance). The caller's own account answers `403
-own_account` (removing, deactivating, changing its role, resetting it), the rescue account
+own_account` (removing, deactivating, changing its role, resetting it, signing it out), the rescue account
 `403 rescue_account`. A reset link needs an active account with a second factor (`409
 member_inactive`, `409 second_factor_missing`); the reset leaves the account active, to sign
 in with its password and set up a new factor. Inviting an account that already holds the site

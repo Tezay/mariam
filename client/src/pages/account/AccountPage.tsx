@@ -49,6 +49,7 @@ import {
 import { PasskeyManager } from '@/components/PasskeyManager';
 import { PrivacyDialog } from '@/pages/account/PrivacyDialog';
 import { ProfileDialog } from '@/pages/account/ProfileDialog';
+import { ConnectedDevices } from '@/features/security/ConnectedDevices';
 import { SecurityLock } from '@/features/security/SecurityLock';
 import { TotpManager } from '@/components/TotpManager';
 import {
@@ -622,6 +623,8 @@ export function AccountPage() {
             </Dialog>
           </div>
         </SecurityLock>
+
+        <ConnectedDevices />
       </section>
 
       {/* Personal by nature, so they live with the account rather than with the site. */}

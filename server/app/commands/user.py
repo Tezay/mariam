@@ -186,8 +186,14 @@ def show_user(email):
 
     row('Created', date_label(user.created_at))
     row('Last login', date_label(user.last_login))
-    if user.tokens_valid_after:
-        row('Tokens revoked', date_label(user.tokens_valid_after))
+
+    live = sessions.live_of(user.id)
+    row('Sessions', len(live))
+    for session in live:
+        click.echo(
+            f'    · {session.device_label} — {session.method}, '
+            f'last active {date_label(session.last_used_at)}'
+        )
     click.echo('=' * 60 + '\n')
 
 
@@ -398,6 +404,35 @@ def disable_user(email):
     db.session.commit()
     click.echo(f'Account disabled: {email}')
     click.echo('   · Live sessions revoked')
+
+
+@user_cli.command('end-sessions')
+@click.argument('email', required=False)
+@click.option('--everyone', is_flag=True, help='Every account: after a rollback or a key rotation')
+@click.option('--yes', is_flag=True, help='With --everyone, end them without asking')
+def end_sessions(email, everyone, yes):
+    """Sign an account, or every account, out of every device."""
+    if bool(email) == everyone:
+        raise click.UsageError('Name one account, or pass --everyone.')
+    if everyone:
+        if not yes:
+            click.confirm('Sign every account out of every device?', abort=True)
+        ended = sessions.end_everyone()
+        AuditLog.log(
+            action=AuditLog.ACTION_SESSIONS_END,
+            details={'via': 'cli', 'everyone': True, 'ended': ended},
+        )
+        db.session.commit()
+        click.echo(f'{ended} session(s) ended: every account signs in again.')
+        return
+
+    user = _find_user(email)
+    ended = sessions.end_all(user)
+    _audit(AuditLog.ACTION_SESSIONS_END, user, ended=ended)
+    db.session.commit()
+    alerted = notify_security_event(user, SecurityEvent.SESSIONS_ENDED)
+    click.echo(f'{ended} session(s) ended for {email}')
+    click.echo(f"   · {'Alert sent to' if alerted else 'No alert sent to'} {email}")
 
 
 @user_cli.command('delete')

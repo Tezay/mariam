@@ -45,7 +45,7 @@ export function useIdentityConfirmed(forMs = 0): boolean {
       };
       watch();
       const unsubscribe = authApi.onSessionChange(changed);
-      // Another tab confirming, or refreshing, the session they share.
+      // Another tab confirming the session they share.
       window.addEventListener('storage', changed);
       return () => {
         clearTimeout(timer);

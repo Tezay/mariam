@@ -81,6 +81,7 @@ class Kind(StrEnum):
     INVITATION = 'invitation'
     RESET = 'reset'
     SECURITY = 'security'
+    SIGN_IN = 'sign_in'
     SUBSCRIPTION = 'subscription'
 
 

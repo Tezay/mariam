@@ -181,6 +181,7 @@ class TestADisabledSiteReadsOnly:
         'members.patch_site_member',
         'members.delete_site_member',
         'members.reset_site_member_second_factors',
+        'members.end_site_member_sessions',
         'members.reset_site_member_password',
         'members.revoke_site_invitation',
     }

@@ -11,6 +11,7 @@ export type NotifPreferences = Required<Schemas['NotificationPreferences']>;
 export type Alert = Schemas['Alert'];
 export type Passkey = Schemas['Passkey'];
 export type PushDevice = Schemas['PushDevice'];
+export type ConnectedDevice = Schemas['ConnectedDevice'];
 export type PasskeyList = Schemas['PasskeyList'];
 export type TotpEnrolment = Schemas['TotpEnrolment'];
 export type WebAuthnOptions = Schemas['WebAuthnOptions'];
@@ -20,7 +21,7 @@ export const userApi = {
   acceptInvitation: async (token: string): Promise<Account> =>
     (await api.post('/user/invitations', { token })).data,
 
-  /** A new address comes with a session of its own, not confirmed. */
+  /** A new address leaves the session unconfirmed. */
   update: async (changes: { username?: string; email?: string }): Promise<Account> => {
     const account = (await api.patch('/user', changes)).data;
     if (changes.email) forgetConfirmation();
@@ -55,6 +56,18 @@ export const userApi = {
 
   removePushDevice: async (id: string): Promise<void> => {
     await api.delete(`/user/push-devices/${id}`);
+  },
+
+  listSessions: async (): Promise<ConnectedDevice[]> =>
+    (await api.get('/user/sessions')).data.items,
+
+  /** Another browser's; this one signs out with `authApi.logout`. */
+  endSession: async (id: string): Promise<void> => {
+    await api.delete(`/user/sessions/${id}`);
+  },
+
+  endOtherSessions: async (): Promise<void> => {
+    await api.post('/user/sessions/end-others');
   },
 
   listPasskeys: async (): Promise<PasskeyList> => (await api.get('/user/passkeys')).data,

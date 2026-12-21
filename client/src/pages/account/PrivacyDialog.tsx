@@ -54,6 +54,15 @@ export function PrivacyDialog({ tenant }: { tenant?: string | null }) {
             </p>
           </Block>
 
+          <Block title="Appareils connectés">
+            <p>
+              Pour chaque appareil où votre compte est ouvert : le type d’appareil et le navigateur,
+              la façon de vous connecter, les dates de connexion et de dernière activité, jamais
+              l’adresse IP. Supprimés à la déconnexion, sinon dans la semaine qui suit 30 jours sans
+              activité ou un an de connexion.
+            </p>
+          </Block>
+
           <Block title="Journal d’activité">
             <p>
               Chaque action effectuée sur le service est enregistrée avec sa date, votre adresse IP

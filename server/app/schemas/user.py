@@ -1,5 +1,6 @@
 from marshmallow import Schema, ValidationError, fields, validate, validates_schema
 
+from ..models import SignInMethod
 from .common import (
     DeviceName,
     DisplayName,
@@ -195,3 +196,24 @@ class PushDeviceSchema(Schema):
 
 class PushDeviceListSchema(Schema):
     items = fields.List(fields.Nested(PushDeviceSchema), required=True)
+
+
+class ConnectedDeviceSchema(Schema):
+    id = fields.UUID(required=True)
+    device_label = fields.Str(required=True)
+    method = fields.Str(
+        required=True, validate=validate.OneOf([method.value for method in SignInMethod]),
+        metadata={'description': "How the session was signed in"},
+    )
+    persistent = fields.Bool(required=True, metadata={'description': "Kept beyond the browser"})
+    created_at = fields.DateTime(required=True)
+    last_used_at = fields.DateTime(required=True)
+    current = fields.Bool(required=True, metadata={'description': "The session of this request"})
+
+
+class ConnectedDeviceListSchema(Schema):
+    items = fields.List(fields.Nested(ConnectedDeviceSchema), required=True)
+
+
+class SessionsEndedSchema(Schema):
+    ended = fields.Int(required=True)

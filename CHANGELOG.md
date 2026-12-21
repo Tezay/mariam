@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Sessions live in the database, their token stored only as a hash**: signing out or disabling an account takes effect at once, and losing Redis signs nobody out.
 
+### Added
+
+- **« Appareils connectés » in « Mon compte »**: each signed-in browser with its last activity.
+- **An email on each new sign-in with a password or a QR code**, with the device and the address; a passkey sign-in stays silent.
+- **An administrator signs a member out of every device**, and `flask user end-sessions` does it from the command line, for one account or everyone.
+
 ### Changed
 
 - **« Rester connecté » keeps the session 30 days after the last visit, a year at most**, after a passkey or a code; otherwise it ends with the browser. Everyone signs in again once.

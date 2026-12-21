@@ -2,7 +2,9 @@
 from app.extensions import db
 from app.models import ActivationLink, AuditLog, Organization, Restaurant, User
 from app.models.passkey import Passkey
+from app.services import sessions
 from conftest import make_restaurant, make_user
+from tests.auth_support import issue_session
 
 
 def _run(app, *args, **kwargs):
@@ -292,3 +294,35 @@ def test_restaurants_are_untouched_by_account_commands(app):
 
     assert db.session.get(Restaurant, rid) is not None
     assert db.session.get(User, uid) is None
+
+
+class TestEndSessions:
+    def test_one_account_is_signed_out_everywhere(self, app):
+        uid = make_user(app)
+        tokens = [issue_session(uid), issue_session(uid)]
+
+        result = _run(app, 'end-sessions', 'admin@mariam.app')
+
+        assert '2 session(s) ended' in result.output
+        assert all(sessions.find(token) is None for token in tokens)
+        entry = AuditLog.query.filter_by(action=AuditLog.ACTION_SESSIONS_END).one()
+        assert entry.get_details()['via'] == 'cli'
+
+    def test_everyone_is_signed_out_after_a_confirmation(self, app):
+        first = issue_session(make_user(app))
+        second = issue_session(make_user(app, email='other@mariam.app'))
+
+        declined = _run(app, 'end-sessions', '--everyone', input='n\n')
+        kept = sessions.find(first) is not None
+        result = _run(app, 'end-sessions', '--everyone', '--yes')
+
+        assert declined.exit_code != 0 and kept
+        assert '2 session(s) ended' in result.output
+        assert sessions.find(first) is None and sessions.find(second) is None
+        assert User.query.filter(User.tokens_valid_after.is_(None)).count() == 0
+
+    def test_an_account_or_everyone_not_both(self, app):
+        make_user(app)
+
+        assert _run(app, 'end-sessions').exit_code == 2
+        assert _run(app, 'end-sessions', 'admin@mariam.app', '--everyone').exit_code == 2

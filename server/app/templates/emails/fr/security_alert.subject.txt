@@ -5,4 +5,6 @@
 {% elif event == 'totp_replaced' %}L'application d'authentification de votre compte Mariam a été remplacée
 {% elif event == 'totp_disabled' %}L'application d'authentification a été retirée de votre compte Mariam
 {% elif event == 'second_factors_reset' %}La double authentification de votre compte Mariam a été réinitialisée
+{% elif event == 'new_sign_in' %}Nouvelle connexion à votre compte Mariam
+{% elif event == 'sessions_ended' %}Votre compte Mariam a été déconnecté de tous ses appareils
 {% endif %}
