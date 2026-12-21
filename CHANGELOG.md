@@ -7,17 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-21
+
 ### Security
 
 - **Sessions live in the database, their token stored only as a hash**: signing out or disabling an account takes effect at once, and losing Redis signs nobody out.
 
 ### Added
 
-- **« Appareils connectés » in « Mon compte »**: each signed-in browser with its last activity.
+- **« Appareils connectés » in « Mon compte »**: each signed-in browser with its last activity, to sign out one of them or all the others.
+- **Adding or removing a passkey or the authenticator app offers to sign the other devices out.**
 - **An email on each new sign-in with a password or a QR code**, with the device and the address; a passkey sign-in stays silent.
 - **An administrator signs a member out of every device**, and `flask user end-sessions` does it from the command line, for one account or everyone.
-- **Adding or removing a passkey or the authenticator app offers to sign the other devices out.**
-- **« Dernière activité » on the members page**, to the day: with sessions lasting months.
+- **« Dernière activité » on the members page**, to the day, to review the accounts still in use; the API gives it as `last_active_on`.
 
 ### Changed
 
@@ -27,8 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- **`POST /v1/auth/refresh`**, with the access and refresh tokens: one session cookie replaces them.
-- **`last_login` from the account and the members**, replaced by `last_active_on`.
+- **`POST /v1/auth/refresh` and `JWT_ACCESS_TOKEN_MINUTES`**: one session cookie replaces the access and refresh tokens.
+- **`last_login` from the account and the members API**, replaced by `last_active_on`.
 
 ## [0.23.1] - 2026-12-09
 
