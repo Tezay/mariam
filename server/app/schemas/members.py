@@ -15,7 +15,9 @@ class AccountFieldsSchema(Schema):
     passkeys_count = fields.Int(required=True)
     is_rescue_account = fields.Bool(required=True)
     created_at = fields.DateTime(required=True, allow_none=True)
-    last_login = fields.DateTime(required=True, allow_none=True)
+    last_active_on = fields.Date(
+        required=True, allow_none=True, metadata={'description': "Paris day of its last activity"},
+    )
 
 
 class MemberSiteSchema(NamedRefSchema):

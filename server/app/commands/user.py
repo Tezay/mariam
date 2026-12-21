@@ -186,6 +186,7 @@ def show_user(email):
 
     row('Created', date_label(user.created_at))
     row('Last login', date_label(user.last_login))
+    row('Last active', user.last_active_on or 'never')
 
     live = sessions.live_of(user.id)
     row('Sessions', len(live))

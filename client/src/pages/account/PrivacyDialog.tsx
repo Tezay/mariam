@@ -49,8 +49,8 @@ export function PrivacyDialog({ tenant }: { tenant?: string | null }) {
 
           <Block title="Données du compte">
             <p>
-              Email, nom, rôle, site ou organisation de rattachement, dates d’activation et de
-              dernière connexion.
+              Email, nom, rôle, site ou organisation de rattachement, date d’activation, et jour de
+              dernière activité, que voient les administrateurs de vos sites et leurs superviseurs.
             </p>
           </Block>
 

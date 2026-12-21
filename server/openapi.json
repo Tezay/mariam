@@ -9207,9 +9207,10 @@
             "format": "date-time",
             "nullable": true
           },
-          "last_login": {
+          "last_active_on": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
+            "description": "Paris day of its last activity",
             "nullable": true
           },
           "sites": {
@@ -9233,7 +9234,7 @@
           "id",
           "is_active",
           "is_rescue_account",
-          "last_login",
+          "last_active_on",
           "mfa_enabled",
           "organizations",
           "passkeys_count",
@@ -11219,9 +11220,10 @@
             "format": "date-time",
             "nullable": true
           },
-          "last_login": {
+          "last_active_on": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
+            "description": "Paris day of its last activity",
             "nullable": true
           },
           "role": {
@@ -11251,7 +11253,7 @@
           "id",
           "is_active",
           "is_rescue_account",
-          "last_login",
+          "last_active_on",
           "mfa_enabled",
           "passkeys_count",
           "role",

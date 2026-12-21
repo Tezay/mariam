@@ -7841,8 +7841,11 @@ export interface components {
             is_rescue_account: boolean;
             /** Format: date-time */
             created_at: string | null;
-            /** Format: date-time */
-            last_login: string | null;
+            /**
+             * Format: date
+             * @description Paris day of its last activity
+             */
+            last_active_on: string | null;
             /** @description The sites it belongs to, with its role on each */
             sites: components["schemas"]["AccountSite"][];
             /** @description The organizations it supervises */
@@ -8452,8 +8455,11 @@ export interface components {
             is_rescue_account: boolean;
             /** Format: date-time */
             created_at: string | null;
-            /** Format: date-time */
-            last_login: string | null;
+            /**
+             * Format: date
+             * @description Paris day of its last activity
+             */
+            last_active_on: string | null;
             /**
              * @description On the site; on an organization's list, `org_admin` for its supervisors
              * @enum {string}

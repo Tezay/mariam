@@ -171,7 +171,7 @@ def _account_fields(user) -> dict:
         'passkeys_count': user.passkeys.count(),
         'is_rescue_account': user.is_rescue_account,
         'created_at': as_utc(user.created_at),
-        'last_login': as_utc(user.last_login),
+        'last_active_on': user.last_active_on,
     }
 
 

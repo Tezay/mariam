@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 
 from ..extensions import db
 from ..models import User, UserSession
-from ..utils.time import utc_now_naive
+from ..utils.time import PARIS_TZ, utc_now_naive
 
 IDLE = timedelta(days=30)
 PERSISTENT_MAX = timedelta(days=365)
@@ -20,6 +20,13 @@ CONFIRMATION_WINDOW = timedelta(minutes=10)
 
 def _hash(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
+
+
+def _record_activity(user_id: int, now: datetime) -> None:
+    today = now.astimezone(PARIS_TZ).date()
+    User.query.filter(
+        User.id == user_id, or_(User.last_active_on.is_(None), User.last_active_on != today)
+    ).update({User.last_active_on: today}, synchronize_session=False)
 
 
 def _expired(now: datetime):
@@ -41,6 +48,7 @@ def create(
     UserSession.query.filter(UserSession.user_id == user.id, _expired(now)).delete(
         synchronize_session=False
     )
+    _record_activity(user.id, now)
     token = secrets.token_urlsafe(32)
     session = UserSession(
         user_id=user.id,
@@ -85,6 +93,7 @@ def touch(session: UserSession, now: datetime) -> bool:
     if now - session.last_used_at < SLIDE_EVERY:
         return False
     session.last_used_at = now
+    _record_activity(session.user_id, now)
     # Saved on its own: a read commits nothing else.
     db.session.commit()
     return True

@@ -30,7 +30,6 @@ import {
 import {
   Mail,
   Calendar,
-  Clock,
   Key,
   AlertCircle,
   AppWindow,
@@ -402,11 +401,6 @@ export function AccountPage() {
             icon={Calendar}
             label="Compte activé le"
             value={formatDate(user?.created_at || null)}
-          />
-          <DetailRow
-            icon={Clock}
-            label="Dernière connexion"
-            value={formatDate(user?.last_login || null)}
           />
         </dl>
       </section>
