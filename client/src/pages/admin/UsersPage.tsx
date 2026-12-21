@@ -58,6 +58,7 @@ import {
   MailX,
   KeyRound,
   Link as LinkIcon,
+  LogOut,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Page } from '@/components/layout/Page';
@@ -177,6 +178,24 @@ export function UsersPage() {
       );
     } catch (err) {
       notify.error(getApiErrorMessage(err, 'La réinitialisation a échoué'));
+    }
+  };
+
+  const handleEndSessions = async (target: Member) => {
+    const name = target.username || target.email;
+    const confirmed = await confirmIdentity({
+      title: `Déconnecter ${name} de tous ses appareils`,
+      description:
+        "Ce compte devra se reconnecter partout. Son accès n'est pas modifié, et il est prévenu par e-mail.",
+      confirmLabel: 'Déconnecter',
+      tone: 'destructive',
+    });
+    if (!confirmed) return;
+    try {
+      await membersApi.endSessions(scope!, target.id);
+      notify.success(`${name} est déconnecté de tous ses appareils`);
+    } catch (err) {
+      notify.error(getApiErrorMessage(err, 'La déconnexion a échoué'));
     }
   };
 
@@ -306,6 +325,10 @@ export function UsersPage() {
                     <DropdownMenuItem onClick={() => setResettingPassword(user)} className="gap-2">
                       <KeyRound className="h-4 w-4" />
                       Envoyer un lien de réinitialisation
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleEndSessions(user)} className="gap-2">
+                      <LogOut className="h-4 w-4" />
+                      Déconnecter de tous ses appareils
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

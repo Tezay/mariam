@@ -27,12 +27,13 @@ code on failure.
 | Command | What it does |
 | --- | --- |
 | `user list [--role] [--site] [--org] [--all]` | Accounts with their places and second factor |
-| `user show EMAIL` | Full state: places, TOTP, passkeys, last login |
+| `user show EMAIL` | Full state: places, TOTP, passkeys, last login, open sessions |
 | `user invite EMAIL --role R [--restaurant S] [--org O]` | Activation link for a new account |
 | `user grant EMAIL ROLE [--restaurant S] [--org O]` | Gives an existing account a site with its role, or an organization to supervise; on a site it holds, changes its role |
 | `user revoke EMAIL [--restaurant S] [--org O]` | Takes a site or a supervision from an account, never its last one |
 | `user reset-password EMAIL` | Password reset link (72 h, single use) |
 | `user reset-2fa EMAIL [--totp] [--passkeys]` | Removes the second factor and ends the account's sessions |
+| `user end-sessions EMAIL` / `user end-sessions --everyone [--yes]` | Signs one account, or every account, out of every device |
 | `user set-email EMAIL NEW_EMAIL` | Changes the address, ends the sessions and alerts the old address |
 | `user enable EMAIL` / `user disable EMAIL` | Turns an account off without deleting it; disabling ends its sessions |
 | `user delete EMAIL [--yes]` | Deletes the account and its passkeys; audit entries are kept |
@@ -510,7 +511,8 @@ Migrations are forward-only: rolling back the code does not roll back the schema
 dump if the schema has to go back too. An older image refuses to start on a database at a
 revision it does not know: set `alembic_version.version_num` to that release's head first, and
 back before rolling forward. Back on the newer release, end every session
-(`DELETE FROM user_sessions`): those ended under the older one would otherwise return.
+(`flask user end-sessions --everyone --yes`): those ended under the older one would otherwise
+return.
 
 ### Error tracking
 

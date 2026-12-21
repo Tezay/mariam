@@ -21,6 +21,12 @@ class SecurityEvent(StrEnum):
     TOTP_REPLACED = 'totp_replaced'
     TOTP_DISABLED = 'totp_disabled'
     SECOND_FACTORS_RESET = 'second_factors_reset'
+    NEW_SIGN_IN = 'new_sign_in'
+    SESSIONS_ENDED = 'sessions_ended'
+
+
+# An administrator's acts: the holder is not told where they came from.
+_BY_AN_ADMINISTRATOR = frozenset({SecurityEvent.SECOND_FACTORS_RESET, SecurityEvent.SESSIONS_ENDED})
 
 
 def reset_second_factor(user: User, *, totp: bool = True, passkeys: bool = True) -> int:
@@ -98,15 +104,15 @@ def notify_security_event(user: User, event: SecurityEvent) -> bool:
     if not user.is_active:
         return False
     now = paris_now()
-    # A reset is an administrator's act: the holder is not told where it came from.
-    own_act = event is not SecurityEvent.SECOND_FACTORS_RESET and has_request_context()
+    own_act = event not in _BY_AN_ADMINISTRATOR and has_request_context()
     alert = email_service.render_email(
         'security_alert',
         event=event,
         when=f'{format_date_fr(now.date())} à {now.hour} h {now.minute:02d}',
         device=describe_device(request.user_agent.string) if own_act else None,
         ip_address=get_client_ip() if own_act else None,
+        account_url=f'{frontend_base_url()}/admin/account',
     )
-    return email_service.send_email(
-        user.email, alert['subject'], alert['text'], alert['html'], kind=Kind.SECURITY
-    )
+    # Sign-ins on a budget of their own: frequent ones must not silence the other alerts.
+    kind = Kind.SIGN_IN if event is SecurityEvent.NEW_SIGN_IN else Kind.SECURITY
+    return email_service.send_email(user.email, alert['subject'], alert['text'], alert['html'], kind=kind)

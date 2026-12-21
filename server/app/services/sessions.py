@@ -65,6 +65,14 @@ def create(
     return session, token
 
 
+def live_of(user_id: int) -> list[UserSession]:
+    return (
+        UserSession.query.filter(UserSession.user_id == user_id, ~_expired(datetime.now(UTC)))
+        .order_by(UserSession.last_used_at.desc())
+        .all()
+    )
+
+
 def find(token: str) -> UserSession | None:
     return UserSession.query.filter_by(token_hash=_hash(token)).one_or_none()
 
@@ -105,6 +113,11 @@ def end_others(user: User, keep: UserSession) -> int:
 def end_all(user: User) -> int:
     user.tokens_valid_after = utc_now_naive()
     return UserSession.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+
+
+def end_everyone() -> int:
+    User.query.update({User.tokens_valid_after: utc_now_naive()}, synchronize_session=False)
+    return UserSession.query.delete(synchronize_session=False)
 
 
 def purge_expired() -> int:

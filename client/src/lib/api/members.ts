@@ -44,6 +44,10 @@ export const membersApi = {
     await api.delete(membersPath(scope, id));
   },
 
+  endSessions: async (scope: MembersScope, id: number): Promise<void> => {
+    await api.delete(`${membersPath(scope, id)}/sessions`);
+  },
+
   resetSecondFactors: async (scope: MembersScope, id: number): Promise<void> => {
     await api.delete(`${membersPath(scope, id)}/second-factors`);
   },

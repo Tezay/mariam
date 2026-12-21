@@ -13,6 +13,7 @@ from ...schemas.auth import (
 )
 from ...security import claim_token, get_client_ip, limiter
 from ...services import sessions
+from ...services.account import SecurityEvent, notify_security_event
 from ...step_tokens import InvalidStepToken, Purpose, read_step_token, sign_step_token
 from ..helpers import account_view, step_up_once_enrolled
 from ..session_guard import current_session, forget_session, session_required
@@ -128,4 +129,5 @@ def session_transfer_validate(body):
         user_agent=request.headers.get('User-Agent', '')[:500] or None,
     )
     db.session.commit()
+    notify_security_event(user, SecurityEvent.NEW_SIGN_IN)
     return {'user': account_view(user), **confirmation}

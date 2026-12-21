@@ -197,7 +197,89 @@ class TestResetByAnAdministrator:
         assert _alert(smtp)[0]['Subject'] == self.SUBJECT
 
 
+class TestNewSignIn:
+    SUBJECT = 'Nouvelle connexion à votre compte Mariam'
+
+    def _sign_in_with_code(self, client, secret):
+        mfa_token = client.post('/v1/auth/login', headers=BROWSER, json={
+            'email': HOLDER, 'password': TEST_PASSWORD,
+        }).get_json()['mfa_token']
+        return client.post('/v1/auth/mfa/verify', headers=BROWSER, json={
+            'mfa_token': mfa_token, 'code': pyotp.TOTP(secret).now(),
+        })
+
+    def test_a_sign_in_with_a_code_tells_where_and_links_to_the_account(
+        self, app, client, smtp, single_use
+    ):
+        secret = enable_totp(make_user(app))
+
+        assert self._sign_in_with_code(client, secret).status_code == 200
+
+        message, body = _alert(smtp)
+        assert (message['To'], message['Subject']) == (HOLDER, self.SUBJECT)
+        assert 'Chrome' in body and '81.56.12.34' in body
+        assert '/admin/account' in body
+
+    def test_a_hand_over_by_qr_code_tells_too(self, app, client, smtp, single_use):
+        uid = make_user(app)
+        token = client.post(
+            '/v1/auth/session-transfer/generate', headers=session_headers(uid)
+        ).get_json()['transfer_token']
+
+        client.post('/v1/auth/session-transfer/validate', json={'transfer_token': token})
+
+        assert _alert(smtp)[0]['Subject'] == self.SUBJECT
+
+    def test_sign_ins_spend_a_budget_of_their_own(self, app, smtp):
+        user = db.session.get(User, make_user(app))
+
+        with app.test_request_context(headers=BROWSER):
+            told = [notify_security_event(user, SecurityEvent.NEW_SIGN_IN) for _ in range(11)]
+            changed = notify_security_event(user, SecurityEvent.PASSWORD_CHANGED)
+
+        assert told == [True] * 10 + [False]
+        assert changed is True
+
+
+class TestSessionsEndedByAnAdministrator:
+    SUBJECT = 'Votre compte Mariam a été déconnecté de tous ses appareils'
+
+    def test_the_holder_is_told_without_the_administrators_origin(self, app, client, smtp):
+        admin = make_user(app)
+        target = make_user(app, role='editor', email='target@mariam.app')
+
+        res = client.delete(
+            f'{site_path(db.session.get(User, target).restaurant_id)}/members/{target}/sessions',
+            headers={**confirmed_headers(client, admin), **BROWSER},
+        )
+
+        assert res.status_code == 204
+        message, body = _alert(smtp)
+        assert (message['To'], message['Subject']) == ('target@mariam.app', self.SUBJECT)
+        assert 'Chrome' not in body and '81.56.12.34' not in body
+
+    def test_the_command_line_tells_the_holder_too(self, app, smtp):
+        make_user(app, role='editor', email='target@mariam.app')
+
+        result = app.test_cli_runner().invoke(args=['user', 'end-sessions', 'target@mariam.app'])
+
+        assert 'Alert sent to target@mariam.app' in result.output
+        assert _alert(smtp)[0]['Subject'] == self.SUBJECT
+
+
 class TestWhatStaysSilent:
+    def test_a_sign_in_with_a_passkey(self, app, client, smtp):
+        authenticator = enroll_passkey(make_user(app))
+        begin = client.post('/v1/auth/passkey/login/begin').get_json()
+
+        res = client.post('/v1/auth/passkey/login/complete', json={
+            'challenge_token': begin['challenge_token'],
+            'credential': authenticator.sign(begin['options']),
+        })
+
+        assert res.status_code == 200
+        assert smtp.sent == []
+
     def test_the_first_factor_of_an_activation(self, app, client, smtp):
         setup = client.post('/v1/auth/activate', json={
             'token': invite_link(),

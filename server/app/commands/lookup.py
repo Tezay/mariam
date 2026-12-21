@@ -1,10 +1,12 @@
 """How the command groups name an organization or a site: by id, or by slug."""
+from datetime import UTC
+
 import click
 
 from ..extensions import db
 from ..models.organization import Organization
 from ..models.restaurant import Restaurant
-from ..utils.time import utc_naive_to_paris
+from ..utils.time import PARIS_TZ
 
 
 def find_organization(value: str) -> Organization:
@@ -34,7 +36,9 @@ def find_site(value: str, org: str | None = None) -> Restaurant:
 
 
 def date_label(value) -> str:
-    return utc_naive_to_paris(value).strftime('%Y-%m-%d %H:%M') if value else 'never'
+    if value is None:
+        return 'never'
+    return value.replace(tzinfo=value.tzinfo or UTC).astimezone(PARIS_TZ).strftime('%Y-%m-%d %H:%M')
 
 
 def row(label: str, value) -> None:

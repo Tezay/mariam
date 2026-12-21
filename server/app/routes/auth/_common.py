@@ -9,12 +9,17 @@ from ...models import ActivationLink, AuditLog, SignInMethod, User, UserSession
 from ...problems import Problem
 from ...security import claim_token, get_client_ip, seconds_until_reset, spend
 from ...services import sessions, totp
+from ...services.account import SecurityEvent, notify_security_event
 from ...services.passkeys import describe_device
 from ..helpers import account_view
 from ..session_guard import carried_session, hand_over
 
 # Counted by account, whatever the addresses the codes come from.
 WRONG_CODES = parse('10 per hour')
+
+# A passkey cannot be phished nor reused elsewhere, and an activation is the holder's
+# own first sign-in: neither needs telling.
+_TOLD_OF_SIGN_IN = frozenset({SignInMethod.PASSWORD, SignInMethod.PASSWORD_TOTP})
 
 
 def open_session(
@@ -84,6 +89,8 @@ def complete_login(user: User, *, method: str, persistent: bool) -> dict:
         user_agent=request.headers.get('User-Agent', '')[:500] or None,
     )
     db.session.commit()
+    if method in _TOLD_OF_SIGN_IN:
+        notify_security_event(user, SecurityEvent.NEW_SIGN_IN)
     return {'user': account_view(user), **confirmation}
 
 

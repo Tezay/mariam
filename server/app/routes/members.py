@@ -219,6 +219,17 @@ def _reset_second_factors(user, restaurant: Restaurant | None, org: Organization
     notify_security_event(user, SecurityEvent.SECOND_FACTORS_RESET)
 
 
+def _end_sessions(user, restaurant: Restaurant | None, org: Organization) -> None:
+    _changeable(user, 'Déconnectez vos appareils depuis Mon compte.')
+    ended = sessions.end_all(user)
+    audit(
+        AuditLog.ACTION_SESSIONS_END, restaurant, org,
+        target_type='user', target_id=user.id, details={'ended': ended},
+    )
+    db.session.commit()
+    notify_security_event(user, SecurityEvent.SESSIONS_ENDED)
+
+
 def _send_password_reset(user, restaurant: Restaurant | None, org: Organization) -> tuple[dict, int]:
     _changeable(user, 'Changez votre propre mot de passe depuis Mon compte.')
     # Shown to the caller, the link would open the places of the account it does not answer for.
@@ -380,6 +391,17 @@ def reset_site_member_second_factors(org: str, site: str, user_id: int):
     _reset_second_factors(_site_member(restaurant, user_id), restaurant, restaurant.organization)
 
 
+@members_bp.route('/<org>/sites/<site>/members/<int:user_id>/sessions', methods=['DELETE'])
+@site_admin_required
+@open_on_disabled_site
+@step_up_required
+@members_bp.response(204)
+def end_site_member_sessions(org: str, site: str, user_id: int):
+    """Sign an account out of every device, from a confirmed session."""
+    restaurant = member_site(org, site)
+    _end_sessions(_site_member(restaurant, user_id), restaurant, restaurant.organization)
+
+
 @members_bp.route('/<org>/sites/<site>/members/<int:user_id>/password-reset', methods=['POST'])
 @site_admin_required
 @open_on_disabled_site
@@ -475,6 +497,16 @@ def reset_org_member_second_factors(org: str, user_id: int):
     """Remove a supervisor's second factors and end its sessions, from a confirmed session."""
     organization = member_org(org)
     _reset_second_factors(_supervisor(organization, user_id), None, organization)
+
+
+@members_bp.route('/<org>/members/<int:user_id>/sessions', methods=['DELETE'])
+@org_admin_required
+@step_up_required
+@members_bp.response(204)
+def end_org_member_sessions(org: str, user_id: int):
+    """Sign a supervisor out of every device, from a confirmed session."""
+    organization = member_org(org)
+    _end_sessions(_supervisor(organization, user_id), None, organization)
 
 
 @members_bp.route('/<org>/members/<int:user_id>/password-reset', methods=['POST'])
