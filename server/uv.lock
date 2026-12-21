@@ -922,20 +922,6 @@ wheels = [
 ]
 
 [[package]]
-name = "flask-jwt-extended"
-version = "4.6.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "flask" },
-    { name = "pyjwt" },
-    { name = "werkzeug" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/9a/ea/2f97d46df8deb419ff98c8931cd7a3a142e967ac33522a2f2204449eee52/Flask-JWT-Extended-4.6.0.tar.gz", hash = "sha256:9215d05a9413d3855764bcd67035e75819d23af2fafb6b55197eb5a3313fdfb2", size = 34263, upload-time = "2023-12-13T05:29:37.562Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/be/f7/b5415a5ec78666408cd9af9e8163e2953374808d222625cff33f64adfd2a/Flask_JWT_Extended-4.6.0-py2.py3-none-any.whl", hash = "sha256:63a28fc9731bcc6c4b8815b6f954b5904caa534fc2ae9b93b1d3ef12930dca95", size = 22676, upload-time = "2023-12-13T05:29:35.618Z" },
-]
-
-[[package]]
 name = "flask-limiter"
 version = "4.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1495,7 +1481,6 @@ dependencies = [
     { name = "chardet" },
     { name = "flask" },
     { name = "flask-cors" },
-    { name = "flask-jwt-extended" },
     { name = "flask-limiter" },
     { name = "flask-migrate" },
     { name = "flask-smorest" },
@@ -1543,7 +1528,6 @@ requires-dist = [
     { name = "chardet", specifier = ">=5.0.0" },
     { name = "flask", specifier = "==3.1.3" },
     { name = "flask-cors", specifier = "==6.0.0" },
-    { name = "flask-jwt-extended", specifier = "==4.6.0" },
     { name = "flask-limiter", specifier = ">=3.5.0" },
     { name = "flask-migrate", specifier = "==4.0.5" },
     { name = "flask-smorest", specifier = "==0.47.0" },

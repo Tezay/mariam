@@ -13,75 +13,58 @@ try:
 except ImportError:
     _REDIS_AVAILABLE = False
 
-# On an access token or a session transfer: the id of the refresh token it
-# descends from. Revoking that one ends every access token of the session, those
-# it replaced included, and its transfers in flight.
-SESSION_CLAIM = 'sid'
-
 # The prefix holds a browser to Secure, Path=/ and no Domain: each organization's
 # host keeps its own session.
-ACCESS_COOKIE = '__Host-Http-access'
-REFRESH_COOKIE = '__Host-Http-refresh'
+SESSION_COOKIE = '__Host-Http-session'
+# Readable by the page, which echoes it in X-CSRF-TOKEN; the server never reads it.
+CSRF_COOKIE = '__Host-csrf'
 
-_redis_blacklist = None
+_redis = None
 
 
-def _get_blacklist_redis():
-    """Returns a Redis client for the token blacklist, or None in local dev."""
-    global _redis_blacklist
-    if _redis_blacklist is None and _REDIS_AVAILABLE:
+def _get_redis():
+    """Returns the Redis client, or None in local dev."""
+    global _redis
+    if _redis is None and _REDIS_AVAILABLE:
         url = os.environ.get('REDIS_URL', '')
         if url and not url.startswith('memory://'):
-            _redis_blacklist = _redis_lib.from_url(url, decode_responses=True)
-    return _redis_blacklist
+            _redis = _redis_lib.from_url(url, decode_responses=True)
+    return _redis
 
 
-def blacklist_token(jti: str, ttl_seconds: int) -> None:
-    """Add a token JTI to the blacklist with the given TTL (seconds)."""
-    r = _get_blacklist_redis()
-    if r:
-        r.setex(f'mariam:revoked:{jti}', max(1, ttl_seconds), '1')
-
-
-def claim_token(jti: str, ttl_seconds: int) -> bool:
-    """Blacklist a single-use token; True for the one call that got there first.
+def claim_token(key: str, ttl_seconds: int) -> bool:
+    """Spends a single-use token; True for the one call that got there first.
 
     A single Redis command, where a lookup followed by a write would let two
-    racing requests both pass. Fails closed like `is_token_blacklisted`, and
-    lets every call through when Redis is not configured at all.
+    racing requests both pass. Fails closed, and lets every call through when
+    Redis is not configured at all.
     """
     import logging
-    r = _get_blacklist_redis()
+    r = _get_redis()
     if not r:
         return True
     try:
-        return bool(r.set(f'mariam:revoked:{jti}', '1', nx=True, ex=max(1, ttl_seconds)))
+        return bool(r.set(f'mariam:claimed:{key}', '1', nx=True, ex=max(1, ttl_seconds)))
     except Exception:
         logging.getLogger(__name__).error(
-            "Redis blacklist unavailable — refusing the single-use token as a precaution"
+            "Redis unavailable — refusing the single-use token as a precaution"
         )
         return False
 
 
-def is_token_blacklisted(jti: str) -> bool:
-    """
-    Return True if the token JTI is present in the blacklist.
-
-    Fail-closed: if Redis is configured but unreachable, the token is
-    rejected (returns True) to prevent revoked tokens from being reused.
-    If Redis is not configured at all (dev / memory://), tokens are allowed.
-    """
+def is_claimed(key: str) -> bool:
+    """Whether a single-use token is spent; fails closed like `claim_token`."""
     import logging
-    r = _get_blacklist_redis()
-    if r:
-        try:
-            return r.exists(f'mariam:revoked:{jti}') > 0
-        except Exception:
-            logging.getLogger(__name__).error(
-                "Redis blacklist unavailable — rejecting token as a precaution"
-            )
-            return True
-    return False
+    r = _get_redis()
+    if not r:
+        return False
+    try:
+        return r.exists(f'mariam:claimed:{key}') > 0
+    except Exception:
+        logging.getLogger(__name__).error(
+            "Redis unavailable — refusing the single-use token as a precaution"
+        )
+        return True
 
 
 # Private and loopback ranges only: is_private also takes in reserved and

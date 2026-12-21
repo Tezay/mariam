@@ -1,12 +1,18 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pyotp
-from flask_jwt_extended import create_access_token
 
 from app.extensions import db
 from app.models import User
+from app.services import sessions
 from conftest import TEST_PASSWORD, auth_headers, make_user, session_tokens, site_path
-from tests.auth_support import enable_totp, enroll_passkey, new_authenticator, session_headers
+from tests.auth_support import (
+    enable_totp,
+    enroll_passkey,
+    issue_session,
+    new_authenticator,
+    session_headers,
+)
 
 
 def _delete(client, target_id, headers):
@@ -65,18 +71,21 @@ class TestPasskey:
             'credential': authenticator.sign(begin['options']),
         })
 
-    def test_a_passkey_confirms_the_session(self, app, client, revocations):
+    def test_a_passkey_confirms_the_session(self, app, client, single_use):
         admin = make_user(app)
         target = make_user(app, email='target@mariam.app')
         authenticator = enroll_passkey(admin)
-        begin = self._begin(client, admin).get_json()
+        headers = session_headers(admin)
+        begin = client.post('/v1/auth/step-up/passkey/begin', headers=headers).get_json()
 
-        self._complete(client, admin, begin, authenticator)
-        confirmed = session_tokens(client)['access_token']
+        client.post('/v1/auth/step-up/passkey/complete', headers=headers, json={
+            'challenge_token': begin['challenge_token'],
+            'credential': authenticator.sign(begin['options']),
+        })
 
-        assert _delete(client, target, auth_headers(confirmed)).status_code == 204
+        assert _delete(client, target, headers).status_code == 204
 
-    def test_a_signed_challenge_cannot_be_replayed(self, app, client, revocations):
+    def test_a_signed_challenge_cannot_be_replayed(self, app, client, single_use):
         uid = make_user(app)
         authenticator = enroll_passkey(uid)
         begin = self._begin(client, uid).get_json()
@@ -146,30 +155,22 @@ class TestConfirmedSession:
         assert _delete(client, target, headers).status_code == 204
         assert _delete(client, other, headers).status_code == 204
 
-    def test_a_sign_in_with_a_second_factor_is_confirmed(self, app, client, revocations):
+    def test_a_sign_in_with_a_second_factor_is_confirmed(self, app, client, single_use):
         admin = make_user(app)
         target = make_user(app, email='target@mariam.app')
         session = self._sign_in(client, enable_totp(admin))
 
-        assert _delete(client, target, auth_headers(session['access_token'])).status_code == 204
-
-    def test_a_refreshed_session_is_not(self, app, client, revocations):
-        admin = make_user(app)
-        target = make_user(app, email='target@mariam.app')
-        session = self._sign_in(client, enable_totp(admin))
-
-        client.post('/v1/auth/refresh', headers=auth_headers(session['refresh_token']))
-        refreshed = session_tokens(client)['access_token']
-
-        assert _delete(client, target, auth_headers(refreshed)).status_code == 403
+        assert _delete(client, target, auth_headers(session['session_token'])).status_code == 204
 
     def test_a_confirmation_lapses(self, app, client):
         admin = make_user(app)
         target = make_user(app, email='target@mariam.app')
         enable_totp(admin)
-        lapsed = create_access_token(identity=str(admin), fresh=timedelta(seconds=-1))
+        token = issue_session(admin, confirmed=True)
+        sessions.find(token).confirmed_until = datetime.now(UTC) - timedelta(seconds=1)
+        db.session.commit()
 
-        assert _delete(client, target, auth_headers(lapsed)).status_code == 403
+        assert _delete(client, target, auth_headers(token)).status_code == 403
 
     def test_an_account_without_second_factor_is_never_confirmed(self, app, client):
         admin = make_user(app)

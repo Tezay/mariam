@@ -28,8 +28,10 @@ export const authApi = {
     return { user: openSession(body) };
   },
 
-  verifyMfa: async (mfaToken: string, code: string): Promise<Account> =>
-    openSession((await api.post('/auth/mfa/verify', { mfa_token: mfaToken, code })).data),
+  verifyMfa: async (mfaToken: string, code: string, persistent: boolean): Promise<Account> =>
+    openSession(
+      (await api.post('/auth/mfa/verify', { mfa_token: mfaToken, code, persistent })).data
+    ),
 
   checkActivationLink: async (token: string): Promise<ActivationLink> =>
     (await api.get(`/auth/check-activation/${token}`)).data,
@@ -45,11 +47,10 @@ export const authApi = {
   /** Only the API can clear the cookies: an unreachable one leaves the session open. */
   logout: async () => {
     try {
-      // Outside the interceptors, with the refresh token as credential: revoking it
-      // ends every access token issued from it.
+      // Outside the interceptors: a 401 here means the session had already ended.
       await axios.post(`${API_URL}/auth/logout`, null, {
         withCredentials: true,
-        headers: { 'X-CSRF-TOKEN': csrfToken('refresh') ?? '' },
+        headers: { 'X-CSRF-TOKEN': csrfToken() ?? '' },
       });
     } catch (error) {
       if (!isAxiosError(error) || error.response?.status !== 401) throw error;
@@ -91,12 +92,17 @@ export const authApi = {
   passkeyLoginBegin: async (): Promise<WebAuthnOptions> =>
     (await api.post('/auth/passkey/login/begin')).data,
 
-  passkeyLoginComplete: async (challengeToken: string, credential: unknown): Promise<Account> =>
+  passkeyLoginComplete: async (
+    challengeToken: string,
+    credential: unknown,
+    persistent: boolean
+  ): Promise<Account> =>
     openSession(
       (
         await api.post('/auth/passkey/login/complete', {
           challenge_token: challengeToken,
           credential,
+          persistent,
         })
       ).data
     ),

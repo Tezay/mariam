@@ -1,164 +1,42 @@
 import hashlib
-import time
-from datetime import timedelta
+from datetime import UTC, datetime
 
-from flask import after_this_request, current_app
-from flask_jwt_extended import (
-    create_access_token,
-    create_refresh_token,
-    get_jti,
-    get_jwt,
-    get_jwt_identity,
-    set_access_cookies,
-    set_refresh_cookies,
-    unset_jwt_cookies,
-)
+from flask import request
 from limits import parse
 
 from ...extensions import db
-from ...models import ActivationLink, AuditLog, User
+from ...models import ActivationLink, AuditLog, SignInMethod, User, UserSession
 from ...problems import Problem
-from ...security import (
-    SESSION_CLAIM,
-    blacklist_token,
-    claim_token,
-    get_client_ip,
-    seconds_until_reset,
-    spend,
-)
-from ...services import totp
+from ...security import claim_token, get_client_ip, seconds_until_reset, spend
+from ...services import sessions, totp
+from ...services.passkeys import describe_device
 from ..helpers import account_view
-
-# Counted from the moment a second factor is presented. Nothing extends it:
-# neither using the session, nor refreshing it, nor handing it over.
-CONFIRMATION_WINDOW = timedelta(minutes=10)
+from ..session_guard import carried_session, hand_over
 
 # Counted by account, whatever the addresses the codes come from.
 WRONG_CODES = parse('10 per hour')
 
-# A display hint for a site of the parent domain, holding nothing and proving
-# nothing: no code reads it.
-SIGNED_IN_HINT = 'mariam_signed_in'
-
-
-def _lifetime(setting: str) -> int | None:
-    expires = current_app.config[setting]
-    return int(expires.total_seconds()) if expires else None
-
-
-def _hint_domain() -> str:
-    return current_app.config['SIGNED_IN_HINT_DOMAIN']
-
-
-def _hand_over(
-    access_token: str, refresh_token: str | None = None, *, hint_for: int | None = None
-) -> None:
-    hint = refresh_token is not None or hint_for is not None
-    if refresh_token:
-        hint_for = _lifetime('JWT_REFRESH_TOKEN_EXPIRES')
-
-    @after_this_request
-    def set_cookies(response):
-        # Runs on an error response too, which must not open a session.
-        if response.status_code >= 400:
-            return response
-        # As long as the token lives, rather than the library's year or the
-        # browsing session: an app installed from the browser inherits them.
-        set_access_cookies(
-            response, access_token, max_age=_lifetime('JWT_ACCESS_TOKEN_EXPIRES')
-        )
-        if refresh_token:
-            set_refresh_cookies(
-                response, refresh_token, max_age=_lifetime('JWT_REFRESH_TOKEN_EXPIRES')
-            )
-        if hint and _hint_domain():
-            response.set_cookie(
-                SIGNED_IN_HINT, '1', max_age=hint_for, domain=_hint_domain(),
-                path='/', secure=True, samesite='Lax',
-            )
-        return response
-
-
-def _confirmed_for(confirmed: timedelta | float | None) -> int:
-    if isinstance(confirmed, timedelta):
-        return int(confirmed.total_seconds())
-    return max(0, int(confirmed - time.time())) if confirmed else 0
-
 
 def open_session(
-    user: User, *, confirmed: timedelta | float | None = None, claims: dict | None = None
-) -> dict[str, int]:
-    """Hands the browser a new session, in its cookies.
+    user: User, *, method: str, persistent: bool, confirmed_until: datetime | None = None
+) -> tuple[UserSession, dict[str, int]]:
+    """Hands the browser a new session, in its cookies; the caller commits.
 
-    `confirmed` is `CONFIRMATION_WINDOW` for a caller that has just presented a
-    second factor, or the Unix time an earlier confirmation runs until.
+    A password alone never keeps a session past the browser's: the length of a
+    session rests on its second factor.
     """
-    identity = str(user.id)
-    refresh_token = create_refresh_token(identity=identity, additional_claims=claims)
-    _hand_over(
-        create_access_token(
-            identity=identity,
-            fresh=confirmed or False,
-            additional_claims={**(claims or {}), SESSION_CLAIM: get_jti(refresh_token)},
-        ),
-        refresh_token,
+    # One browser holds one session, whichever account it signed in before.
+    if (previous := carried_session()) is not None:
+        db.session.delete(previous)
+    session, token = sessions.create(
+        user,
+        method=method,
+        persistent=persistent and method != SignInMethod.PASSWORD,
+        device_label=describe_device(request.headers.get('User-Agent', '')),
+        confirmed_until=confirmed_until,
     )
-    return {'confirmed_for': _confirmed_for(confirmed)}
-
-
-def renew_session(*, confirmed: timedelta | None = None) -> dict[str, int]:
-    """A new access token for the session of the token that authenticates the request.
-
-    `confirmed` as for `open_session`.
-    """
-    presented = get_jwt()
-    carried = {
-        # Carried over: an access token issued within the second of the
-        # revocation that kept this session would fall under it.
-        User.REVOCATION_MARKER: presented.get(User.REVOCATION_MARKER),
-        SESSION_CLAIM: (
-            presented['jti'] if presented['type'] == 'refresh' else presented.get(SESSION_CLAIM)
-        ),
-    }
-    # The refresh token does not rotate: the hint ends with it, not a lifetime later.
-    expires = presented.get('exp') if presented['type'] == 'refresh' else None
-    _hand_over(
-        create_access_token(
-            identity=get_jwt_identity(),
-            fresh=confirmed or False,
-            additional_claims={name: value for name, value in carried.items() if value},
-        ),
-        hint_for=max(1, int(expires - time.time())) if expires else None,
-    )
-    return {'confirmed_for': _confirmed_for(confirmed)}
-
-
-def reopen_session(user: User) -> None:
-    """Ends every session of the account and opens one for the caller.
-
-    The new session is not confirmed: what follows a change of sign-in address
-    asks for the second factor again.
-    """
-    user.revoke_tokens()
-    open_session(user, claims={User.REVOCATION_MARKER: user.revocation_marker()})
-
-
-def clear_session_cookies(response):
-    unset_jwt_cookies(response)
-    if _hint_domain():
-        response.delete_cookie(
-            SIGNED_IN_HINT, domain=_hint_domain(), path='/', secure=True, samesite='Lax'
-        )
-    return response
-
-
-def forget_session() -> None:
-    after_this_request(clear_session_cookies)
-
-
-def revoke_until_expiry(claims: dict) -> None:
-    if claims.get('jti') and claims.get('exp'):
-        blacklist_token(claims['jti'], max(1, int(claims['exp'] - time.time())))
+    hand_over(session, token)
+    return session, {'confirmed_for': sessions.confirmed_for(session, datetime.now(UTC))}
 
 
 def code_refusal(user_id: int, secret: str | None, code: str, status: int) -> Problem | None:
@@ -183,22 +61,30 @@ def code_refusal(user_id: int, secret: str | None, code: str, status: int) -> Pr
     return None
 
 
-def complete_login(user: User) -> dict:
+def complete_login(user: User, *, method: str, persistent: bool) -> dict:
     """Opens the session once every factor has been checked."""
     # Checked here too: an account can be disabled between two sign-in steps.
     if not user.is_active:
         raise account_disabled()
 
     user.update_last_login()
-    AuditLog.log(action=AuditLog.ACTION_LOGIN, user_id=user.id, ip_address=get_client_ip())
+    # A password alone, on an account still without a second factor, confirms nothing.
+    confirmed = method != SignInMethod.PASSWORD
+    session, confirmation = open_session(
+        user, method=method, persistent=persistent,
+        confirmed_until=(
+            datetime.now(UTC) + sessions.CONFIRMATION_WINDOW if confirmed else None
+        ),
+    )
+    AuditLog.log(
+        action=AuditLog.ACTION_LOGIN,
+        user_id=user.id,
+        details={'method': method, 'persistent': session.persistent},
+        ip_address=get_client_ip(),
+        user_agent=request.headers.get('User-Agent', '')[:500] or None,
+    )
     db.session.commit()
-
-    return {
-        'user': account_view(user),
-        # A password alone, on an account still without a second factor,
-        # confirms nothing.
-        **open_session(user, confirmed=CONFIRMATION_WINDOW if user.has_second_factor() else None),
-    }
+    return {'user': account_view(user), **confirmation}
 
 
 def account_disabled() -> Problem:

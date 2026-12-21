@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   confirmedUntil,
   csrfToken,
-  dropStoredTokens,
   endSession,
   forgetConfirmation,
   hasSession,
@@ -28,15 +27,15 @@ afterEach(() => {
 });
 
 describe('the session cookies', () => {
-  it('give the page their CSRF values only', () => {
-    stubCookies('mariam-theme=dark; __Host-csrf-access=a%2Bb; __Host-csrf-refresh=r');
+  it('give the page their CSRF value only', () => {
+    stubCookies('mariam-theme=dark; __Host-csrf=a%2Bb');
 
-    expect([csrfToken('access'), csrfToken('refresh')]).toEqual(['a+b', 'r']);
+    expect(csrfToken()).toBe('a+b');
     expect(hasSession()).toBe(true);
   });
 
-  it('say there is no session without the refresh one', () => {
-    stubCookies('__Host-csrf-access=a');
+  it('say there is no session without the CSRF one', () => {
+    stubCookies('mariam-theme=dark; __Host-csrf-access=a');
 
     expect(hasSession()).toBe(false);
   });
@@ -80,21 +79,5 @@ describe('confirmation deadline', () => {
 
     expect(confirmedUntil()).toBe(0);
     expect(ended).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the tokens of the release before', () => {
-  it('leave the storage', () => {
-    localStorage.setItem('access_token', 'a');
-    localStorage.setItem('refresh_token', 'r');
-    localStorage.setItem('mariam-theme', 'dark');
-
-    dropStoredTokens();
-
-    expect([localStorage.getItem('access_token'), localStorage.getItem('refresh_token')]).toEqual([
-      null,
-      null,
-    ]);
-    expect(localStorage.getItem('mariam-theme')).toBe('dark');
   });
 });

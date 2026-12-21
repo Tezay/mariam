@@ -11,7 +11,7 @@ Technical reference for the deployed system.
 | Backend | Flask, Gunicorn | REST API and authentication, port 5000 internally |
 | Scheduler | Flask, APScheduler | Scheduled jobs, its own container |
 | Database | PostgreSQL 17 | Persistent storage, port 5432 internally |
-| Cache and counters | Redis 8 | Token blacklist, rate limits, telemetry counters, job locks |
+| Cache and counters | Redis 8 | Single-use tokens, rate limits, telemetry counters, job locks |
 | Object storage | Any S3-compatible service, MinIO in development | Dish images, event media, logos |
 | Push | Web Push (VAPID) | Browser notifications |
 
@@ -42,8 +42,9 @@ Technical reference for the deployed system.
         TCP :5432   ▼                  ▼  :6379
             ┌───────────────┐   ┌─────────────────────────┐
             │  POSTGRESQL   │   │         REDIS           │
-            │  users        │   │  JWT blacklist          │
-            │  menus        │   │  rate limits            │
+            │  users        │   │  single-use tokens      │
+            │  sessions     │   │  rate limits            │
+            │  menus        │   │                         │
             │  catalog      │   │  view counters, HLL     │
             │  votes        │   │  job locks              │
             │  telemetry    │   └─────────────────────────┘
@@ -159,11 +160,35 @@ Every page answers on `https://localhost:5173`: `/demo`, `/demo/<site>`, `/admin
 
 - MFA required on every management account, TOTP or passkey
 - Passwords of 12 characters or more, mixed case, digit and symbol
-- The browser's session in `HttpOnly` cookies no script reads, each write signed with a CSRF
-  token; 30-minute access tokens by default, revoked tokens blacklisted in Redis
+- The browser's session in an `HttpOnly` cookie no script reads, each write signed with a CSRF
+  token bound to the session (see Sessions)
 - Step-up authentication on destructive actions
 - Audit log on every sensitive action, purged past `AUDIT_RETENTION_DAYS`
 - HTTPS mandatory in production, and required by Web Push
+
+### Sessions
+
+A session is a row of `user_sessions`, named by a random 256-bit token the browser holds in
+`__Host-Http-session` and the database only as its SHA-256. Each request looks it up: ending a
+session, an account's sessions, or disabling the account takes effect at the next request,
+and a loss of Redis ends none.
+
+| Decision | Value | Why |
+|---|---|---|
+| Kept session | 30 days without activity, a year at most | Managers sign in on their own phone or computer; a sensitive action asks for a second factor within ten minutes whatever the session's age |
+| Browser session | Until the browser closes, 12 hours at most | For a shared computer; the server's limit holds when a browser restores its cookies |
+| Kept only after | A passkey, or the password and a TOTP code | A password alone never opens a long session |
+| Sessions per account | 10, the least recently used ends | Bounds the table; no error for the user |
+| Sliding | At most once an hour of activity, never past the year | One write per hour, not per request |
+| Confirmation (step-up) | 10 minutes, on the session row | Ending the session ends its confirmation |
+| Federation | None | No identity provider signs anyone in |
+
+These are longer than NIST SP 800-63B-4 suggests at AAL2 (24 hours, an hour idle), on
+purpose, for the reasons above. Two other deviations from OWASP ASVS 5.0 are accepted: a
+confirmation does not issue a new token (7.2.4), since iOS copies the browser's cookie into the
+installed app and a new token would sign that copy out; and an account reads its list of
+sessions without presenting a factor (7.5.2), ending one needs a confirmed session. The app
+installed on iOS shares its session with Safari: they show as one.
 
 ## Taxonomy
 

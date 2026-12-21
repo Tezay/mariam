@@ -14,8 +14,7 @@ dependencies = [
     "python-dotenv==1.2.4",
     # Database
     "psycopg2-binary==2.9.13",
-    # Auth / JWT / MFA
-    "Flask-JWT-Extended==4.6.0",
+    # Auth / MFA
     "PyJWT==2.15.1",
     "pyotp==2.10.0",
     "webauthn>=2.0.0",

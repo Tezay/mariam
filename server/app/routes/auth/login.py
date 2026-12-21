@@ -3,20 +3,27 @@ from datetime import UTC, datetime, timedelta
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ...extensions import db
-from ...models import AuditLog, Passkey, User
+from ...models import AuditLog, Passkey, SignInMethod, User
 from ...problems import Problem
 from ...schemas.auth import (
     LoginResponseSchema,
     LoginSchema,
     MFAVerifySchema,
-    PasskeyAssertionSchema,
+    PasskeyLoginSchema,
     SessionSchema,
     WebAuthnOptionsSchema,
 )
-from ...security import claim_token, get_client_ip, is_token_blacklisted, limiter
+from ...security import claim_token, get_client_ip, is_claimed, limiter
 from ...services import passkeys
 from ...services.passkeys import Ceremony
-from ...step_tokens import InvalidStepToken, Purpose, read_step_token, sign_step_token
+from ...step_tokens import (
+    InvalidStepToken,
+    Purpose,
+    password_claim,
+    password_unchanged,
+    read_step_token,
+    sign_step_token,
+)
 from ._common import (
     account_disabled,
     account_not_found,
@@ -72,7 +79,9 @@ def login(body):
     if user.mfa_enabled:
         return {
             'mfa_required': True,
-            'mfa_token': sign_step_token(Purpose.MFA, user.id, MFA_TOKEN_TTL),
+            'mfa_token': sign_step_token(
+                Purpose.MFA, user.id, MFA_TOKEN_TTL, **password_claim(user.password_hash)
+            ),
         }
 
     if user.passkeys.count() > 0:
@@ -81,7 +90,7 @@ def login(body):
             'Ce compte se connecte avec sa passkey : utilisez votre appareil.',
         )
 
-    return complete_login(user)
+    return complete_login(user, method=SignInMethod.PASSWORD, persistent=False)
 
 
 @auth_bp.route('/mfa/verify', methods=['POST'])
@@ -106,16 +115,14 @@ def verify_mfa(body):
 
     # Single use: a spent token is refused here, and a matching code spends it below.
     jti = claims['jti']
-    if is_token_blacklisted(jti):
+    if is_claimed(jti):
         raise _mfa_token_refused()
 
     user = db.session.get(User, user_id)
     if not user:
         raise account_not_found()
 
-    # Decoded by hand, so the token loader never saw it: a password step taken
-    # before the account's sessions were ended does not finish the sign-in.
-    if user.has_revoked(claims['iat'], None):
+    if not password_unchanged(claims, user.password_hash):
         raise _mfa_token_refused()
 
     if refusal := code_refusal(user.id, user.mfa_secret, body['code'], 401):
@@ -134,7 +141,7 @@ def verify_mfa(body):
     if not claim_token(jti, max(1, int(remaining))):
         raise _mfa_token_refused()
 
-    return complete_login(user)
+    return complete_login(user, method=SignInMethod.PASSWORD_TOTP, persistent=body['persistent'])
 
 
 @auth_bp.route('/passkey/login/begin', methods=['POST'])
@@ -154,7 +161,7 @@ def passkey_login_begin():
 @auth_bp.route('/passkey/login/complete', methods=['POST'])
 @auth_bp.doc(security=[])
 @limiter.limit('10 per minute')
-@auth_bp.arguments(PasskeyAssertionSchema)
+@auth_bp.arguments(PasskeyLoginSchema)
 @auth_bp.response(200, SessionSchema)
 @auth_bp.problem(401, 'challenge_invalid', 'passkey_unknown', 'passkey_refused')
 @auth_bp.problem(403, 'account_disabled')
@@ -185,4 +192,4 @@ def passkey_login_complete(body):
         db.session.commit()
         raise passkey_refused(401) from None
 
-    return complete_login(user)
+    return complete_login(user, method=SignInMethod.PASSKEY, persistent=body['persistent'])

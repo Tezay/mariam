@@ -1,5 +1,4 @@
 from flask import current_app, request
-from flask_jwt_extended import jwt_required
 from webauthn.helpers import bytes_to_base64url
 
 from ...data.passkey_providers import PASSKEY_PROVIDERS
@@ -20,6 +19,7 @@ from ...services.passkeys import Ceremony
 from ...utils.time import as_utc
 from ..auth._common import challenge_refused, passkey_refused
 from ..helpers import get_current_user, step_up_once_enrolled, step_up_required
+from ..session_guard import session_required
 from .blueprint import user_bp
 
 
@@ -43,7 +43,7 @@ def _own_passkey(user_id: int, passkey_id: int):
 
 
 @user_bp.route('/passkeys', methods=['GET'])
-@jwt_required()
+@session_required
 @user_bp.response(200, PasskeyListSchema)
 def list_passkeys():
     """The account's passkeys, and what a browser needs to bring its own in line with them."""
@@ -57,7 +57,7 @@ def list_passkeys():
 
 @user_bp.route('/passkeys/options', methods=['POST'])
 @limiter.limit('10 per minute')
-@jwt_required()
+@session_required
 @step_up_once_enrolled
 @user_bp.arguments(PasskeyOptionsInputSchema, required=False)
 @user_bp.response(200, WebAuthnOptionsSchema)
@@ -79,7 +79,7 @@ def passkey_options(body):
 
 @user_bp.route('/passkeys', methods=['POST'])
 @limiter.limit('10 per minute')
-@jwt_required()
+@session_required
 @step_up_once_enrolled
 @user_bp.arguments(PasskeyRegistrationSchema)
 @user_bp.response(201, PasskeySchema)
@@ -113,7 +113,7 @@ def create_passkey(body):
 
 @user_bp.route('/passkeys/<int:passkey_id>', methods=['PATCH'])
 @limiter.limit('10 per minute')
-@jwt_required()
+@session_required
 @user_bp.arguments(PasskeyPatchSchema)
 @user_bp.response(200, PasskeySchema)
 @user_bp.problem(404, 'passkey_not_found')
@@ -134,7 +134,7 @@ def patch_passkey(body, passkey_id: int):
 
 
 @user_bp.route('/passkeys/<int:passkey_id>', methods=['DELETE'])
-@jwt_required()
+@session_required
 @step_up_required
 @user_bp.response(204)
 @user_bp.problem(403, 'step_up_required')

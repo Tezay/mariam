@@ -1,4 +1,3 @@
-from flask_jwt_extended import jwt_required
 from flask_smorest import Blueprint
 
 from ..extensions import db
@@ -14,6 +13,7 @@ from ..schemas.categories import (
 )
 from .helpers import audit, site_admin_required
 from .scope import member_site
+from .session_guard import session_required
 
 categories_bp = Blueprint(
     'categories', __name__,
@@ -45,7 +45,7 @@ def _has_dishes(category_ids: list[int]) -> Problem | None:
 
 
 @categories_bp.route('', methods=['GET'])
-@jwt_required()
+@session_required
 @categories_bp.response(200, MenuCategoryListSchema)
 def list_categories(org: str, site: str):
     """The site's categories in order, each with its subcategories."""

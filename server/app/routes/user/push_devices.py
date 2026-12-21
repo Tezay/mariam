@@ -1,5 +1,4 @@
 from flask import request
-from flask_jwt_extended import jwt_required
 
 from ...extensions import db
 from ...models import AccountPushSubscription
@@ -9,6 +8,7 @@ from ...schemas.user import PushDeviceInputSchema, PushDeviceListSchema, PushDev
 from ...security import limiter
 from ...services.passkeys import describe_device
 from ..helpers import get_current_user
+from ..session_guard import session_required
 from .blueprint import user_bp
 
 DEVICES_MAX = 10
@@ -24,7 +24,7 @@ def device_view(device) -> dict:
 
 
 @user_bp.route('/push-devices', methods=['GET'])
-@jwt_required()
+@session_required
 @user_bp.response(200, PushDeviceListSchema)
 def list_push_devices():
     """The browsers where the account receives its alerts."""
@@ -34,7 +34,7 @@ def list_push_devices():
 
 @user_bp.route('/push-devices', methods=['POST'])
 @limiter.limit('10 per minute')
-@jwt_required()
+@session_required
 @user_bp.arguments(PushDeviceInputSchema)
 @user_bp.response(201, PushDeviceSchema)
 @user_bp.problem(409, 'device_limit')
@@ -62,7 +62,7 @@ def add_push_device(body):
 
 
 @user_bp.route('/push-devices/<device_id>', methods=['DELETE'])
-@jwt_required()
+@session_required
 @user_bp.response(204)
 @user_bp.problem(404, 'push_device_not_found')
 def remove_push_device(device_id: str):

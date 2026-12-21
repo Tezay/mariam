@@ -1,12 +1,10 @@
-from flask_jwt_extended import jwt_required
-
 from ...extensions import db
 from ...models import AuditLog, Passkey, User
 from ...problems import Problem
 from ...schemas.auth import WebAuthnOptionsSchema
 from ...schemas.user import PasswordChangeSchema, PasswordOptionsSchema
 from ...security import get_client_ip, limiter
-from ...services import passkeys
+from ...services import passkeys, sessions
 from ...services.account import SecurityEvent, notify_security_event
 from ...services.passkeys import Ceremony
 from ..auth._common import (
@@ -16,6 +14,7 @@ from ..auth._common import (
     passkey_refused,
 )
 from ..helpers import get_current_user
+from ..session_guard import forget_session, session_required
 from .blueprint import user_bp
 
 
@@ -81,7 +80,7 @@ def _by_passkey(user: User, body: dict) -> str:
 
 @user_bp.route('/password/options', methods=['POST'])
 @limiter.limit('5 per minute')
-@jwt_required()
+@session_required
 @user_bp.arguments(PasswordOptionsSchema)
 @user_bp.response(200, WebAuthnOptionsSchema)
 @user_bp.problem(403, 'password_invalid')
@@ -101,7 +100,7 @@ def password_options(body):
 
 @user_bp.route('/password', methods=['PUT'])
 @limiter.limit('3 per minute')
-@jwt_required()
+@session_required
 @user_bp.arguments(PasswordChangeSchema)
 @user_bp.response(204)
 @user_bp.problem(
@@ -118,7 +117,8 @@ def put_password(body):
     user = get_current_user()
     method = _by_passkey(user, body) if 'challenge_token' in body else _by_code(user, body)
     user.set_password(body['new_password'])
-    user.revoke_tokens()
+    sessions.end_all(user)
     _audit(user, {'success': True, 'method': method})
     db.session.commit()
+    forget_session()
     notify_security_event(user, SecurityEvent.PASSWORD_CHANGED)

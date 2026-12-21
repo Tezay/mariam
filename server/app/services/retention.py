@@ -1,4 +1,4 @@
-"""Retention for the dashboard's own records: the audit trail."""
+"""Retention for the dashboard's own records: the audit trail and ended sessions."""
 import logging
 import os
 from datetime import UTC, datetime, timedelta
@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from ..extensions import db
 from ..models import AuditLog
 from ..utils.time import paris_today
+from . import sessions
 from .redis_client import acquire_job_lock
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,20 @@ def purge_audit_logs(app) -> int:
         return deleted
 
 
+def purge_expired_sessions(app) -> int:
+    with app.app_context():
+        try:
+            deleted = sessions.purge_expired()
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            logger.exception('Session purge failed')
+            return 0
+        return deleted
+
+
 def run_purge_job(app) -> None:
     year, week, _ = paris_today().isocalendar()
     if acquire_job_lock(f'mariam:retention_lock:{year}W{week}', 3600):
         purge_audit_logs(app)
+        purge_expired_sessions(app)

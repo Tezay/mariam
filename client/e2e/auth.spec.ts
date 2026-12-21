@@ -5,6 +5,7 @@ const EMAIL = 'demo@mariam.app';
 const PASSWORD = process.env.E2E_PASSWORD;
 // The demo account holds one site, which the landing opens.
 const DASHBOARD = /\/admin\/demo\/[a-z-]+(\/calendar)?$/;
+const SESSION_COOKIE = '__Host-Http-session';
 
 // The flow adds a passkey to the demo account: a second attempt would find it there.
 test.describe.configure({ retries: 0 });
@@ -14,6 +15,12 @@ test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 // With it on, the authenticator answers the address field's request at once, unasked.
 async function setPresence(cdp: CDPSession, authenticatorId: string, enabled: boolean) {
   await cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled });
+}
+
+async function sessionDaysLeft(page: Page): Promise<number> {
+  const cookie = (await page.context().cookies()).find(({ name }) => name === SESSION_COOKIE);
+  if (!cookie) throw new Error('No session cookie');
+  return cookie.expires === -1 ? 0 : (cookie.expires * 1000 - Date.now()) / 86_400_000;
 }
 
 async function signOut(page: Page) {
@@ -52,12 +59,15 @@ test('a passkey enrolled after a password sign-in then signs in from the address
 
   await test.step('a password sign-in enrols the passkey the account must have', async () => {
     await page.goto(at('/login'));
+    await expect(page.getByLabel('Rester connecté sur cet appareil')).toBeChecked();
     await page.getByLabel('Adresse e-mail').fill(EMAIL);
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD!);
     await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
 
     await expect(page).toHaveURL(/\/admin\/security$/);
+    // A password alone keeps no session past the browser's, whatever the box says.
+    expect(await sessionDaysLeft(page)).toBe(0);
     await page.getByRole('button', { name: /Empreinte digitale/ }).click();
     await page.getByRole('button', { name: 'Activer avec cet appareil' }).click();
     await expect(page).toHaveURL(DASHBOARD);
@@ -71,6 +81,7 @@ test('a passkey enrolled after a password sign-in then signs in from the address
     await setPresence(cdp, authenticatorId, true);
     await page.reload();
     await expect(page).toHaveURL(DASHBOARD);
+    expect(await sessionDaysLeft(page)).toBeGreaterThan(29);
   });
 
   await test.step('the dashboard is closed once signed out', async () => {

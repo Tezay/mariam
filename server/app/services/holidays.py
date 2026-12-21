@@ -14,10 +14,10 @@ SCHOOL_ZONES = ('A', 'B', 'C')
 
 def get_jours_feries(year: int) -> list[dict] | None:
     """Sorted by date; None when the API is unreachable and nothing is cached."""
-    from ..security import _get_blacklist_redis
+    from ..security import _get_redis
 
     cache_key = f'jours_feries:{year}'
-    r = _get_blacklist_redis()
+    r = _get_redis()
     if r:
         try:
             cached = r.get(cache_key)
@@ -59,10 +59,10 @@ def get_school_holidays(year: int, zone: str) -> list[dict] | None:
     """The school holidays of a zone over the two school years touching `year`,
     sorted by start; None when the API is unreachable and nothing is cached.
     """
-    from ..security import _get_blacklist_redis
+    from ..security import _get_redis
 
     cache_key = f'vacances_scolaires:{year}:{zone}'
-    r = _get_blacklist_redis()
+    r = _get_redis()
     if r:
         try:
             cached = r.get(cache_key)

@@ -1,4 +1,3 @@
-from flask_jwt_extended import jwt_required
 from limits import parse
 from psycopg2.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
@@ -15,11 +14,12 @@ from ...schemas.user import (
     UiPreferencesSchema,
 )
 from ...security import get_client_ip, limiter, seconds_until_reset, spend
+from ...services import sessions
 from ...services.access import accessible_restaurant_ids
 from ...services.account import change_email, notify_email_changed
 from ...services.alerts import live_alerts, mark_seen, with_novelty
-from ..auth._common import reopen_session
 from ..helpers import account_view, get_current_user, step_up_required
+from ..session_guard import current_session, session_required
 from .blueprint import user_bp
 
 EMAIL_CHANGES = parse('2 per day')
@@ -49,7 +49,7 @@ def _address_taken(user: User) -> Problem:
 
 
 @user_bp.route('', methods=['GET'])
-@jwt_required()
+@session_required
 @user_bp.response(200, AccountSchema)
 def get_account():
     """The signed-in account."""
@@ -58,7 +58,7 @@ def get_account():
 
 @user_bp.route('', methods=['PATCH'])
 @limiter.limit('10 per hour')
-@jwt_required()
+@session_required
 @step_up_required
 @user_bp.arguments(ProfilePatchSchema)
 @user_bp.response(200, AccountSchema)
@@ -101,7 +101,10 @@ def patch_account(body):
     previous_email = None
     if moves:
         previous_email = change_email(user, email)
-        reopen_session(user)
+        # What follows a change of sign-in address asks for the second factor again.
+        kept = current_session()
+        sessions.end_others(user, keep=kept)
+        kept.confirmed_until = None
         _audit(user, AuditLog.ACTION_EMAIL_CHANGE, {
             'success': True, 'old': previous_email, 'new': email,
         })
@@ -122,7 +125,7 @@ def patch_account(body):
 
 
 @user_bp.route('/ui-preferences', methods=['GET'])
-@jwt_required()
+@session_required
 @user_bp.response(200, UiPreferencesSchema)
 def get_ui_preferences():
     """What the interface remembers for the account: the guided tours already seen."""
@@ -130,7 +133,7 @@ def get_ui_preferences():
 
 
 @user_bp.route('/ui-preferences', methods=['PATCH'])
-@jwt_required()
+@session_required
 @user_bp.arguments(UiPreferencesSchema)
 @user_bp.response(200, UiPreferencesSchema)
 def patch_ui_preferences(changes):
@@ -142,7 +145,7 @@ def patch_ui_preferences(changes):
 
 
 @user_bp.route('/notification-preferences', methods=['GET'])
-@jwt_required()
+@session_required
 @user_bp.response(200, NotificationPreferencesSchema)
 def get_notification_preferences():
     """Which alerts the account also receives as notifications, and when its weekly email lands."""
@@ -150,7 +153,7 @@ def get_notification_preferences():
 
 
 @user_bp.route('/notification-preferences', methods=['PATCH'])
-@jwt_required()
+@session_required
 @user_bp.arguments(NotificationPreferencesSchema)
 @user_bp.response(200, NotificationPreferencesSchema)
 def patch_notification_preferences(changes):
@@ -162,7 +165,7 @@ def patch_notification_preferences(changes):
 
 
 @user_bp.route('/alerts', methods=['GET'])
-@jwt_required()
+@session_required
 @user_bp.response(200, AlertListSchema)
 def list_alerts():
     """The account's active alerts, computed now.
@@ -175,7 +178,7 @@ def list_alerts():
 
 
 @user_bp.route('/alerts/seen', methods=['POST'])
-@jwt_required()
+@session_required
 @user_bp.arguments(AlertsSeenInputSchema)
 @user_bp.response(204)
 def mark_alerts_seen(body):

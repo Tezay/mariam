@@ -6,14 +6,12 @@ from app.extensions import db
 from app.models import AuditLog, Organization, User
 from app.models.passkey import Passkey
 from conftest import auth_headers, make_restaurant, make_user, site_path, supervise
-from tests.auth_support import confirmed_headers
+from tests.auth_support import confirmed_headers, issue_session
 
 
 def _token(app, user_id):
     """Mint a session directly: password login stops at the second factor."""
-    from flask_jwt_extended import create_access_token
-    with app.app_context():
-        return create_access_token(identity=str(user_id))
+    return issue_session(user_id)
 
 
 def _reader(app, email):

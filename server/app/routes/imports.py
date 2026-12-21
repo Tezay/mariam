@@ -3,7 +3,6 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from flask_jwt_extended import get_jwt_identity
 from flask_smorest import Blueprint
 
 from ..extensions import db
@@ -33,7 +32,7 @@ from ..services.csv_import import (
 from ..utils.time import paris_today
 from .helpers import editor_required, get_or_create_dish, normalize_dish_name
 from .menus import mark_published
-from .scope import member_site
+from .scope import get_current_user, member_site
 
 imports_bp = Blueprint(
     'imports', __name__,
@@ -51,7 +50,7 @@ def _open_import(restaurant: Restaurant, kind: str, upload) -> tuple[ImportSessi
     ImportSession.cleanup_expired()
     session = ImportSession(
         id=str(uuid.uuid4()),
-        user_id=int(get_jwt_identity()),
+        user_id=get_current_user().id,
         restaurant_id=restaurant.id,
         kind=kind,
         filename=upload.filename,
@@ -76,7 +75,7 @@ def _import_file(session: ImportSession, columns: list, rows: list, delimiter: s
 
 
 def _session(restaurant: Restaurant, kind: str, import_id: str) -> ImportSession:
-    session = ImportSession.get_valid(import_id, int(get_jwt_identity()), restaurant.id, kind)
+    session = ImportSession.get_valid(import_id, get_current_user().id, restaurant.id, kind)
     if session is None:
         raise Problem(
             404, 'import_not_found', 'Import expiré ou introuvable : envoyez de nouveau le fichier.'

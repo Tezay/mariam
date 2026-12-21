@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { authApi } from '@/lib/api/auth';
-import { dropStoredTokens, hasSession, onSessionEnd } from '@/lib/api/session';
+import { hasSession, onSessionEnd } from '@/lib/api/session';
 import { userApi, type Account } from '@/lib/api/user';
 import { signalAcceptedPasskeys } from '@/lib/passkey-signals';
 import { disableThisDevice } from '@/lib/account-push';
@@ -29,7 +29,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    dropStoredTokens();
     const stop = onSessionEnd(() => setUser(null));
     const initAuth = async () => {
       if (hasSession()) {

@@ -183,7 +183,7 @@ class TestRegistration:
         assert res.get_json()['code'] == 'step_up_required'
         assert Passkey.query.count() == 0
 
-    def test_a_challenge_registers_one_passkey(self, app, client, revocations):
+    def test_a_challenge_registers_one_passkey(self, app, client, single_use):
         uid = make_user(app)
         begin = self._begin(client, uid).get_json()
         self._complete(client, uid, begin, new_authenticator().register(begin['options']))

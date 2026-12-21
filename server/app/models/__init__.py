@@ -36,9 +36,12 @@ from .taxonomy import (
 )
 from .telemetry import PAGE_KINDS, VISITOR_PAGE_KINDS, PageViewRollup, VisitorDailyUnique
 from .user import User
+from .user_session import SignInMethod, UserSession
 
 __all__ = [
     'User',
+    'UserSession',
+    'SignInMethod',
     'SiteMembership',
     'OrgSupervision',
     'Passkey',

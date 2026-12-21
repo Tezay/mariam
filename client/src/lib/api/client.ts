@@ -1,7 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { API_URL } from '../runtime-config';
 import { isConfirmationRequired } from './errors';
-import { csrfToken, endSession, forgetConfirmation, hasSession, signalWrite } from './session';
+import { csrfToken, endSession, forgetConfirmation, signalWrite } from './session';
 
 export const PUBLIC_API_TIMEOUT_MS = 20000;
 
@@ -17,37 +17,20 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = WRITES.has(config.method ?? '') ? csrfToken('access') : null;
+  const token = WRITES.has(config.method ?? '') ? csrfToken() : null;
   if (token) config.headers['X-CSRF-TOKEN'] = token;
   return config;
 });
-
-let renewal: Promise<void> | null = null;
-
-// One renewal answers every request refused meanwhile. Outside `api`: a 401 here
-// would wait for itself.
-function renewSession(): Promise<void> {
-  renewal ??= axios
-    .post(`${API_URL}/auth/refresh`, null, {
-      withCredentials: true,
-      headers: { 'X-CSRF-TOKEN': csrfToken('refresh') ?? '' },
-    })
-    .then(() => forgetConfirmation())
-    .finally(() => {
-      renewal = null;
-    });
-  return renewal;
-}
 
 api.interceptors.response.use(
   (response) => {
     if (WRITES.has(response.config.method ?? '')) signalWrite();
     return response;
   },
-  async (error: AxiosError) => {
-    const request = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+  (error: AxiosError) => {
+    const request = error.config as InternalAxiosRequestConfig;
 
-    // These run before a session exists, so no refresh can cure their 401.
+    // These run before a session exists: their 401 says nothing of one.
     const isAuthEndpoint =
       request.url?.includes('/auth/login') ||
       request.url?.includes('/auth/activate') ||
@@ -63,23 +46,9 @@ api.interceptors.response.use(
     }
 
     if (isConfirmationRequired(error)) forgetConfirmation();
-
-    if (error.response?.status !== 401 || request._retry) {
-      return Promise.reject(error);
-    }
-
-    request._retry = true;
-    const renewed =
-      hasSession() &&
-      (await renewSession().then(
-        () => true,
-        () => false
-      ));
-    if (!renewed) {
-      endSession();
-      return Promise.reject(error);
-    }
-    return api(request);
+    // On a session route, 401 only ever speaks of the session.
+    if (error.response?.status === 401) endSession();
+    return Promise.reject(error);
   }
 );
 

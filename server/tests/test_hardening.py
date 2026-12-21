@@ -7,7 +7,7 @@ from flask_limiter.util import get_qualified_name
 from app import create_app
 from app.extensions import db
 from app.models import Organization, Restaurant, User
-from app.security import ACCESS_COOKIE, REFRESH_COOKIE, limiter
+from app.security import SESSION_COOKIE, limiter
 from conftest import (
     TEST_PASSWORD,
     auth_headers,
@@ -44,7 +44,7 @@ class TestLoginHardening:
 
 
 class TestMfaTokenSingleUse:
-    def test_mfa_token_cannot_be_replayed(self, app, client, revocations):
+    def test_mfa_token_cannot_be_replayed(self, app, client, single_use):
         secret = pyotp.random_base32()
         uid = make_user(None, email='mfa@mariam.app', role='admin')
         user = db.session.get(User, uid)
@@ -60,7 +60,7 @@ class TestMfaTokenSingleUse:
         code = pyotp.TOTP(secret).now()
         first = client.post('/v1/auth/mfa/verify', json={'mfa_token': mfa_token, 'code': code})
         assert first.status_code == 200
-        assert session_tokens(client)['access_token']
+        assert session_tokens(client)['session_token']
 
         # Replaying the same MFA token must be rejected (single-use).
         replay = client.post('/v1/auth/mfa/verify',
@@ -148,31 +148,28 @@ class TestOpenRoutesAreLimited:
 
 
 class TestUnauthorizedSpeaksOfTheSession:
-    # Authenticated by the refresh token: an access token is the wrong credential there.
-    TAKE_THE_REFRESH_TOKEN = {'auth.refresh', 'auth.logout'}
-
     def test_a_signed_in_account_is_never_answered_401(self, app, client):
         make_restaurant(app)
         organization = Organization(name='Org', slug='org')
         db.session.add(organization)
         db.session.commit()
-        supervisor = make_user(
-            app, email='supervisor@mariam.app', role='org_admin', organization_id=organization.id
-        )
-        sessions = {
-            'site admin': session_headers(make_user(app, email='admin@mariam.app')),
-            'editor': session_headers(make_user(app, email='editor@mariam.app', role='editor')),
-            'supervisor': session_headers(supervisor),
+        accounts = {
+            'site admin': make_user(app, email='admin@mariam.app'),
+            'editor': make_user(app, email='editor@mariam.app', role='editor'),
+            'supervisor': make_user(
+                app, email='supervisor@mariam.app', role='org_admin',
+                organization_id=organization.id,
+            ),
         }
 
+        # A session per probe: signing out, played on the way, would end a shared one.
         refused = [
             f'{account}: {method} {rule.rule}'
-            for account, headers in sessions.items()
+            for account, user_id in accounts.items()
             for rule in app.url_map.iter_rules()
-            if rule.endpoint not in self.TAKE_THE_REFRESH_TOKEN
             for method in sorted(rule.methods - {'HEAD', 'OPTIONS'})
             if client.open(
-                probe_path(rule.rule), method=method, json=[], headers=headers
+                probe_path(rule.rule), method=method, json=[], headers=session_headers(user_id)
             ).status_code == 401
         ]
 
@@ -239,8 +236,7 @@ class TestCookieWritesCarryTheirCsrfToken:
             for method in sorted(rule.methods & {'POST', 'PUT', 'PATCH', 'DELETE'})
             if client.open(probe_path(rule.rule), method=method, json=[]).status_code == 401
         ]
-        client.set_cookie(ACCESS_COOKIE, session['access'])
-        client.set_cookie(REFRESH_COOKIE, session['refresh'])
+        client.set_cookie(SESSION_COOKIE, session)
 
         written = [
             f'{method} {path}'

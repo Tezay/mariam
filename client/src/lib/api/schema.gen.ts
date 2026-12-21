@@ -591,7 +591,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["PasskeyAssertion"];
+                    "application/json": components["schemas"]["PasskeyLogin"];
                 };
             };
             responses: {
@@ -943,45 +943,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/auth/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Renew the access token of the session.
-         * @description Authenticated by the refresh token. The new access token is never confirmed:
-         *     only presenting a second factor confirms a session.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["DEFAULT_ERROR"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -991,11 +952,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Sign out.
-         * @description Authenticated by the refresh token, which is revoked with every access token issued
-         *     from it.
-         */
+        /** Sign out, ending the session of this browser. */
         post: {
             parameters: {
                 query?: never;
@@ -1157,8 +1114,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm identity with the password and the TOTP code.
-         * @description Replaces the access cookie with one that opens the routes asking for a
-         *     confirmed session, for ten minutes. A confirmation always attests a second
+         * @description Opens the routes asking for a confirmed session, for ten minutes. A confirmation always attests a second
          *     factor: an account without TOTP confirms through `/step-up/passkey/*`.
          */
         post: {
@@ -7721,14 +7677,24 @@ export interface components {
             mfa_token: string;
             /** @description Current authenticator-app code */
             code: string;
+            /**
+             * @description Keep the session for 30 days of inactivity, a year at most; otherwise it ends with the browser, 12 hours at most
+             * @default false
+             */
+            persistent?: boolean;
         };
-        PasskeyAssertion: {
+        PasskeyLogin: {
             /** @description Returned with the options */
             challenge_token: string;
             /** @description The PublicKeyCredential the browser returned, JSON-encoded */
             credential: {
                 [key: string]: unknown;
             };
+            /**
+             * @description Keep the session for 30 days of inactivity, a year at most; otherwise it ends with the browser, 12 hours at most
+             * @default false
+             */
+            persistent?: boolean;
         };
         ResetLink: {
             /** Format: email */
@@ -7774,6 +7740,14 @@ export interface components {
         Confirmation: {
             /** @description Seconds the session stays confirmed, 0 when it is not */
             confirmed_for: number;
+        };
+        PasskeyAssertion: {
+            /** @description Returned with the options */
+            challenge_token: string;
+            /** @description The PublicKeyCredential the browser returned, JSON-encoded */
+            credential: {
+                [key: string]: unknown;
+            };
         };
         DietaryTag: {
             id: string;

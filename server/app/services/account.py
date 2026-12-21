@@ -8,7 +8,7 @@ from ..models import ActivationLink, Organization, Restaurant, User
 from ..security import get_client_ip
 from ..utils.time import format_date_fr, paris_now
 from ..utils.urls import frontend_base_url
-from . import email_service
+from . import email_service, sessions
 from .email_service import Kind
 from .passkeys import describe_device
 
@@ -29,7 +29,7 @@ def reset_second_factor(user: User, *, totp: bool = True, passkeys: bool = True)
     if totp:
         user.disable_mfa()
     # A session opened with the factor being removed must not survive it.
-    user.revoke_tokens()
+    sessions.end_all(user)
     return removed
 
 

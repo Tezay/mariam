@@ -1,4 +1,3 @@
-from flask_jwt_extended import jwt_required
 from sqlalchemy.exc import IntegrityError
 
 from ...extensions import db
@@ -9,6 +8,7 @@ from ...security import get_client_ip, limiter
 from ...services.access import grant_invitation, holds_invitation_place, site_is_full
 from ..auth._common import invitation_link
 from ..helpers import account_view, get_current_user, member_limit
+from ..session_guard import session_required
 from .blueprint import user_bp
 
 
@@ -18,7 +18,7 @@ def _already_member() -> Problem:
 
 @user_bp.route('/invitations', methods=['POST'])
 @limiter.limit('10 per minute')
-@jwt_required()
+@session_required
 @user_bp.arguments(InvitationAcceptSchema)
 @user_bp.response(201, AccountSchema)
 @user_bp.problem(404, 'link_unknown')
