@@ -9,13 +9,18 @@ export interface StepUpRequest {
   confirmLabel?: string;
   /** A destructive action is put to a session already confirmed too, which only has to agree. */
   tone?: 'default' | 'destructive';
+  /** For a change of second factor: the prompt shows, and asks whether to end the other sessions. */
+  offerToEndOthers?: boolean;
 }
+
+/** False when the user backs out. */
+export type StepUpAnswer = false | { endOthers: boolean };
 
 /**
  * Resolves at once when the session stays confirmed for `forMs` more, otherwise
- * once the user has presented a second factor. False when the user backs out.
+ * once the user has presented a second factor.
  */
-export type ConfirmIdentity = (request: StepUpRequest, forMs?: number) => Promise<boolean>;
+export type ConfirmIdentity = (request: StepUpRequest, forMs?: number) => Promise<StepUpAnswer>;
 
 export const StepUpContext = createContext<ConfirmIdentity | null>(null);
 

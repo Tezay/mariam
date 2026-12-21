@@ -11,7 +11,13 @@ import { AlertTriangle, Fingerprint, Loader2 } from 'lucide-react';
 import { authApi } from '@/lib/api/auth';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { useAuth } from '@/contexts/AuthContext';
-import { StepUpContext, type ConfirmIdentity, type StepUpRequest } from '@/hooks/useStepUp';
+import {
+  StepUpContext,
+  type ConfirmIdentity,
+  type StepUpAnswer,
+  type StepUpRequest,
+} from '@/hooks/useStepUp';
+import { EndOtherDevicesBox } from '@/features/security/EndOtherDevicesBox';
 import {
   Dialog,
   DialogContent,
@@ -34,7 +40,8 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   const [mfaCode, setMfaCode] = useState('');
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState('');
-  const settle = useRef<((confirmed: boolean) => void) | null>(null);
+  const [endOthers, setEndOthers] = useState(false);
+  const settle = useRef<((answer: StepUpAnswer) => void) | null>(null);
 
   const hasPasskey = (user?.passkeys_count ?? 0) > 0;
   const hasTotp = Boolean(user?.mfa_enabled);
@@ -42,7 +49,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   const confirmLabel = request?.confirmLabel ?? 'Continuer';
 
   const finish = (confirmed: boolean) => {
-    settle.current?.(confirmed);
+    settle.current?.(confirmed ? { endOthers } : false);
     settle.current = null;
     setOpen(false);
     setPassword('');
@@ -53,12 +60,15 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
   const confirmIdentity = useCallback<ConfirmIdentity>((next, forMs = 0) => {
     const confirmed = authApi.isConfirmed(forMs);
-    if (confirmed && next.tone !== 'destructive') return Promise.resolve(true);
+    if (confirmed && next.tone !== 'destructive' && !next.offerToEndOthers) {
+      return Promise.resolve({ endOthers: false });
+    }
     return new Promise((resolve) => {
       // A prompt opened over another answers the first as backed out.
       settle.current?.(false);
       settle.current = resolve;
       setRequest(next);
+      setEndOthers(false);
       setAsksFactor(!confirmed);
       setOpen(true);
     });
@@ -111,6 +121,10 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
               <DialogDescription>{request?.description}</DialogDescription>
             )}
           </DialogHeader>
+
+          {request?.offerToEndOthers && (
+            <EndOtherDevicesBox checked={endOthers} onCheckedChange={setEndOthers} />
+          )}
 
           {asksFactor && destructive && (
             <p className="text-sm text-muted-foreground">

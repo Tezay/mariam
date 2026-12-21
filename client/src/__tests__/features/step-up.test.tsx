@@ -41,6 +41,8 @@ const DELETION: StepUpRequest = {
   tone: 'destructive',
 };
 
+const AGREED = { endOthers: false };
+
 beforeEach(() => {
   vi.clearAllMocks();
   account = { mfa_enabled: true, passkeys_count: 0 };
@@ -55,7 +57,7 @@ describe('identity confirmation', () => {
     await userEvent.type(screen.getByLabelText('Code de votre application'), '123456');
     await userEvent.click(screen.getByRole('button', { name: 'Continuer' }));
 
-    await waitFor(() => expect(answered).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(answered).toHaveBeenCalledWith(AGREED));
     expect(stepUpWithPassword).toHaveBeenCalledWith('secret', '123456');
   });
 
@@ -106,7 +108,7 @@ describe('a session already confirmed', () => {
   it('is asked nothing', async () => {
     await open();
 
-    await waitFor(() => expect(answered).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(answered).toHaveBeenCalledWith(AGREED));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -119,7 +121,42 @@ describe('a session already confirmed', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
 
-    await waitFor(() => expect(answered).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(answered).toHaveBeenCalledWith(AGREED));
     expect(stepUpWithPassword).not.toHaveBeenCalled();
+  });
+
+  describe('asked about the other devices', () => {
+    const REMOVAL: StepUpRequest = { ...DELETION, offerToEndOthers: true };
+
+    it('answers whether to end them, unticked by default', async () => {
+      await open(REMOVAL);
+
+      expect(
+        screen.getByRole('checkbox', { name: /Déconnecter mes autres appareils/ })
+      ).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+
+      await waitFor(() => expect(answered).toHaveBeenCalledWith({ endOthers: false }));
+    });
+
+    it('answers yes once ticked', async () => {
+      await open(REMOVAL);
+
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: /Déconnecter mes autres appareils/ })
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+
+      await waitFor(() => expect(answered).toHaveBeenCalledWith({ endOthers: true }));
+    });
+
+    it('shows the prompt even when nothing else would', async () => {
+      await open({ description: 'Pour changer de méthode.', offerToEndOthers: true });
+
+      expect(
+        screen.getByRole('checkbox', { name: /Déconnecter mes autres appareils/ })
+      ).toBeTruthy();
+      expect(answered).not.toHaveBeenCalled();
+    });
   });
 });

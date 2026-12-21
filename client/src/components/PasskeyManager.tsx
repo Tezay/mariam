@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIdentityConfirmed, useStepUp } from '@/hooks/useStepUp';
+import { EndOtherDevicesBox } from '@/features/security/EndOtherDevicesBox';
+import { useEndOtherDevices } from '@/hooks/useEndOtherDevices';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { userApi, type Passkey } from '@/lib/api/user';
 import { passkeyRegistrationError } from '@/lib/passkey-errors';
@@ -37,6 +39,8 @@ export function PasskeyManager() {
   const [isRegistering, setIsRegistering] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deviceName, setDeviceName] = useState('');
+  const [endOthers, setEndOthers] = useState(false);
+  const endOtherDevices = useEndOtherDevices();
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -86,6 +90,7 @@ export function PasskeyManager() {
       setDeviceName('');
       await loadPasskeys();
       await refreshUser();
+      if (endOthers) await endOtherDevices();
 
       setTimeout(() => {
         setDialogOpen(false);
@@ -140,19 +145,21 @@ export function PasskeyManager() {
       return;
     }
 
-    const confirmed = await confirmIdentity({
+    const answer = await confirmIdentity({
       title: `Supprimer « ${passkey.device_name || 'cet appareil'} »`,
       description: 'Cet appareil ne pourra plus servir à vous connecter.',
       confirmLabel: 'Supprimer',
       tone: 'destructive',
+      offerToEndOthers: true,
     });
-    if (!confirmed) return;
+    if (!answer) return;
 
     try {
       await userApi.deletePasskey(passkey.id);
       setPasskeys((prev) => prev.filter((p) => p.id !== passkey.id));
       void signalAcceptedPasskeys();
       await refreshUser();
+      if (answer.endOthers) await endOtherDevices();
     } catch (err: unknown) {
       setDeleteError(getApiErrorMessage(err, 'Erreur lors de la suppression'));
     }
@@ -281,6 +288,7 @@ export function PasskeyManager() {
           setDialogOpen(open);
           setMessage(null);
           setDeviceName('');
+          setEndOthers(false);
         }}
       >
         <DialogTrigger asChild>
@@ -328,6 +336,8 @@ export function PasskeyManager() {
                 maxLength={100}
               />
             </div>
+
+            <EndOtherDevicesBox checked={endOthers} onCheckedChange={setEndOthers} />
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>

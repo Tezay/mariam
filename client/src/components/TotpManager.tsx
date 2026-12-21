@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStepUp } from '@/hooks/useStepUp';
+import { EndOtherDevicesBox } from '@/features/security/EndOtherDevicesBox';
+import { useEndOtherDevices } from '@/hooks/useEndOtherDevices';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { userApi } from '@/lib/api/user';
 import { notify } from '@/lib/toast';
@@ -29,6 +31,8 @@ export function TotpManager() {
   const [enrolmentToken, setEnrolmentToken] = useState('');
   const [setupStep, setSetupStep] = useState<'qr' | 'verify'>('qr');
   const [code, setCode] = useState('');
+  const [endOthers, setEndOthers] = useState(false);
+  const endOtherDevices = useEndOtherDevices();
 
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -74,6 +78,7 @@ export function TotpManager() {
     setSecret('');
     setEnrolmentToken('');
     setSetupStep('qr');
+    setEndOthers(false);
   };
 
   const handleSetupConfirm = async (e: React.FormEvent) => {
@@ -85,6 +90,7 @@ export function TotpManager() {
     try {
       await userApi.putTotp(enrolmentToken, code);
       await refreshUser();
+      if (endOthers) await endOtherDevices();
       setMessage({
         type: 'success',
         text: isReplacing
@@ -100,19 +106,21 @@ export function TotpManager() {
   };
 
   const handleDisable = async () => {
-    const confirmed = await confirmIdentity({
+    const answer = await confirmIdentity({
       title: "Désactiver l'authentification par code",
       description:
         'Vous ne saisirez plus de code à la connexion par mot de passe. Votre passkey reste active.',
       confirmLabel: 'Désactiver',
       tone: 'destructive',
+      offerToEndOthers: true,
     });
-    if (!confirmed) return;
+    if (!answer) return;
 
     try {
       await userApi.deleteTotp();
       await refreshUser();
       notify.success('Authentification par code désactivée');
+      if (answer.endOthers) await endOtherDevices();
     } catch (err) {
       notify.error(getApiErrorMessage(err, 'La désactivation a échoué'));
     }
@@ -281,6 +289,7 @@ export function TotpManager() {
                       Entrez le code affiché dans votre application.
                     </p>
                   </div>
+                  <EndOtherDevicesBox checked={endOthers} onCheckedChange={setEndOthers} />
                   <div className="flex justify-between gap-2 pt-1">
                     <Button type="button" variant="ghost" onClick={() => setSetupStep('qr')}>
                       ← Retour

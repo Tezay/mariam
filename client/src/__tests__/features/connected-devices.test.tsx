@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { StepUpAnswer } from '@/hooks/useStepUp';
 import type { ConnectedDevice } from '@/lib/api/user';
 
 const logout = vi.fn();
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ logout }) }));
-const confirmIdentity = vi.fn<() => Promise<boolean>>();
+const confirmIdentity = vi.fn<() => Promise<StepUpAnswer>>();
 vi.mock('@/hooks/useStepUp', () => ({ useStepUp: () => confirmIdentity }));
 const listSessions = vi.fn<() => Promise<ConnectedDevice[]>>();
 const endSession = vi.fn<(id: string) => Promise<void>>();
@@ -38,7 +39,7 @@ beforeEach(() => {
 
 describe('connected devices', () => {
   it('signs another device out once the identity is confirmed', async () => {
-    confirmIdentity.mockResolvedValue(true);
+    confirmIdentity.mockResolvedValue({ endOthers: false });
     render(<ConnectedDevices />);
     await screen.findByText('iPhone · Safari');
 
@@ -71,7 +72,7 @@ describe('connected devices', () => {
   });
 
   it('signs every other device out at once', async () => {
-    confirmIdentity.mockResolvedValue(true);
+    confirmIdentity.mockResolvedValue({ endOthers: false });
     render(<ConnectedDevices />);
 
     fireEvent.click(

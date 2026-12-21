@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStepUp } from '@/hooks/useStepUp';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import { onWrite } from '@/lib/api/session';
 import { userApi, type ConnectedDevice } from '@/lib/api/user';
 import { notify } from '@/lib/toast';
 
@@ -26,10 +27,14 @@ export function ConnectedDevices() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    userApi
-      .listSessions()
-      .then(setDevices)
-      .catch(() => setDevices([]));
+    const load = () =>
+      userApi
+        .listSessions()
+        .then(setDevices)
+        .catch(() => setDevices([]));
+    load();
+    // Signing devices out from another card of the page, after a change of second factor.
+    return onWrite(load);
   }, []);
 
   if (devices === null) return null;
