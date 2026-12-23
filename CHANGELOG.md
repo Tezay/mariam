@@ -15,16 +15,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Browser errors in Sentry point at the original source line and name the release**; where it is on, the privacy pages say what a report holds.
-
 - **« Accessibilité » in the footer of the public pages** links the operator's statement, from `ACCESSIBILITY_URL`.
 - **`/.well-known/security.txt`** tells where to report a vulnerability, from `SUPPORT_EMAIL`.
 
 ### Changed
 
 - **Dependencies updated**: React 19, React Router 8, marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, TipTap 3.35, Radix UI, SimpleWebAuthn 14, Lucide 1, Framer Motion 15 and the Sentry SDKs.
+- **A release rolled back starts on the newer database**, whose schema it can read, instead of refusing to start.
+
+### Removed
+
+- **`MARIAM_DB_RESET`, `MARIAM_MIGRATION_AUTOSTAMP` and `RESET_PASSWORD_EMAIL`**: no setting can wipe the database any more, and `flask user reset-password` gives the link.
 
 ### Fixed
 
+- **« Autour de moi » finds the visitor**: a security header kept the position from our own pages.
 - **The dashboard no longer shows the sign-in page when the server fails to answer**: it says so and offers to try again.
 
 ## [0.24.0] - 2026-12-21

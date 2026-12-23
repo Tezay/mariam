@@ -247,7 +247,7 @@ test('a page is the loading shell, with the security headers', async () => {
   assert.equal(page.headers['x-frame-options'], 'SAMEORIGIN');
   assert.match(page.headers['strict-transport-security'], /max-age=31536000/);
   assert.ok(page.headers['referrer-policy']);
-  assert.ok(page.headers['permissions-policy']);
+  assert.match(page.headers['permissions-policy'], /geolocation=\(self\)/);
   assert.equal(page.headers['x-powered-by'], undefined);
 });
 

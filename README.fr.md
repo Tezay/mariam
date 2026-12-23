@@ -30,7 +30,7 @@ deux rôles, avec un périmètre résolu par le rôle.
 - Catalogue de plats avec images, labels alimentaires, certifications et statistiques d'usage
 - Import et export CSV, aller-retour fidèle
 - Publication en un clic, par jour ou par semaine
-- Événements, fermetures exceptionnelles et mot du chef
+- Actualités, fermetures exceptionnelles et mot du chef
 - Alertes en temps réel, résumé hebdomadaire par e-mail, préférences par utilisateur
 
 **Pour les étudiants**

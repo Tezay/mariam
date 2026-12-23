@@ -59,7 +59,7 @@ Conventional Commits, `type(scope): short description`.
 
 ```
 feat(menu): add weekly menu PDF export
-fix(auth): correct refresh token timeout
+fix(auth): correct the session timeout
 chore(deps): update Flask to 3.1.3
 ```
 

@@ -15,7 +15,7 @@ Restaurants use the hosted service. Running your own instance is for non-commerc
 | Document | Contents |
 |---|---|
 | [INSTALL.md](INSTALL.md) | Production installation and configuration |
-| [OPERATIONS.md](OPERATIONS.md) | Deployment, backups, monitoring, provisioning, the TV display |
+| [OPERATIONS.md](OPERATIONS.md) | Administration, releases, settings, backups, monitoring, incidents |
 
 ## Contribute
 

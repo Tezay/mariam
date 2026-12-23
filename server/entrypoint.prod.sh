@@ -25,13 +25,6 @@ echo "Database connection established"
 echo "Applying database migrations..."
 python -m app.scripts.run_migrations
 
-if [ -n "$RESET_PASSWORD_EMAIL" ]; then
-    echo "Password reset requested for: $RESET_PASSWORD_EMAIL"
-    # Non-fatal under `set -e`: a typo in the variable must not stop the boot.
-    flask user reset-password "$RESET_PASSWORD_EMAIL" \
-        || echo "No reset link issued, see the error above"
-fi
-
 echo "Starting Gunicorn server..."
 exec gunicorn \
   --worker-class gthread \

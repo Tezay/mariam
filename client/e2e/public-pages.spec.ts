@@ -153,3 +153,14 @@ test.describe('under a dark system theme', () => {
     await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
   });
 });
+
+test('« Autour de moi » finds the visitor and gives the distances', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 48.85, longitude: 2.35 });
+  await proxyApi(page);
+  await page.goto(at('/demo'));
+
+  await page.getByRole('button', { name: 'Autour de moi' }).click();
+
+  await expect(page.getByText(/\d\skm/).first()).toBeVisible();
+});
