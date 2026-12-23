@@ -1,9 +1,14 @@
 const SAFFRON = '#F5A524';
 const COLORS = ['#093EAA', '#4F6BDB', '#6FA8E8', SAFFRON];
 
-type Burst = 'confetti' | 'hearts' | 'stars';
+const BURSTS = {
+  confetti: { particleCount: 36, spread: 70, startVelocity: 24 },
+  hearts: { particleCount: 36, spread: 70, startVelocity: 24, scalar: 1.6 },
+  stars: { particleCount: 90, spread: 100, startVelocity: 38 },
+  celebration: { particleCount: 90, spread: 70, startVelocity: 38 },
+};
 
-export function burst(origin: HTMLElement | null, kind: Burst = 'confetti') {
+export function burst(origin: HTMLElement | null, kind: keyof typeof BURSTS = 'confetti') {
   const rect = origin?.getBoundingClientRect();
   import('canvas-confetti')
     .then(({ default: confetti }) => {
@@ -19,11 +24,10 @@ export function burst(origin: HTMLElement | null, kind: Burst = 'confetti') {
           : kind === 'stars'
             ? (['star'] as const)
             : undefined;
-      confetti({
-        particleCount: kind === 'stars' ? 90 : 36,
-        spread: kind === 'stars' ? 100 : 70,
-        startVelocity: kind === 'stars' ? 38 : 24,
-        scalar: kind === 'hearts' ? 1.6 : 1,
+      // The library's worker comes from a blob: URL, which the Content-Security-Policy refuses.
+      const fire = confetti.create(undefined, { resize: true, useWorker: false });
+      fire({
+        ...BURSTS[kind],
         ticks: 140,
         origin: at,
         colors: kind === 'hearts' ? [SAFFRON, '#D97A5A'] : COLORS,

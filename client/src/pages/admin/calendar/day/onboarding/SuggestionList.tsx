@@ -22,7 +22,7 @@ export function SuggestionList({ dishes, color, onSelect }: SuggestionListProps)
             <img src={dish.image_url} alt="" className="h-6 w-6 shrink-0 rounded-lg object-cover" />
           ) : (
             <span
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[0.625rem] font-bold"
               style={{ backgroundColor: `${color.bg}22`, color: color.sectionLabel }}
             >
               {dish.name.charAt(0).toUpperCase()}

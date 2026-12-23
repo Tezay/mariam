@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependencies updated**: React 19, React Router 8, marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, TipTap 3.35, Radix UI, SimpleWebAuthn 14, Lucide 1, Framer Motion 15 and the Sentry SDKs.
 - **The public API names its fields for good**: `pmr_access`, `?pmr=` and `pmr_count` become `wheelchair_access`, `?wheelchair_access=` and `wheelchair_access_count`, `logo_filename` becomes the full `logo_url`, and `vote_disabled` becomes `voting_disabled`.
 - **The compatibility promise covers the public reads**; the other routes serve the dashboard and may change with any release.
+- **Phones show everything a little larger**, dish photos sit inside their coloured box, and a dish name takes two lines before it is cut.
 - **A release rolled back starts on the newer database**, whose schema it can read, instead of refusing to start.
 
 ### Removed
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **iPhones no longer zoom into a field** when it is touched.
 - **« Autour de moi » finds the visitor**: a security header kept the position from our own pages.
 - **The dashboard no longer shows the sign-in page when the server fails to answer**: it says so and offers to try again.
 

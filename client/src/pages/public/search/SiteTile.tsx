@@ -29,12 +29,12 @@ export function SiteTile({ site, showOrg }: { site: SiteResult; showOrg: boolean
         )}
         <span className="flex flex-1 flex-col gap-1 p-3.5">
           {showOrg && (
-            <span className="text-[11px] font-semibold text-site-subtle">{site.org.name}</span>
+            <span className="text-[0.6875rem] font-semibold text-site-subtle">{site.org.name}</span>
           )}
           <span className="font-bold leading-snug">{site.name}</span>
           <StatusLine site={site} />
           {site.menu_today.length > 0 && (
-            <span className="mt-1 line-clamp-2 text-[13px] text-site-subtle">
+            <span className="mt-1 line-clamp-2 text-[0.8125rem] text-site-subtle">
               <span className="font-semibold text-site-text">Au menu&nbsp;: </span>
               {site.menu_today.join(', ')}
             </span>

@@ -107,7 +107,7 @@ export function TagsTab({ state }: { state: SettingsState }) {
                         <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                           {cert.guarantee}
                         </p>
-                        <p className="mt-0.5 break-words text-[11px] text-muted-foreground/70">
+                        <p className="mt-0.5 break-words text-[0.6875rem] text-muted-foreground/70">
                           {cert.issuer}
                         </p>
                       </div>

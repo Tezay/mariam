@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { PartyPopper } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
+import { burst } from '@/lib/celebrate';
 import type { UseOnboardingStateReturn } from '../useOnboardingState';
 
 export function CelebrationStep({
@@ -14,24 +15,8 @@ export function CelebrationStep({
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (reducedMotion) return;
-    let cancelled = false;
-    import('canvas-confetti')
-      .then(({ default: confetti }) => {
-        if (cancelled) return;
-        confetti({
-          particleCount: 90,
-          spread: 70,
-          startVelocity: 38,
-          origin: { y: 0.7 },
-          disableForReducedMotion: true,
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [reducedMotion]);
+    burst(null, 'celebration');
+  }, []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">

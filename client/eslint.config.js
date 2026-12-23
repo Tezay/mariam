@@ -19,6 +19,12 @@ const handDrawnSpinner = {
     'Use Spinner (@/components/ui/spinner), or PageLoader for a whole page: the app has a single loading indicator.',
 };
 
+// Every size of text follows the root's: a phone's, and the reader's own setting.
+const pixelText = [
+  'Literal[value=/text-\\[[0-9.]+px\\]/]',
+  'TemplateElement[value.raw=/text-\\[[0-9.]+px\\]/]',
+].map((selector) => ({ selector, message: 'Write a text size in rem, as in text-[0.625rem].' }));
+
 export default defineConfig(
   { ignores: ['build', '.react-router', 'src/lib/api/schema.gen.ts'] },
   {
@@ -67,7 +73,7 @@ export default defineConfig(
           ],
         },
       ],
-      'no-restricted-syntax': ['error', viewerClock, handDrawnSpinner],
+      'no-restricted-syntax': ['error', viewerClock, handDrawnSpinner, ...pixelText],
     },
   },
   {
@@ -83,6 +89,6 @@ export default defineConfig(
   {
     // The TV display keeps its own, larger indicator.
     files: ['src/pages/public/tv/**'],
-    rules: { 'no-restricted-syntax': ['error', viewerClock] },
+    rules: { 'no-restricted-syntax': ['error', viewerClock, ...pixelText] },
   }
 );

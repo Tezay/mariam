@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import type { DisplayCategory, MenuItemData } from '../menu-types';
 import { ItemCard } from './ItemCard';
 import { menuColors } from './menu-colors';
-import { burst } from './celebrate';
+import { burst } from '@/lib/celebrate';
 import { Ember, StreakSummary } from './VoteStreak';
 import { RatingStep, VOTE_CARD } from './RatingStep';
 import { voteCopy } from './vote-copy';
@@ -322,7 +322,6 @@ function DishStep({
                     }
                     categoryColor={color}
                     isHighlighted
-                    imagePosition="left"
                     selected={picked.includes(dish.id)}
                     onTap={() => {}}
                   />

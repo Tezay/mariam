@@ -110,7 +110,7 @@ export function SitePage({
     .slice(0, CLOSURES_SHOWN);
 
   return (
-    <div className="public-page min-h-screen text-sm leading-normal lg:text-[15px]">
+    <div className="public-page min-h-screen text-sm leading-normal lg:text-[0.9375rem]">
       <div className="h-1 bg-site-brand-solid" />
       <SiteHeader
         organization={organization}

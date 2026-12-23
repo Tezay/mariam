@@ -53,7 +53,7 @@ function usePageTitle(pageTitles: PageTitleMap, fallback: string): string {
 }
 
 // A finger needs taller rows than a pointer.
-const MENU_ITEM = 'gap-2.5 py-2.5 text-[15px] sidebar:gap-2 sidebar:py-1.5 sidebar:text-sm';
+const MENU_ITEM = 'gap-2.5 py-2.5 text-[0.9375rem] sidebar:gap-2 sidebar:py-1.5 sidebar:text-sm';
 
 export function Topbar({
   pageTitles,

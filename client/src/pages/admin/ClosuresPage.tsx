@@ -515,7 +515,7 @@ export function ClosuresPage() {
                   type="date"
                   value={form.start_date}
                   onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
                 />
               </div>
               {!form.isSingleDay && (
@@ -526,7 +526,7 @@ export function ClosuresPage() {
                     value={form.end_date}
                     min={form.start_date}
                     onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
                   />
                 </div>
               )}
@@ -542,7 +542,7 @@ export function ClosuresPage() {
                 placeholder="Vacances scolaires, Jour férié, Travaux…"
                 value={form.reason}
                 onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
               />
               <p className="mt-1 text-right text-xs text-muted-foreground">
                 {form.reason.length}/100
@@ -558,7 +558,7 @@ export function ClosuresPage() {
                 placeholder="Informations complémentaires…"
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                className="w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className="w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
               />
             </div>
 

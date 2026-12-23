@@ -65,7 +65,7 @@ export function CapacityCard({ capacity }: { capacity: number }) {
             key={choice.value}
             value={choice.value}
             className={cn(
-              'h-auto flex-col gap-1.5 text-balance rounded-xl border-2 border-border bg-card px-2 py-3 text-sm font-semibold leading-tight text-muted-foreground hover:bg-muted data-[state=on]:font-bold [&_svg]:h-7 [&_svg]:w-12',
+              'h-auto flex-col gap-1.5 text-balance rounded-xl border-2 border-border bg-card px-0.5 py-3 text-sm font-semibold leading-tight tracking-tight text-muted-foreground hover:bg-muted data-[state=on]:font-bold sm:tracking-normal [&_svg]:h-7 [&_svg]:w-12',
               choice.on
             )}
           >

@@ -234,7 +234,7 @@ export function CatalogueImportDialog({
                         onChange={(e) =>
                           setCategoryMap((prev) => ({ ...prev, [path]: e.target.value }))
                         }
-                        className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="w-full rounded-xl border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
                       >
                         <option value={CREATE}>Créer cette catégorie</option>
                         {categoryOptions.map((opt) => (
@@ -261,7 +261,7 @@ export function CatalogueImportDialog({
                   onChange={(e) =>
                     setCategoryId(e.target.value ? parseInt(e.target.value, 10) : '')
                   }
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
                 >
                   <option value="">Choisir une catégorie…</option>
                   {categoryOptions.map((opt) => (
@@ -282,7 +282,7 @@ export function CatalogueImportDialog({
                 <select
                   value={nameColumn}
                   onChange={(e) => setNameColumn(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
                 >
                   {uploadData.columns.map((col) => (
                     <option key={col} value={col}>
@@ -390,7 +390,7 @@ export function CatalogueImportDialog({
                               return (
                                 <span
                                   key={id}
-                                  className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px]"
+                                  className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[0.6875rem]"
                                   style={{ color: t.color }}
                                   title={t.label}
                                 >
@@ -405,7 +405,7 @@ export function CatalogueImportDialog({
                               return (
                                 <span
                                   key={id}
-                                  className="inline-flex items-center gap-0.5 rounded-full border border-amber-100 bg-amber-50 px-1.5 py-0.5 text-[11px]"
+                                  className="inline-flex items-center gap-0.5 rounded-full border border-amber-100 bg-amber-50 px-1.5 py-0.5 text-[0.6875rem]"
                                   title={c.name}
                                 >
                                   <img
@@ -420,7 +420,7 @@ export function CatalogueImportDialog({
                         )}
                       </div>
                       {dish.is_duplicate && (
-                        <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[0.625rem] text-muted-foreground">
                           Doublon
                         </span>
                       )}

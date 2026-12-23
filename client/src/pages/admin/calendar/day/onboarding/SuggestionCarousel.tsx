@@ -40,13 +40,13 @@ function DishChip({
       aria-hidden={ariaHidden}
       tabIndex={ariaHidden ? -1 : undefined}
       onClick={(e) => onSelect(dish, e.currentTarget)}
-      className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-card py-2 pl-2 pr-3 text-[15px] font-medium text-foreground transition-transform active:scale-[0.97]"
+      className="flex shrink-0 items-center gap-2 rounded-xl border border-border bg-card py-2 pl-2 pr-3 text-[0.9375rem] font-medium text-foreground transition-transform active:scale-[0.97]"
     >
       {dish.image_url ? (
         <img src={dish.image_url} alt="" className="h-7 w-7 shrink-0 rounded-lg object-cover" />
       ) : (
         <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[0.6875rem] font-bold"
           style={{ backgroundColor: `${color.bg}22`, color: color.sectionLabel }}
         >
           {dish.name.charAt(0).toUpperCase()}

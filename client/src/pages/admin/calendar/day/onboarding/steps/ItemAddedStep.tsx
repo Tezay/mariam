@@ -68,7 +68,7 @@ export function ItemAddedStep({ state }: { state: UseOnboardingStateReturn }) {
         <Button
           variant="outline"
           onClick={state.addAnother}
-          className="h-14 flex-1 gap-1.5 rounded-xl text-[15px] sm:h-10 sm:flex-none sm:text-sm"
+          className="h-14 flex-1 gap-1.5 rounded-xl text-[0.9375rem] sm:h-10 sm:flex-none sm:text-sm"
         >
           <Plus className="h-4 w-4" />
           Ajouter un autre plat
@@ -76,7 +76,7 @@ export function ItemAddedStep({ state }: { state: UseOnboardingStateReturn }) {
         <div className="hidden flex-1 sm:block" />
         <Button
           onClick={state.finishCategory}
-          className="h-14 flex-1 gap-1.5 rounded-xl text-[15px] sm:h-10 sm:flex-none sm:text-sm"
+          className="h-14 flex-1 gap-1.5 rounded-xl text-[0.9375rem] sm:h-10 sm:flex-none sm:text-sm"
         >
           {isLastGroup ? 'Terminer les catégories' : 'Catégorie suivante'}
           <ChevronRight className="h-4 w-4" />

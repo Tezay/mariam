@@ -53,7 +53,7 @@ export function SearchField({ state, large = false }: { state: SearchState; larg
       {position.status === 'unavailable' && (
         <p
           role="status"
-          className="rounded-xl bg-site-danger-soft px-3 py-2 text-[13px] font-semibold text-site-danger"
+          className="rounded-xl bg-site-danger-soft px-3 py-2 text-[0.8125rem] font-semibold text-site-danger"
         >
           Position indisponible&nbsp;: autorisez-la dans votre navigateur, ou cherchez une ville.
         </p>

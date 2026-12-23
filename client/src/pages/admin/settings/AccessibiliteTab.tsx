@@ -21,7 +21,7 @@ export function AccessibiliteTab({ state }: { state: SettingsState }) {
             <Accessibility className="h-4 w-4" />
             Accessibilité PMR
           </Label>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {([null, true, false] as const).map((val) => (
               <label key={String(val)} className="flex cursor-pointer items-center gap-1.5 text-sm">
                 <input

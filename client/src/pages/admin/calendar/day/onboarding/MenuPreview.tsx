@@ -75,7 +75,7 @@ export function MenuPreview({ groups, editor }: MenuPreviewProps) {
           <div className="mb-1.5 flex items-center gap-2">
             <span className="h-px flex-1" style={{ backgroundColor: color.sectionBorder }} />
             <h3
-              className="truncate text-[10px] font-bold uppercase tracking-widest"
+              className="truncate text-[0.625rem] font-bold uppercase tracking-widest"
               style={{ color: color.sectionLabel }}
             >
               {group.parentLabel

@@ -180,7 +180,7 @@ export function DayImportCsv({
                           )
                         );
                       }}
-                      className="flex-1 rounded-xl border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="flex-1 rounded-xl border border-border bg-background px-2 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
                     >
                       <option value="ignore">Ignorer</option>
                       {topCategories.map((cat) => (
@@ -216,7 +216,7 @@ export function DayImportCsv({
                       {DAY_LABEL.format(new Date(`${m.date}T12:00:00`))}
                     </p>
                     {m.has_duplicate && (
-                      <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+                      <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[0.625rem] text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
                         Remplace
                       </span>
                     )}

@@ -46,7 +46,10 @@ export function DayNav({
           >
             <span className="text-sm font-bold leading-tight lg:hidden">{label.name}</span>
             <span
-              className={cn('text-[11px] font-medium lg:hidden', !active && 'text-site-subtle')}
+              className={cn(
+                'text-[0.6875rem] font-medium lg:hidden',
+                !active && 'text-site-subtle'
+              )}
             >
               {label.date}
             </span>

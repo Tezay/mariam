@@ -199,7 +199,7 @@ export function HorairesTab({ state }: { state: SettingsState }) {
             id="menu-reminder-hour"
             value={menuReminderHour}
             onChange={(e) => setMenuReminderHour(Number(e.target.value))}
-            className="h-9 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className="h-9 rounded-lg border border-border bg-background px-3 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
           >
             {REMINDER_HOURS.map((hour) => (
               <option key={hour} value={hour}>

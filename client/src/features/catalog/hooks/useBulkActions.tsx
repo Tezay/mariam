@@ -210,7 +210,7 @@ export function useBulkActions({
             value={target}
             onChange={(event) => setTarget(event.target.value ? Number(event.target.value) : '')}
             aria-label="Catégorie de destination"
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-base text-foreground md:text-sm"
           >
             <option value="">Choisir une catégorie</option>
             {leaves.map((category) => (

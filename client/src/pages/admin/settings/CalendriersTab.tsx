@@ -151,7 +151,7 @@ export function CalendriersTab({ state }: { state: SettingsState }) {
                 setFeriesYear(parseInt(e.target.value));
                 setFeries(null);
               }}
-              className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              className="rounded-xl border border-border bg-background px-3 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
             >
               {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
                 <option key={y} value={y}>
@@ -235,7 +235,7 @@ export function CalendriersTab({ state }: { state: SettingsState }) {
                 setVacances(null);
               }}
               disabled={!settings.show_school_vacations}
-              className="rounded-xl border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40"
+              className="rounded-xl border border-border bg-background px-2 py-1 text-base focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40 md:text-sm"
             >
               <option value="A">Zone A</option>
               <option value="B">Zone B</option>
@@ -260,7 +260,7 @@ export function CalendriersTab({ state }: { state: SettingsState }) {
                 setVacanceYear(parseInt(e.target.value));
                 setVacances(null);
               }}
-              className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              className="rounded-xl border border-border bg-background px-3 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
             >
               {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
                 <option key={y} value={y}>

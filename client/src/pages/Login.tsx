@@ -209,10 +209,10 @@ export function Login() {
   );
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-3 sm:py-4">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-2 sm:py-4">
       <div className="w-full max-w-md space-y-3 sm:space-y-5">
         <div className="flex flex-col items-center text-center">
-          <Logo className="h-12 w-auto sm:h-16" />
+          <Logo className="h-11 w-auto sm:h-16" />
           <p className="mt-2 text-sm text-muted-foreground">Plateforme de gestion des menus</p>
         </div>
 

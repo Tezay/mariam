@@ -15,7 +15,7 @@ export function ChefNoteStep({ state }: { state: UseOnboardingStateReturn }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          <p className="text-[0.625rem] font-bold uppercase tracking-widest text-muted-foreground">
             Dernière touche
           </p>
           <h2 className="mt-0.5 text-lg font-semibold text-foreground">Un mot du chef ?</h2>
@@ -30,9 +30,9 @@ export function ChefNoteStep({ state }: { state: UseOnboardingStateReturn }) {
             onChange={(e) => editor.setChefNote(e.target.value.slice(0, NOTE_MAX))}
             placeholder="Ex. : Aujourd'hui, un plat mijoté comme à la maison…"
             rows={3}
-            className="w-full resize-none rounded-xl border border-input bg-background p-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-primary/40"
+            className="w-full resize-none rounded-xl border border-input bg-background p-3 text-base outline-none transition-shadow focus:ring-2 focus:ring-primary/40 md:text-sm"
           />
-          <p className="mt-0.5 text-right text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-right text-[0.6875rem] text-muted-foreground">
             {editor.chefNote.length}/{NOTE_MAX}
           </p>
         </div>

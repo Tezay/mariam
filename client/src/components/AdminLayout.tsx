@@ -98,7 +98,7 @@ export function AdminLayout() {
     missing > 0 ? (
       <span
         title={`${missing} ${missing > 1 ? 'jours' : 'jour'} sans menu publié`}
-        className="flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-amber-100 px-1 text-[11px] font-semibold leading-none text-amber-800 dark:bg-amber-400 dark:text-amber-950"
+        className="flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-amber-100 px-1 text-[0.6875rem] font-semibold leading-none text-amber-800 dark:bg-amber-400 dark:text-amber-950"
       >
         {missing}
       </span>

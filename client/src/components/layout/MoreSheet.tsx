@@ -7,7 +7,7 @@ import { PlaceSwitcher } from './PlaceSwitcher';
 import type { SidebarNavItem } from './Sidebar';
 
 const ROW =
-  'flex items-center gap-3.5 rounded-lg px-2 py-3 text-[15px] text-foreground transition-colors';
+  'flex items-center gap-3.5 rounded-lg px-2 py-3 text-[0.9375rem] text-foreground transition-colors';
 
 function rowClass(isActive: boolean) {
   return cn(ROW, isActive ? 'bg-muted font-semibold' : 'hover:bg-muted');

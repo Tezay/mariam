@@ -1,7 +1,7 @@
 import { formatShare, type QualityView } from './quality-view';
 
 const CARD = 'flex flex-col rounded-[20px] border border-site-line bg-site-surface p-4 lg:p-5';
-const FOOTNOTE = 'text-[13px] text-site-subtle';
+const FOOTNOTE = 'text-[0.8125rem] text-site-subtle';
 
 function Purchases({ declaration }: { declaration: NonNullable<QualityView['declaration']> }) {
   return (
@@ -11,13 +11,13 @@ function Purchases({ declaration }: { declaration: NonNullable<QualityView['decl
       </h3>
       <div className="grid grid-cols-2 gap-3">
         <p className="flex flex-col gap-0.5 rounded-2xl bg-site-brand-soft p-4">
-          <span className="text-[28px] font-bold leading-tight text-site-brand lg:text-[30px]">
+          <span className="text-[1.75rem] font-bold leading-tight text-site-brand lg:text-[1.875rem]">
             {formatShare(declaration.sustainable_share)}
           </span>
           <span className="text-sm font-medium">de produits durables et de qualité</span>
         </p>
         <p className="flex flex-col gap-0.5 rounded-2xl bg-site-ok-soft p-4">
-          <span className="text-[28px] font-bold leading-tight text-site-ok lg:text-[30px]">
+          <span className="text-[1.75rem] font-bold leading-tight text-site-ok lg:text-[1.875rem]">
             {formatShare(declaration.organic_share)}
           </span>
           <span className="text-sm font-medium">dont produits bio</span>

@@ -37,7 +37,7 @@ export function PrivacyPage({
         </Link>
 
         <h1 className="text-xl font-semibold tracking-tight">Confidentialité</h1>
-        <p className="mt-3 text-[15px] leading-relaxed">
+        <p className="mt-3 text-[0.9375rem] leading-relaxed">
           Vous consultez le menu sans compte, sans cookie et sans être suivi. Nous comptons les
           visites de façon anonyme. Si vous notez un menu, nous gardons la note, pas votre identité.
           Rien n’est vendu, rien ne sert à la publicité.

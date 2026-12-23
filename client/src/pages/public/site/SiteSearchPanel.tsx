@@ -17,7 +17,7 @@ import { useSiteSearch } from '../search/use-site-search';
 const SHOWN = 8;
 const TYPING_PAUSE_MS = 300;
 const CHIP =
-  'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-site-brand';
+  'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-site-brand';
 const IDLE = 'border-site-line bg-site-surface hover:border-site-brand';
 const ACTIVE = 'border-site-brand-solid bg-site-brand-soft text-site-brand';
 
@@ -40,7 +40,7 @@ function SiteList({
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-[15px] font-bold">{title}</h2>
+      <h2 className="text-[0.9375rem] font-bold">{title}</h2>
       <ul className="flex flex-col gap-2">
         {sites.map((site) => (
           <li key={siteKey(site)}>
@@ -136,7 +136,7 @@ export function SiteSearchPanel({ open, onOpenChange, org }: SiteSearchPanelProp
             </button>
           </div>
           {position.status === 'unavailable' && (
-            <p role="status" className="text-[13px] font-semibold text-site-danger">
+            <p role="status" className="text-[0.8125rem] font-semibold text-site-danger">
               Position indisponible&nbsp;: autorisez-la dans votre navigateur, ou cherchez une
               ville.
             </p>

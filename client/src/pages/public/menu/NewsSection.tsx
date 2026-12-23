@@ -109,7 +109,7 @@ export function TodayEvent({ item, today }: { item: News; today: string }) {
         style={{ borderLeft: `4px solid ${item.color || '#F5A524'}` }}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
-          <span className="w-fit rounded-full bg-[#F5A524] px-2 py-0.5 text-[11px] font-bold text-[#4A2E00]">
+          <span className="w-fit rounded-full bg-[#F5A524] px-2 py-0.5 text-[0.6875rem] font-bold text-[#4A2E00]">
             Aujourd'hui
           </span>
           <span className="text-base font-bold leading-snug">{item.title}</span>
@@ -150,13 +150,13 @@ function NewsCard({ item, today }: { item: SourcedNews; today: string }) {
           />
         )}
         <span className="flex flex-col gap-1.5 p-3.5 lg:p-4">
-          <span className="text-xs text-site-subtle lg:text-[13px]">
+          <span className="text-xs text-site-subtle lg:text-[0.8125rem]">
             {item.site && <span className="font-semibold">{item.site.name} · </span>}
             {newsLabel(item, today)}
           </span>
-          <span className="text-[15px] font-bold leading-snug lg:text-base">{item.title}</span>
+          <span className="text-[0.9375rem] font-bold leading-snug lg:text-base">{item.title}</span>
           {item.summary && (
-            <span className="text-[13px] text-site-subtle lg:text-sm">{item.summary}</span>
+            <span className="text-[0.8125rem] text-site-subtle lg:text-sm">{item.summary}</span>
           )}
         </span>
       </button>

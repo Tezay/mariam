@@ -12,7 +12,7 @@ export function StatusLine({ site }: { site: SiteResult }) {
   return (
     <span
       className={cn(
-        'flex items-start gap-1.5 text-[13px] font-semibold',
+        'flex items-start gap-1.5 text-[0.8125rem] font-semibold',
         TONE_CLASSES[status.tone].text
       )}
     >
@@ -60,12 +60,12 @@ export function SiteResultCard({ site, href, showOrg, active = false }: SiteResu
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           {showOrg && (
-            <span className="text-[11px] font-semibold text-site-subtle">{site.org.name}</span>
+            <span className="text-[0.6875rem] font-semibold text-site-subtle">{site.org.name}</span>
           )}
-          <span className="text-[15px] font-bold leading-snug lg:text-base">{site.name}</span>
+          <span className="text-[0.9375rem] font-bold leading-snug lg:text-base">{site.name}</span>
           <StatusLine site={site} />
           {(place || site.distance_m != null) && (
-            <span className="flex items-center gap-1.5 text-[13px] text-site-subtle">
+            <span className="flex items-center gap-1.5 text-[0.8125rem] text-site-subtle">
               <MapPin aria-hidden className="h-3.5 w-3.5 shrink-0" />
               {[place, site.distance_m != null && distanceLabel(site.distance_m)]
                 .filter(Boolean)
@@ -86,7 +86,7 @@ export function SiteResultCard({ site, href, showOrg, active = false }: SiteResu
             </span>
           )}
           {site.menu_today.length > 0 && (
-            <span className="mt-1 text-[13px] text-site-subtle">
+            <span className="mt-1 text-[0.8125rem] text-site-subtle">
               <span className="font-semibold text-site-text">Au menu&nbsp;: </span>
               {site.menu_today.join(', ')}
             </span>

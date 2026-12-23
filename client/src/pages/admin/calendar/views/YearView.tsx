@@ -115,7 +115,7 @@ function MiniMonth({
 
       <div className="mb-1 grid grid-cols-7">
         {FR_DAYS_MINI.map((d, i) => (
-          <div key={i} className="text-center text-[9px] font-medium text-muted-foreground">
+          <div key={i} className="text-center text-[0.5625rem] font-medium text-muted-foreground">
             {d}
           </div>
         ))}
@@ -168,7 +168,10 @@ function MiniMonth({
               onMouseEnter={() => onDayMouseEnter(date)}
             >
               <span
-                className={cn('text-[10px]', !dragStyle && !isClosure && isToday && 'font-bold')}
+                className={cn(
+                  'text-[0.625rem]',
+                  !dragStyle && !isClosure && isToday && 'font-bold'
+                )}
               >
                 {dayNum}
               </span>

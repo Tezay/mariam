@@ -56,13 +56,12 @@ function DishResult({
         item={item}
         categoryColor={getCategoryColor(shown.category.color_key, 0)}
         isHighlighted
-        imagePosition="left"
         onTap={() => onOpen(item)}
       />
       <div className="flex flex-col gap-2">
         {groupBy(dates, (serving) => serving.date).map((day) => (
           <div key={day[0].date}>
-            <h3 className="px-1 text-[13px] font-bold text-site-brand">
+            <h3 className="px-1 text-[0.8125rem] font-bold text-site-brand">
               {dayTitle(day[0].date, today)}
             </h3>
             <ul>
@@ -89,7 +88,7 @@ function DishResult({
           type="button"
           aria-expanded={all}
           onClick={() => setAll(!all)}
-          className="self-start px-1 text-[13px] font-bold text-site-brand"
+          className="self-start px-1 text-[0.8125rem] font-bold text-site-brand"
         >
           {all ? 'Moins de dates' : `Toutes les dates (${servings.length})`}
         </button>
@@ -117,7 +116,9 @@ export function DishResults({
       <div>
         <h2
           className={
-            compact ? 'text-[15px] font-bold' : 'text-lg font-bold lg:text-2xl lg:tracking-tight'
+            compact
+              ? 'text-[0.9375rem] font-bold'
+              : 'text-lg font-bold lg:text-2xl lg:tracking-tight'
           }
         >
           Plats à venir

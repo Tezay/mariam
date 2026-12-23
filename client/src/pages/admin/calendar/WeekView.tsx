@@ -750,12 +750,12 @@ export function WeekView({
           <div className={cn('relative', isCopyMode && 'cursor-copy')}>
             <WeekMenuItemBoxGhost item={activeDragItem.item} color={activeDragItem.color} />
             {multiDragItems.length > 1 && (
-              <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white shadow-sm">
+              <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[0.625rem] font-bold text-white shadow-sm">
                 {multiDragItems.length}
               </span>
             )}
             {isCopyMode && (
-              <span className="absolute -left-2 -top-2 flex items-center gap-0.5 rounded-full bg-emerald-500 py-0.5 pl-1 pr-1.5 text-[10px] font-bold text-white shadow-sm">
+              <span className="absolute -left-2 -top-2 flex items-center gap-0.5 rounded-full bg-emerald-500 py-0.5 pl-1 pr-1.5 text-[0.625rem] font-bold text-white shadow-sm">
                 <Plus className="h-2.5 w-2.5" />
                 Copie
               </span>

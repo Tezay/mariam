@@ -39,7 +39,7 @@ export function Gallery({ photos }: { photos: Photo[] }) {
             <button
               type="button"
               onClick={() => setOpen(SHOWN.phone - 1)}
-              className={cn(TILE, 'bg-site-brand-soft text-[13px] font-bold text-site-brand')}
+              className={cn(TILE, 'bg-site-brand-soft text-[0.8125rem] font-bold text-site-brand')}
             >
               + {count - (SHOWN.phone - 1)} photos
             </button>

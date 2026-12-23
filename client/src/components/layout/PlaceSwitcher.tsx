@@ -25,7 +25,7 @@ function FullChip({ chip, switchable }: { chip: Chip; switchable: boolean }) {
   return (
     <div className="flex items-center gap-2 rounded-[10px] bg-muted px-2.5 py-2" title={chip.name}>
       <div className="min-w-0 flex-1 text-left">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-[0.625rem] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           {chip.label}
         </p>
         <p className="truncate text-sm font-semibold text-foreground">{chip.name}</p>

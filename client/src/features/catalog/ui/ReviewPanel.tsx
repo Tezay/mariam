@@ -68,7 +68,7 @@ export function ReviewPanel({
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span
             title={ADJUSTED_HINT}
-            className="text-[26px] font-bold tabular-nums leading-none text-foreground"
+            className="text-[1.625rem] font-bold tabular-nums leading-none text-foreground"
           >
             {formatPercent(satisfaction.adjusted)}
           </span>

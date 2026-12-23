@@ -104,16 +104,16 @@ export function SiteHeader({
                 />
               )}
               <div className="flex min-w-0 flex-col gap-px">
-                <h1 className="truncate text-[17px] font-bold leading-tight text-site-brand lg:whitespace-normal lg:text-[2.5rem] lg:leading-[1.1] lg:tracking-tight">
+                <h1 className="truncate text-[1.0625rem] font-bold leading-tight text-site-brand lg:whitespace-normal lg:text-[2.5rem] lg:leading-[1.1] lg:tracking-tight">
                   {site.name}
                 </h1>
-                <p className="order-first text-[11px] font-semibold text-site-subtle lg:order-none lg:mt-1.5 lg:text-[15px] lg:font-normal">
+                <p className="order-first text-[0.6875rem] font-semibold text-site-subtle lg:order-none lg:mt-1.5 lg:text-[0.9375rem] lg:font-normal">
                   {orgName}
                 </p>
                 {status && (
                   <p
                     className={cn(
-                      'flex items-center gap-1.5 text-[13px] font-semibold lg:hidden',
+                      'flex items-center gap-1.5 text-[0.8125rem] font-semibold lg:hidden',
                       TONE_CLASSES[status.tone].text
                     )}
                   >

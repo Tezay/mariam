@@ -36,11 +36,11 @@ export function CapacityGauge({
       <div className="min-w-0">
         <p
           aria-live="polite"
-          className={cn('text-[17px] font-extrabold leading-tight', TONES[state].title)}
+          className={cn('text-[1.0625rem] font-extrabold leading-tight', TONES[state].title)}
         >
           {title}
         </p>
-        <p className="mt-1 text-[13px] text-site-subtle">
+        <p className="mt-1 text-[0.8125rem] text-site-subtle">
           {lead}
           {lead && tail && ' · '}
           {tail && <span className="whitespace-nowrap">{tail}</span>}

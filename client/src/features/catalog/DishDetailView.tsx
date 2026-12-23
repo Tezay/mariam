@@ -68,8 +68,10 @@ function Section({
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <p className="truncate text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="truncate text-[22px] font-bold tabular-nums leading-tight text-foreground">
+      <p className="truncate text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      <p className="truncate text-[1.375rem] font-bold tabular-nums leading-tight text-foreground">
         {value}
       </p>
     </div>

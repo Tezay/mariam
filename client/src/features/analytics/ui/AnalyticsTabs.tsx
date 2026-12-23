@@ -60,7 +60,7 @@ export function AnalyticsTabs({
           >
             <span
               className={cn(
-                'flex items-center gap-2 text-[13px] font-medium',
+                'flex items-center gap-2 text-[0.8125rem] font-medium',
                 active ? 'text-primary' : 'text-muted-foreground'
               )}
             >
@@ -72,7 +72,7 @@ export function AnalyticsTabs({
             ) : (
               <span
                 className={cn(
-                  'text-[22px] font-bold tabular-nums leading-tight',
+                  'text-[1.375rem] font-bold tabular-nums leading-tight',
                   active ? 'text-foreground' : 'text-muted-foreground'
                 )}
               >

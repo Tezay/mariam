@@ -92,7 +92,7 @@ export function ItemPickStep({ state, keyboardOpen, onSelectWithFly }: ItemPickS
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-4 pb-2 pt-4">
         <p
-          className="text-[10px] font-bold uppercase tracking-widest"
+          className="text-[0.625rem] font-bold uppercase tracking-widest"
           style={{ color: color.sectionLabel }}
         >
           {currentGroup?.parentLabel ? `${currentGroup.parentLabel} · ` : ''}
@@ -140,7 +140,7 @@ export function ItemPickStep({ state, keyboardOpen, onSelectWithFly }: ItemPickS
             }
             enterKeyHint="done"
             className={cn(
-              'h-12 w-full rounded-xl border border-input bg-background pl-9 text-sm outline-none transition-shadow focus:ring-2 focus:ring-primary/40 sm:h-11',
+              'h-12 w-full rounded-xl border border-input bg-background pl-9 text-base outline-none transition-shadow focus:ring-2 focus:ring-primary/40 sm:h-11 md:text-sm',
               isSearching ? 'pr-24' : 'pr-3'
             )}
           />

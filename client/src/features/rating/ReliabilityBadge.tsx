@@ -14,7 +14,7 @@ export function ReliabilityBadge({
     <span
       title={hint}
       className={cn(
-        'inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+        'inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium',
         tone,
         className
       )}

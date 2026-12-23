@@ -96,7 +96,7 @@ function CsvAction({
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mb-3 last:mb-0">
-      <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="mb-1 px-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">
         {title}
       </p>
       <div className="space-y-0.5">{children}</div>
@@ -163,7 +163,7 @@ export function CatalogToolbar({
             // Its own padding: the icon sits in it, and CONTROL's would fight it
             className={cn(
               CONTROL_BASE,
-              'h-[38px] w-full pl-9 pr-2 placeholder:text-muted-foreground sm:h-[34px] sm:pr-3'
+              'h-[38px] w-full pl-9 pr-2 text-base placeholder:text-muted-foreground sm:h-[34px] sm:pr-3'
             )}
           />
         </div>
@@ -181,7 +181,7 @@ export function CatalogToolbar({
         )}
       </div>
 
-      <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:gap-2 sm:overflow-visible sm:px-0">
+      <div className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 sm:mx-0 sm:gap-2 sm:overflow-visible sm:px-0">
         {hasFilters && (
           <Popover>
             <PopoverTrigger asChild>
@@ -213,7 +213,7 @@ export function CatalogToolbar({
                     <span className="truncate">Servis pour la première fois</span>
                   </Row>
                   {filters.period === 'all' && (
-                    <p className="px-2 pt-1 text-[11px] text-muted-foreground">
+                    <p className="px-2 pt-1 text-[0.6875rem] text-muted-foreground">
                       Choisissez une période pour voir les nouveautés.
                     </p>
                   )}
@@ -260,7 +260,7 @@ export function CatalogToolbar({
                     if (children.length > 0) {
                       return (
                         <div key={parent.id} className="pt-1">
-                          <p className="px-2 pb-0.5 text-[11px] text-muted-foreground">
+                          <p className="px-2 pb-0.5 text-[0.6875rem] text-muted-foreground">
                             {parent.label}
                           </p>
                           {children.map((child) => (
@@ -364,7 +364,7 @@ export function CatalogToolbar({
           </button>
         )}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-1.5 sm:gap-2 sm:pl-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 sm:pl-2">
           {typeof total === 'number' && (
             <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
               {total} plat{total > 1 ? 's' : ''}

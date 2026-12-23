@@ -90,11 +90,11 @@ function OrgCard({ org }: { org: OrgSummary }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-bold">{org.name}</span>
-        <span className="truncate text-[13px] text-site-subtle">
+        <span className="truncate text-[0.8125rem] text-site-subtle">
           {[count, cityList(org.cities)].filter(Boolean).join(' · ')}
         </span>
         {org.serving_count > 0 && (
-          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-site-ok">
+          <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-site-ok">
             <span aria-hidden className="h-2 w-2 rounded-full bg-site-ok" />
             {org.serving_count}&nbsp;{org.serving_count === 1 ? 'ouvert' : 'ouverts'} en ce moment
           </span>

@@ -7,7 +7,7 @@ vi.mock('@/lib/device-id', () => ({ getDeviceId: async () => 'device' }));
 vi.mock('@/lib/device-fingerprint', () => ({ deviceFingerprint: async () => 'fingerprint' }));
 vi.mock('@/lib/date-utils', () => ({ parisToday: () => '2026-12-07' }));
 vi.mock('canvas-confetti', () => ({
-  default: Object.assign(() => {}, { shapeFromText: () => ({}) }),
+  default: { create: () => () => {}, shapeFromText: () => ({}) },
 }));
 
 const { VoteCard } = await import('@/pages/public/menu/VoteCard');

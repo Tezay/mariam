@@ -9,7 +9,7 @@ import { MapCard } from './MapCard';
 
 const CARD = 'rounded-[20px] border border-site-line bg-site-surface p-4 lg:p-5';
 const CHIP =
-  'flex items-center gap-1.5 rounded-xl bg-site-raised px-3 py-1.5 text-[13px] font-semibold lg:text-sm';
+  'flex items-center gap-1.5 rounded-xl bg-site-raised px-3 py-1.5 text-[0.8125rem] font-semibold lg:text-sm';
 const KICKER = 'text-xs font-semibold uppercase tracking-[0.08em] text-site-subtle';
 const ROW =
   'flex min-h-12 items-center gap-3 border-b border-site-line font-semibold last:border-b-0';
@@ -19,7 +19,7 @@ function HoursCard({ site }: { site: RestaurantPublic }) {
   if (hours.length === 0) return null;
   return (
     <div className={`${CARD} flex flex-col gap-2.5`}>
-      <h3 className="flex items-center gap-2 text-[15px] font-bold lg:text-base">
+      <h3 className="flex items-center gap-2 text-[0.9375rem] font-bold lg:text-base">
         <Clock aria-hidden className="h-[18px] w-[18px] text-site-brand" />
         Horaires
       </h3>

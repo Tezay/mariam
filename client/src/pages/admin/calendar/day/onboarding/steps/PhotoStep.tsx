@@ -38,7 +38,7 @@ export function PhotoStep({ state }: { state: UseOnboardingStateReturn }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          <p className="text-[0.625rem] font-bold uppercase tracking-widest text-muted-foreground">
             Photo du plat
           </p>
           <h2 className="mt-0.5 break-words text-lg font-semibold text-foreground">

@@ -274,7 +274,7 @@ export function GlobalSearch() {
       >
         <Search className="h-3.5 w-3.5 shrink-0" />
         <span className="flex-1 truncate text-left">Rechercher…</span>
-        <kbd className="hidden rounded border border-border bg-muted px-1.5 text-[11px] font-medium md:inline">
+        <kbd className="hidden rounded border border-border bg-muted px-1.5 text-[0.6875rem] font-medium md:inline">
           ⌘K
         </kbd>
       </button>

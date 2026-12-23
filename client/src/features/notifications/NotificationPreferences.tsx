@@ -191,7 +191,7 @@ export function PushPreferences({
                   })
                 }
                 aria-label="Jours avant le jour férié"
-                className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-center text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
               />
               <span className="whitespace-nowrap text-xs text-muted-foreground">jours avant</span>
             </div>
@@ -220,7 +220,7 @@ export function DigestPreferences({ prefs, onChange, saveState }: PreferencesPro
             value={prefs.digest_day}
             onChange={(event) => onChange({ digest_day: Number(event.target.value) })}
             aria-label="Jour d'envoi"
-            className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
+            className="h-9 rounded-lg border border-border bg-background px-2 text-base md:text-sm"
           >
             {DIGEST_DAYS.map((day, index) => (
               <option key={day} value={index}>
@@ -233,7 +233,7 @@ export function DigestPreferences({ prefs, onChange, saveState }: PreferencesPro
             value={prefs.digest_hour}
             onChange={(event) => onChange({ digest_hour: Number(event.target.value) })}
             aria-label="Heure d'envoi"
-            className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
+            className="h-9 rounded-lg border border-border bg-background px-2 text-base md:text-sm"
           >
             {DIGEST_HOURS.map((hour) => (
               <option key={hour} value={hour}>

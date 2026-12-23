@@ -55,13 +55,12 @@ export function HighlightedCategory({
 
       {(directItems.length > 0 || directSubs.length > 0) && (
         <div className={cn('mb-4', HIGHLIGHTED_GRID)}>
-          {directItems.map((item, index) => (
+          {directItems.map((item) => (
             <ItemCard
               key={item.id ?? item.dish?.name}
               item={item}
               categoryColor={color}
               isHighlighted
-              imagePosition={index % 2 === 0 ? 'right' : 'left'}
               onTap={() => onItemTap(item)}
             />
           ))}
@@ -72,7 +71,6 @@ export function HighlightedCategory({
               categoryColor={color}
               isHighlighted
               isNew
-              imagePosition={(directItems.length + i) % 2 === 0 ? 'right' : 'left'}
               onTap={() => onItemTap(item)}
             />
           ))}
@@ -100,13 +98,12 @@ export function HighlightedCategory({
                   </p>
                 )}
                 <div className={HIGHLIGHTED_GRID}>
-                  {items.map((item, index) => (
+                  {items.map((item) => (
                     <ItemCard
                       key={item.id ?? item.dish?.name}
                       item={item}
                       categoryColor={subColor}
                       isHighlighted
-                      imagePosition={index % 2 === 0 ? 'right' : 'left'}
                       onTap={() => onItemTap(item)}
                     />
                   ))}
@@ -117,7 +114,6 @@ export function HighlightedCategory({
                       categoryColor={subColor}
                       isHighlighted
                       isNew
-                      imagePosition={(items.length + i) % 2 === 0 ? 'right' : 'left'}
                       onTap={() => onItemTap(item)}
                     />
                   ))}

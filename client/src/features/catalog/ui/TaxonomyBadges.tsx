@@ -41,7 +41,7 @@ export function TaxonomyBadges({
             className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
           />
         ) : (
-          <span key={tag.id} className="text-[10px] text-muted-foreground">
+          <span key={tag.id} className="text-[0.625rem] text-muted-foreground">
             {tag.label}
           </span>
         )

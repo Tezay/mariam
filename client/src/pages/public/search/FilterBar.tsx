@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { SORTS, type SearchFilters, type Sort } from './search-params';
 
 const CHIP =
-  'flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-site-brand';
+  'flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-site-brand';
 const IDLE = 'border-site-line bg-site-surface hover:border-site-brand';
 const ACTIVE = 'border-site-brand-solid bg-site-brand-solid text-white';
 
@@ -141,12 +141,12 @@ interface SortSelectProps {
 
 export function SortSelect({ value, onChange, defaultSort, sorts }: SortSelectProps) {
   return (
-    <label className="flex items-center gap-2 text-[13px] text-site-subtle">
+    <label className="flex items-center gap-2 text-[0.8125rem] text-site-subtle">
       <span className="max-sm:sr-only">Trier par</span>
       <select
         value={value && sorts.includes(value) ? value : defaultSort}
         onChange={(event) => onChange(event.target.value as Sort)}
-        className={cn(CHIP, IDLE, 'pr-2 text-site-text')}
+        className={cn(CHIP, IDLE, 'pr-2 text-base text-site-text md:text-[0.8125rem]')}
       >
         {SORTS.filter((choice) => sorts.includes(choice.id)).map((choice) => (
           <option key={choice.id} value={choice.id}>

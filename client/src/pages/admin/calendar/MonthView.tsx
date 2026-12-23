@@ -65,13 +65,17 @@ function CompactCategoryBox({ category, items }: { category: MenuCategory; items
       style={{ backgroundColor: color.bg, borderBottom: `3px solid ${color.border}` }}
     >
       <p
-        className="mb-0.5 truncate text-center text-[8px] font-bold uppercase tracking-wide"
+        className="mb-0.5 truncate text-center text-[0.5rem] font-bold uppercase tracking-wide"
         style={{ color: color.label + 'CC' }}
       >
         {category.label}
       </p>
       {items.map((item, i) => (
-        <p key={i} className="truncate text-[9px] leading-tight" style={{ color: color.label }}>
+        <p
+          key={i}
+          className="truncate text-[0.5625rem] leading-tight"
+          style={{ color: color.label }}
+        >
           {item.dish?.name ?? ''}
         </p>
       ))}
@@ -301,7 +305,7 @@ export function MonthView({
 
                 {isClosureDay && closure!.start_date === date && (
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-start justify-end p-1">
-                    <span className="max-w-full truncate rounded bg-card/80 px-1 text-[9px] font-semibold text-muted-foreground">
+                    <span className="max-w-full truncate rounded bg-card/80 px-1 text-[0.5625rem] font-semibold text-muted-foreground">
                       {closure!.reason ?? 'Fermé'}
                     </span>
                   </div>
@@ -318,7 +322,7 @@ export function MonthView({
                         className="mb-0.5 w-full px-0.5 text-left"
                       >
                         <p
-                          className="truncate rounded border px-1 py-0.5 text-[9px] font-semibold"
+                          className="truncate rounded border px-1 py-0.5 text-[0.5625rem] font-semibold"
                           style={{
                             backgroundColor: evPalette.bg,
                             borderColor: evPalette.border,
@@ -349,7 +353,7 @@ export function MonthView({
                       e.stopPropagation();
                       onNavigate('day', date);
                     }}
-                    className="mt-auto flex w-full items-center justify-center gap-0.5 py-0.5 text-[9px] text-muted-foreground opacity-0 transition-colors hover:text-primary hover:opacity-100"
+                    className="mt-auto flex w-full items-center justify-center gap-0.5 py-0.5 text-[0.5625rem] text-muted-foreground opacity-0 transition-colors hover:text-primary hover:opacity-100"
                   >
                     <Plus className="h-2.5 w-2.5" />
                     {menu ? 'Ajouter' : 'Créer'}

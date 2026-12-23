@@ -147,7 +147,7 @@ export function SearchResults({
                     aria-pressed={view === id}
                     onClick={() => setView(id)}
                     className={cn(
-                      'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold',
+                      'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8125rem] font-semibold',
                       view === id ? 'bg-site-surface shadow-sm' : 'text-site-subtle'
                     )}
                   >

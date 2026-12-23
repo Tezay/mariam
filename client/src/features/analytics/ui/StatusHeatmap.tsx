@@ -46,7 +46,7 @@ export function StatusHeatmap({ matrix, onSiteClick }: StatusHeatmapProps) {
             {days.map((day, index) => (
               <div key={day.date} className="w-5 shrink-0 text-center">
                 {index % 5 === 0 && (
-                  <span className="block text-[10px] leading-none text-muted-foreground">
+                  <span className="block text-[0.625rem] leading-none text-muted-foreground">
                     {formatDayLabel(day.date)}
                   </span>
                 )}

@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Check, Flame } from 'lucide-react';
 import type { Streak } from '@/lib/vote-streak';
 import { cn } from '@/lib/utils';
-import { burst } from './celebrate';
+import { burst } from '@/lib/celebrate';
 import { voteCopy } from './vote-copy';
 
 const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', timeZone: 'UTC' });
@@ -88,7 +88,7 @@ export function StreakSummary({
               </div>
               <span
                 className={cn(
-                  'text-[11px] font-medium',
+                  'text-[0.6875rem] font-medium',
                   isToday ? 'text-site-text' : 'text-site-subtle'
                 )}
               >
