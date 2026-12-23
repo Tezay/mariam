@@ -29,7 +29,7 @@ analytics views serve both, scoped by role.
 - Dish catalogue with images, dietary labels, certifications and usage statistics
 - CSV import and export, round-trip safe
 - One-click publication, per day or per week
-- Events, exceptional closures and a chef's note
+- News, exceptional closures and a chef's note
 - Real-time alerts, weekly email digest, per-user preferences
 
 **For students**

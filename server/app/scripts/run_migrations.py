@@ -2,17 +2,13 @@ import os
 import sys
 import time
 
-from flask_migrate import stamp, upgrade
+from alembic.script import ScriptDirectory
+from alembic.util import CommandError
+from flask import current_app
+from flask_migrate import upgrade
 from sqlalchemy import create_engine, text
 
 from app import create_app
-
-
-def env_flag(name: str, default: bool = False) -> bool:
-    value = os.environ.get(name)
-    if value is None:
-        return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 def acquire_lock(conn, lock_id: int, timeout: int, interval: int) -> None:
@@ -62,10 +58,28 @@ def user_table_count(conn) -> int:
     )
 
 
-def reset_schema(conn) -> None:
-    print("Resetting database schema (public)...")
-    conn.execute(text("DROP SCHEMA public CASCADE"))
-    conn.execute(text("CREATE SCHEMA public"))
+def ships_revision(revision: str) -> bool:
+    scripts = ScriptDirectory.from_config(current_app.extensions["migrate"].migrate.get_config())
+    try:
+        scripts.get_revision(revision)
+    except CommandError:
+        return False
+    return True
+
+
+def migrate(conn) -> None:
+    revision = alembic_revision(conn)
+    if revision is None and user_table_count(conn) > 0:
+        print("Database has tables but no Alembic revision: not migrating it.", file=sys.stderr)
+        sys.exit(1)
+    # A rollback: each migration keeps the schema readable by the release before it.
+    if revision is not None and not ships_revision(revision):
+        print(
+            f"Database is at {revision}, from a newer release: starting without migrating.",
+            file=sys.stderr,
+        )
+        return
+    upgrade()
 
 
 def main() -> None:
@@ -77,8 +91,6 @@ def main() -> None:
     lock_id = int(os.environ.get("MARIAM_MIGRATION_LOCK_ID", "93458231"))
     timeout = int(os.environ.get("MARIAM_MIGRATION_LOCK_TIMEOUT", "60"))
     interval = int(os.environ.get("MARIAM_MIGRATION_LOCK_RETRY", "2"))
-    allow_stamp = env_flag("MARIAM_MIGRATION_AUTOSTAMP", False)
-    allow_reset = env_flag("MARIAM_DB_RESET", False)
 
     engine = create_engine(db_url, pool_pre_ping=True)
 
@@ -87,27 +99,9 @@ def main() -> None:
         acquire_lock(conn, lock_id, timeout, interval)
 
         try:
-            if allow_reset:
-                reset_schema(conn)
-
             app = create_app()
             with app.app_context():
-                if not allow_reset and alembic_revision(conn) is None:
-                    existing_tables = user_table_count(conn)
-                    if existing_tables > 0:
-                        if allow_stamp:
-                            print("Existing schema detected, stamping Alembic head.")
-                            stamp()
-                        else:
-                            print(
-                                "Database has tables but no Alembic revision. "
-                                "Set MARIAM_MIGRATION_AUTOSTAMP=1 to baseline "
-                                "or MARIAM_DB_RESET=1 to reset.",
-                                file=sys.stderr,
-                            )
-                            sys.exit(1)
-
-                upgrade()
+                migrate(conn)
         finally:
             release_lock(conn, lock_id)
 

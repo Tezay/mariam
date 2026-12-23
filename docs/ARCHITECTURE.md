@@ -77,8 +77,8 @@ origin, which avoids CORS entirely. It is the only service that receives outside
 
 ## Frontend server
 
-`client/server.js` serves the build on port 3000: static files, the pages, and five paths it
-answers itself.
+`client/server.js` serves the build on port 3000: static files, the pages, and a few paths of its
+own.
 
 | Path | Content |
 |---|---|
@@ -86,14 +86,15 @@ answers itself.
 | `/robots.txt` | Crawl rules, pointing at the sitemap of the requested host |
 | `/sitemap.xml` | The organization's active sites, asked from the API |
 | `/app.webmanifest?site=` | The app manifest of a site's page, under the site's name |
+| `/.well-known/security.txt` | Where to report a vulnerability, from `SUPPORT_EMAIL`; 404 without it |
 | `/healthz` | Liveness, for the container healthcheck |
 
 The public pages are rendered by the server, then hydrated in the browser:
 
 | Path | Page |
 |---|---|
-| `/` | The only organization's page, or the list of the organizations |
-| `/<org>` | An organization's page: the list of its sites |
+| `/` | The only organization's page, or a search among every restaurant |
+| `/<org>` | An organization's page: its sites at the moment, their news and a search among them |
 | `/<org>/<site>` | A site's page; `?date=` picks a day of its menu window |
 | `/<org>/<site>/tv` | The display screen, rendered by the server, refreshed in the browser, framable, not indexed |
 | `/privacy` | The privacy notice for visitors |
@@ -148,9 +149,8 @@ it blocks everything. `sitemap.xml` lists every active organization and its site
 
 ### Onboarding a client
 
-Create the organization, then invite the supervisor through the CLI, see
-[OPERATIONS.md](OPERATIONS.md), "Provisioning a new client". The supervisor then creates the
-restaurants and their slugs from the `/org` dashboard.
+The operator creates the organization, its sites and its first accounts from the command line: see
+[OPERATIONS.md](OPERATIONS.md#provisioning-a-new-client).
 
 ### Local development
 
@@ -189,6 +189,19 @@ confirmation does not issue a new token (7.2.4), since iOS copies the browser's 
 installed app and a new token would sign that copy out; and an account reads its list of
 sessions without presenting a factor (7.5.2), ending one needs a confirmed session. The app
 installed on iOS shares its session with Safari: they show as one.
+
+### Security headers
+
+The frontend server (`client/server.js`) and the API (`server/app/security_headers.py`) each set the
+security headers of what they answer, whatever proxy stands in front.
+
+The frontend's Content-Security-Policy is written for each page
+(`client/src/lib/runtime-config.server.ts`), with a nonce for the inline scripts and the origins the
+deployment configures: the API when `API_URL` is absolute, Umami, Sentry. A third party added to the
+frontend needs its origin there; the end-to-end tests fail on any violation the browser logs. The TV
+display carries neither `X-Frame-Options` nor `frame-ancestors`, so that a signage player may frame it.
+
+The API's policy loads nothing, except on its documentation page.
 
 ## Taxonomy
 
