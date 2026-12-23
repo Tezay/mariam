@@ -1,8 +1,7 @@
 import * as Sentry from '@sentry/react';
 
 // Each of these tokens is enough to act for the person it was sent to.
-const LINK_TOKEN =
-  /\/(activate|reset-password|unsubscribe|check-activation|check-reset|weekly-emails)\/[^/?#"\\\s]+/g;
+const LINK_TOKEN = /\/(activate|reset-password|unsubscribe|weekly-emails)\/[^/?#"\\\s]+/g;
 
 function withoutLinkTokens(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
   const { request, breadcrumbs, exception } = event;

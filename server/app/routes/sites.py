@@ -52,7 +52,7 @@ sites_bp.after_request(finish_public_read)
 SITE_FIELDS = (
     'name', 'tagline', 'description', 'address_label', 'address_lat', 'address_lon',
     'address_city', 'address_postcode', 'access_info', 'quality_commitments', 'email', 'phone',
-    'service_capacity', 'payment_methods', 'pmr_access', 'vote_enabled', 'vote_icon_preset',
+    'service_capacity', 'payment_methods', 'wheelchair_access', 'vote_enabled', 'vote_icon_preset',
     'show_crowd_favourites', 'menu_days_ahead', 'menu_days_back', 'menu_reminder_hour',
 )
 # Each one's columns, and the longer side it is stored at.
@@ -395,7 +395,7 @@ def get_vote_poster(query, org: str, site: str):
     """A printable poster whose QR code opens the site's page."""
     restaurant = member_site(org, site)
     if not restaurant.vote_enabled:
-        raise Problem(409, 'vote_disabled', 'Le vote des étudiants est désactivé pour ce site.')
+        raise Problem(409, 'voting_disabled', 'Le vote des étudiants est désactivé pour ce site.')
     # Imported here: ReportLab would otherwise load at every worker's start.
     from ..services.vote_poster import render
 

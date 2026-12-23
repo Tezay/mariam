@@ -287,13 +287,7 @@ export function useBulkActions({
                     : 'border-border bg-muted text-muted-foreground hover:border-primary/40'
                 )}
               >
-                {cert.logo_filename && (
-                  <img
-                    src={`/certifications/${cert.logo_filename}`}
-                    alt=""
-                    className="h-3.5 w-3.5 shrink-0 object-contain"
-                  />
-                )}
+                <img src={cert.logo_url} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" />
                 {cert.name}
               </button>
             ))}

@@ -1,4 +1,5 @@
 """Accounts and invitations: a site's by its admin, the supervisors' by the supervisors."""
+import re
 from datetime import timedelta
 
 from app.extensions import db
@@ -37,12 +38,25 @@ def _supervisor(org, email='sup@mariam.app', name=None):
 
 
 def _site_link(restaurant_id, **state):
-    link = ActivationLink.create_invite_link(restaurant_id=restaurant_id)
+    link, _ = ActivationLink.create_invite_link(restaurant_id=restaurant_id)
     for field, value in state.items():
         setattr(link, field, value)
     db.session.add(link)
     db.session.commit()
     return link.id
+
+
+def _token_in(url):
+    return url.partition('#')[2]
+
+
+def _invitation(admin, path, client, **body):
+    res = client.post(
+        f'{path}/invitations', json={'role': 'editor', **body},
+        headers=confirmed_headers(client, admin),
+    )
+    answer = res.get_json()
+    return db.session.get(ActivationLink, answer['id']), _token_in(answer['invite_url'])
 
 
 class TestSiteMembers:
@@ -187,14 +201,13 @@ class TestSiteMembers:
     def test_a_supervisor_reads_no_site_invitation(self, app, client):
         org = _org()
         rid = make_restaurant(None, name='RU Nord', code='RU_NORD', organization_id=org.id)
-        token = db.session.get(ActivationLink, _site_link(rid)).token
+        _site_link(rid)
 
         res = client.get(
             f'{site_path(rid)}/invitations', headers=session_headers(_supervisor(org))
         )
 
         assert res.get_json()['code'] == 'supervisor_read_only'
-        assert token not in res.get_data(as_text=True)
 
 
 class TestOrgMembers:
@@ -336,15 +349,14 @@ class TestInvitations:
 
     def test_revoking_stops_the_link_and_is_audited(self, app, client):
         admin, path = _site_admin(app)
-        link_id = _site_link(membership_of(admin).restaurant_id)
-        token = db.session.get(ActivationLink, link_id).token
+        link, token = _invitation(admin, path, client)
 
-        res = client.delete(f'{path}/invitations/{link_id}', headers=session_headers(admin))
+        res = client.delete(f'{path}/invitations/{link.id}', headers=session_headers(admin))
 
         assert res.status_code == 204
-        assert client.get(f'/v1/auth/check-activation/{token}').status_code == 410
+        assert client.post('/v1/auth/check-activation', json={'token': token}).status_code == 410
         entry = AuditLog.query.filter_by(action=AuditLog.ACTION_ACTIVATION_LINK_REVOKE).one()
-        assert (entry.user_id, entry.target_id) == (admin, link_id)
+        assert (entry.user_id, entry.target_id) == (admin, link.id)
 
     def test_a_spent_invitation_cannot_be_revoked(self, app, client):
         admin, path = _site_admin(app)
@@ -354,6 +366,77 @@ class TestInvitations:
 
         assert res.get_json()['code'] == 'invitation_not_found'
         assert db.session.get(ActivationLink, link_id).revoked_at is None
+
+    def test_its_link_is_given_at_creation_only_and_never_stored(self, app, client):
+        admin, path = _site_admin(app)
+
+        link, token = _invitation(admin, path, client)
+
+        listed = client.get(f'{path}/invitations', headers=session_headers(admin))
+        assert token not in listed.get_data(as_text=True)
+        assert token != link.token_hash
+
+    def test_renewing_replaces_the_link_for_another_72_hours(self, app, client):
+        admin, path = _site_admin(app)
+        link, before = _invitation(admin, path, client)
+        link.expires_at = utc_now_naive() + timedelta(minutes=5)
+        link.emailed = True
+        db.session.commit()
+
+        res = client.post(
+            f'{path}/invitations/{link.id}/renew', headers=confirmed_headers(client, admin)
+        )
+
+        answer = res.get_json()
+        checked = [
+            client.post('/v1/auth/check-activation', json={'token': token}).status_code
+            for token in (before, _token_in(answer['invite_url']))
+        ]
+        assert (res.status_code, checked) == (200, [404, 200])
+        assert (answer['id'], answer['emailed']) == (link.id, False)
+        assert link.expires_at > utc_now_naive() + timedelta(hours=71)
+        entry = AuditLog.query.filter_by(action=AuditLog.ACTION_ACTIVATION_LINK_RENEW).one()
+        assert (entry.user_id, entry.target_id) == (admin, link.id)
+
+    def test_renewing_takes_a_confirmed_session(self, app, client):
+        admin, path = _site_admin(app)
+        link, token = _invitation(admin, path, client)
+
+        res = client.post(f'{path}/invitations/{link.id}/renew', headers=session_headers(admin))
+
+        assert res.get_json()['code'] == 'step_up_required'
+        assert ActivationLink.by_token(token).one() is link
+
+    def test_an_invitation_of_another_site_or_already_spent_is_not_renewed(self, app, client):
+        admin, path = _site_admin(app)
+        other = make_restaurant(app, name='Autre', code='RU_OTHER')
+        headers = confirmed_headers(client, admin)
+
+        codes = [
+            client.post(f'{path}/invitations/{link_id}/renew', headers=headers).get_json()['code']
+            for link_id in (
+                _site_link(other),
+                _site_link(membership_of(admin).restaurant_id, used_at=utc_now_naive()),
+            )
+        ]
+
+        assert codes == ['invitation_not_found'] * 2
+
+    def test_a_supervisor_renews_only_the_supervisors_invitations(self, app, client):
+        org = _org()
+        headers = confirmed_headers(client, _supervisor(org))
+        path = f'/v1/orgs/{org.slug}/invitations'
+        peer = client.post(path, json={}, headers=headers).get_json()
+        site = _site_link(
+            make_restaurant(None, name='RU Nord', code='RU_NORD', organization_id=org.id),
+            organization_id=org.id,
+        )
+
+        renewed = client.post(f"{path}/{peer['id']}/renew", headers=headers)
+        refused = client.post(f'{path}/{site}/renew', headers=headers)
+
+        assert renewed.get_json()['invite_url'] != peer['invite_url']
+        assert refused.get_json()['code'] == 'invitation_not_found'
 
     def test_a_supervisor_invites_supervisors_under_the_organization(self, app, client):
         org = _org()
@@ -408,7 +491,7 @@ class TestInvitationByEmail:
             "Jean Dupont vous invite à rejoindre Resto U Créteil sur Mariam, en tant qu'éditeur."
             in text
         )
-        assert f"/activate/{body['token']}" in text
+        assert body['invite_url'] in text
 
     def test_the_pending_list_tells_which_invitations_were_emailed(self, app, client, smtp):
         admin, path = self._named_admin(app)
@@ -628,9 +711,9 @@ class TestPasswordResetLink:
         assert res.get_json() == {'emailed': True, 'reset_url': None}
         (message,) = smtp.sent
         assert message['To'] == 'target@mariam.app'
-        token = ActivationLink.query.filter_by(link_type='password_reset').one().token
-        assert f'/reset-password/{token}' in message.get_body(('plain',)).get_content()
-        assert client.get(f'/v1/auth/check-reset/{token}').status_code == 200
+        text = message.get_body(('plain',)).get_content()
+        token = re.search(r'/reset-password#(\S+)', text)[1]
+        assert client.post('/v1/auth/check-reset', json={'token': token}).status_code == 200
 
     def test_without_mail_the_link_is_handed_to_the_administrator(self, app, client):
         admin, path = _site_admin(app)
@@ -639,18 +722,18 @@ class TestPasswordResetLink:
         body = self._send(client, path, target, confirmed_headers(client, admin)).get_json()
 
         assert body['emailed'] is False
-        token = body['reset_url'].rsplit('/', 1)[1]
-        assert client.get(f'/v1/auth/check-reset/{token}').get_json()['email'] == 'target@mariam.app'
+        token = _token_in(body['reset_url'])
+        assert client.post('/v1/auth/check-reset', json={'token': token}).get_json()['email'] == 'target@mariam.app'
 
     def test_a_new_link_spends_the_one_before(self, app, client):
         admin, path = _site_admin(app)
         target = self._target(app)
         headers = confirmed_headers(client, admin)
 
-        first = self._send(client, path, target, headers).get_json()['reset_url'].rsplit('/', 1)[1]
+        first = _token_in(self._send(client, path, target, headers).get_json()['reset_url'])
         self._send(client, path, target, headers)
 
-        assert client.get(f'/v1/auth/check-reset/{first}').status_code == 410
+        assert client.post('/v1/auth/check-reset', json={'token': first}).status_code == 410
 
     def test_it_is_audited_against_the_target(self, app, client):
         admin, path = _site_admin(app)
@@ -830,14 +913,6 @@ class TestSharedAccounts:
         assert both['shared'] is True
 
 
-def _invitation(admin, path, client, **body):
-    res = client.post(
-        f'{path}/invitations', json={'role': 'editor', **body},
-        headers=confirmed_headers(client, admin),
-    )
-    return ActivationLink.query.filter_by(id=res.get_json()['id']).one()
-
-
 class TestSiteMembersLimit:
     def test_an_invitation_past_the_limit_is_refused(self, app, client, monkeypatch):
         admin, path = _site_admin(app)
@@ -852,7 +927,7 @@ class TestSiteMembersLimit:
 
     def test_an_invitation_is_not_accepted_into_a_full_site(self, app, client, monkeypatch):
         admin, path = _site_admin(app)
-        link = _invitation(admin, path, client)
+        link, token = _invitation(admin, path, client)
         joiner = make_user(
             app, email='joiner@mariam.app',
             restaurant_id=make_restaurant(app, name='Autre', code='RU_OTHER'),
@@ -860,7 +935,7 @@ class TestSiteMembersLimit:
         monkeypatch.setattr('app.services.access.SITE_MEMBERS_MAX', 1)
 
         res = client.post(
-            '/v1/user/invitations', json={'token': link.token}, headers=session_headers(joiner)
+            '/v1/user/invitations', json={'token': token}, headers=session_headers(joiner)
         )
 
         assert res.get_json()['code'] == 'member_limit'
@@ -874,10 +949,10 @@ class TestAcceptingAnInvitation:
     def test_an_account_joins_the_site(self, app, client):
         admin, path = _site_admin(app)
         joiner = self._elsewhere(app)
-        link = _invitation(admin, path, client)
+        link, token = _invitation(admin, path, client)
 
         res = client.post(
-            '/v1/user/invitations', json={'token': link.token}, headers=session_headers(joiner)
+            '/v1/user/invitations', json={'token': token}, headers=session_headers(joiner)
         )
 
         assert res.status_code == 201
@@ -890,12 +965,12 @@ class TestAcceptingAnInvitation:
     def test_a_link_serves_once(self, app, client):
         admin, path = _site_admin(app)
         joiner = self._elsewhere(app)
-        link = _invitation(admin, path, client)
+        link, token = _invitation(admin, path, client)
         second = make_user(app, email='second@mariam.app', restaurant_id=None)
-        client.post('/v1/user/invitations', json={'token': link.token}, headers=session_headers(joiner))
+        client.post('/v1/user/invitations', json={'token': token}, headers=session_headers(joiner))
 
         res = client.post(
-            '/v1/user/invitations', json={'token': link.token}, headers=session_headers(second)
+            '/v1/user/invitations', json={'token': token}, headers=session_headers(second)
         )
 
         assert res.get_json()['code'] == 'link_expired'
@@ -903,15 +978,15 @@ class TestAcceptingAnInvitation:
     def test_a_revoked_or_expired_link_gives_nothing(self, app, client):
         admin, path = _site_admin(app)
         joiner = self._elsewhere(app)
-        revoked = _invitation(admin, path, client)
+        revoked, revoked_token = _invitation(admin, path, client)
         revoked.revoke()
-        expired = _invitation(admin, path, client)
+        expired, expired_token = _invitation(admin, path, client)
         expired.expires_at = utc_now_naive() - timedelta(minutes=1)
         db.session.commit()
 
-        for link in (revoked, expired):
+        for token in (revoked_token, expired_token):
             res = client.post(
-                '/v1/user/invitations', json={'token': link.token}, headers=session_headers(joiner)
+                '/v1/user/invitations', json={'token': token}, headers=session_headers(joiner)
             )
             assert res.get_json()['code'] == 'link_expired'
         assert len(db.session.get(User, joiner).memberships) == 1
@@ -919,10 +994,10 @@ class TestAcceptingAnInvitation:
     def test_a_site_it_holds_already_is_refused(self, app, client):
         admin, path = _site_admin(app)
         editor = make_user(app, role='editor', email='editor@mariam.app')
-        link = _invitation(admin, path, client)
+        link, token = _invitation(admin, path, client)
 
         res = client.post(
-            '/v1/user/invitations', json={'token': link.token}, headers=session_headers(editor)
+            '/v1/user/invitations', json={'token': token}, headers=session_headers(editor)
         )
 
         assert res.get_json()['code'] == 'already_member'
@@ -931,14 +1006,14 @@ class TestAcceptingAnInvitation:
     def test_two_invitations_to_one_site_at_once_give_it_once(self, app, client, monkeypatch):
         admin, path = _site_admin(app)
         editor = make_user(app, role='editor', email='editor@mariam.app')
-        link = _invitation(admin, path, client)
+        link, token = _invitation(admin, path, client)
         # As if a second invitation had been accepted between the check and the write.
         monkeypatch.setattr(
             'app.routes.user.invitations.holds_invitation_place', lambda *_: False
         )
 
         res = client.post(
-            '/v1/user/invitations', json={'token': link.token}, headers=session_headers(editor)
+            '/v1/user/invitations', json={'token': token}, headers=session_headers(editor)
         )
 
         assert res.get_json()['code'] == 'already_member'
@@ -950,7 +1025,7 @@ class TestAcceptingAnInvitation:
         res = client.post(
             f'/v1/orgs/{org.slug}/invitations', json={}, headers=confirmed_headers(client, supervisor)
         )
-        token = ActivationLink.query.filter_by(id=res.get_json()['id']).one().token
+        token = _token_in(res.get_json()['invite_url'])
 
         body = client.post(
             '/v1/user/invitations', json={'token': token}, headers=session_headers(joiner)

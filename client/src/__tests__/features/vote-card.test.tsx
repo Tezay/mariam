@@ -12,7 +12,14 @@ vi.mock('canvas-confetti', () => ({
 
 const { VoteCard } = await import('@/pages/public/menu/VoteCard');
 
-const dish = { id: 7, name: 'Gratin', tags: [], certifications: [] };
+const dish = {
+  id: 7,
+  name: 'Gratin',
+  image_url: null,
+  tags: [],
+  certifications: [],
+  crowd_favourite: null,
+};
 const categories = [{ id: 3, label: 'Plats', is_highlighted: true, order: 0, items: [{ dish }] }];
 
 beforeAll(() => {

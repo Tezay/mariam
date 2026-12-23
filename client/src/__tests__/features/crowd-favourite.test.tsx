@@ -7,6 +7,7 @@ import { getCategoryColor } from '@/lib/category-colors';
 const favourite = {
   id: 1,
   name: 'Gratin',
+  image_url: null,
   tags: [],
   certifications: [],
   crowd_favourite: { votes: 23, liked: 20 },

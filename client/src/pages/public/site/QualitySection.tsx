@@ -61,7 +61,7 @@ function Labels({ labels }: { labels: QualityView['labels'] }) {
         {labels.map((label) => (
           <li key={label.id} className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-white p-1">
-              <img src={`/certifications/${label.logo_filename}`} alt="" className="max-h-full" />
+              <img src={label.logo_url} alt="" className="max-h-full" />
             </span>
             <div>
               <p className="font-semibold">{label.official_name}</p>

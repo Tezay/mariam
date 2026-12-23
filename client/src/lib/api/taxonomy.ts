@@ -23,7 +23,7 @@ export interface CertificationItem {
   scheme_type: 'public' | 'private';
   jurisdiction: 'france' | 'eu' | 'international';
   guarantee: string | null;
-  logo_filename: string;
+  logo_url: string;
   category_id: string;
   sort_order: number;
 }

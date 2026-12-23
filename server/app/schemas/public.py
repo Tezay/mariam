@@ -37,7 +37,7 @@ class PublicOrgListSchema(Schema):
 class PublicSiteSummarySchema(Schema):
     slug = fields.Str(required=True)
     name = fields.Str(required=True)
-    logo_url = fields.Str(allow_none=True)
+    logo_url = fields.Str(required=True, allow_none=True)
 
 
 class MenuWindowSchema(Schema):
@@ -66,14 +66,14 @@ class PublicSiteSchema(Schema):
     description = fields.Str(
         required=True, allow_none=True, metadata={'description': "Paragraphs, split by blank lines"}
     )
-    logo_url = fields.Str(allow_none=True)
+    logo_url = fields.Str(required=True, allow_none=True)
     cover_url = fields.Str(required=True, allow_none=True)
     photos = fields.List(fields.Nested(PublicSitePhotoSchema), required=True)
-    address_label = fields.Str(allow_none=True)
+    address_label = fields.Str(required=True, allow_none=True)
     address_city = fields.Str(required=True, allow_none=True)
     address_postcode = fields.Str(required=True, allow_none=True)
-    address_lat = fields.Float(allow_none=True)
-    address_lon = fields.Float(allow_none=True)
+    address_lat = fields.Float(required=True, allow_none=True)
+    address_lon = fields.Float(required=True, allow_none=True)
     access_info = fields.Str(
         required=True, allow_none=True, metadata={'description': "How to get there; paragraphs"}
     )
@@ -89,15 +89,18 @@ class PublicSiteSchema(Schema):
         metadata={'description': "In the order of the closed list"},
     )
     links = fields.List(fields.Nested(SiteLinkSchema), required=True)
-    email = fields.Str(allow_none=True)
-    phone = fields.Str(allow_none=True)
+    email = fields.Str(required=True, allow_none=True)
+    phone = fields.Str(required=True, allow_none=True)
     service_capacity = fields.Int(
-        allow_none=True, metadata={'description': "Meals the team can serve in one service"}
+        required=True, allow_none=True,
+        metadata={'description': "Meals the team can serve in one service"}
     )
     payment_methods = fields.List(
-        fields.Str(validate=validate.OneOf(PAYMENT_METHODS)), allow_none=True
+        fields.Str(validate=validate.OneOf(PAYMENT_METHODS)), required=True, allow_none=True
     )
-    pmr_access = fields.Bool(allow_none=True, metadata={'description': "None when unknown"})
+    wheelchair_access = fields.Bool(
+        required=True, allow_none=True, metadata={'description': "None when unknown"}
+    )
     service_days = fields.List(
         fields.Int(), required=True, metadata={'description': "0 is Monday"}
     )
@@ -183,7 +186,9 @@ class OrgOverviewSchema(Schema):
         fields.Nested(OrgClosureSchema), required=True,
         metadata={'description': "Exceptional closures under way or within 14 days"},
     )
-    pmr_count = fields.Int(required=True, metadata={'description': "Sites declared accessible"})
+    wheelchair_access_count = fields.Int(
+        required=True, metadata={'description': "Sites declared accessible"}
+    )
     formulas = fields.Dict(
         keys=fields.Str(validate=validate.OneOf(FORMULAS)), values=fields.Int(), required=True,
         metadata={'description': "How many sites offer each formula"},
@@ -229,11 +234,11 @@ class FavouriteDishListSchema(Schema):
 class PublicDishSchema(Schema):
     id = fields.Int(required=True)
     name = fields.Str(required=True)
-    image_url = fields.Str(allow_none=True)
+    image_url = fields.Str(required=True, allow_none=True)
     tags = fields.List(fields.Nested(DietaryTagSchema), required=True)
     certifications = fields.List(fields.Nested(CertificationSchema), required=True)
     crowd_favourite = fields.Nested(
-        CrowdFavouriteSchema, allow_none=True, dump_default=None,
+        CrowdFavouriteSchema, required=True, allow_none=True, dump_default=None,
         metadata={'description': "One of its site's three best liked dishes, on a site showing them"},
     )
 
@@ -254,7 +259,7 @@ class PublicCategorySchema(Schema):
     label = fields.Str(required=True)
     is_highlighted = fields.Bool(required=True)
     order = fields.Int(required=True)
-    color_key = fields.Str(allow_none=True)
+    color_key = fields.Str(required=True, allow_none=True)
     items = fields.List(fields.Nested(PublicMenuItemSchema))
     subcategories = fields.List(fields.Nested(lambda: PublicCategorySchema()))
 
@@ -276,7 +281,7 @@ class PublicSubstitutionSchema(Schema):
 
 class PublicMenuSchema(Schema):
     date = fields.Date(required=True)
-    chef_note = fields.Str(allow_none=True)
+    chef_note = fields.Str(required=True, allow_none=True)
     categories = fields.List(
         fields.Nested(PublicCategorySchema), attribute='by_category', required=True
     )
@@ -310,9 +315,9 @@ class MenuRangeQuerySchema(Schema):
 class PublicNewsSchema(Schema):
     id = fields.Int(required=True)
     title = fields.Str(required=True)
-    summary = fields.Str(allow_none=True)
-    description = fields.Str(allow_none=True)
-    color = fields.Str(allow_none=True)
+    summary = fields.Str(required=True, allow_none=True)
+    description = fields.Str(required=True, allow_none=True)
+    color = fields.Str(required=True, allow_none=True)
     date = fields.Date(required=True, allow_none=True, metadata={'description': "None if undated"})
     pinned = fields.Bool(required=True)
     published_at = fields.DateTime(
@@ -367,13 +372,13 @@ class VoteSchema(Schema):
         required=True, validate=validate.OneOf(list(range(RATING_MIN, RATING_MAX + 1)))
     )
     dish_ids = fields.List(fields.Int(), required=True)
-    updated_at = fields.Str(allow_none=True)
+    updated_at = fields.DateTime(required=True, allow_none=True)
 
 
 class DishChoiceSchema(Schema):
     id = fields.Int(required=True)
     name = fields.Str(required=True)
-    image_url = fields.Str(allow_none=True)
+    image_url = fields.Str(required=True, allow_none=True)
 
 
 class DishGroupSchema(Schema):

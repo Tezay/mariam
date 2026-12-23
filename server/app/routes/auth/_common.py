@@ -123,9 +123,8 @@ def invitation_link(token: str, *, lock: bool = False) -> ActivationLink:
     `lock` holds the row until commit: a second request with the same token waits,
     then finds the link spent.
     """
-    query = ActivationLink.query.filter(
-        ActivationLink.token == token,
-        ActivationLink.link_type.in_(ActivationLink.ACCOUNT_CREATION_TYPES),
+    query = ActivationLink.by_token(token).filter(
+        ActivationLink.link_type.in_(ActivationLink.ACCOUNT_CREATION_TYPES)
     )
     link = (query.with_for_update() if lock else query).first()
     if not link:

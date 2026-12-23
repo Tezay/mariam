@@ -36,7 +36,7 @@ function HoursCard({ site }: { site: RestaurantPublic }) {
 function AmenitiesCard({ site }: { site: RestaurantPublic }) {
   const payments = PAYMENT_OPTIONS.filter((option) => site.payment_methods?.includes(option.id));
   const services = SERVICES.filter((service) => site.services.includes(service.id));
-  const welcome = site.pmr_access === true;
+  const welcome = site.wheelchair_access === true;
   if (payments.length === 0 && services.length === 0 && !welcome) return null;
 
   return (
@@ -69,7 +69,7 @@ function AmenitiesCard({ site }: { site: RestaurantPublic }) {
       {welcome && (
         <div className="flex flex-col gap-2">
           <h3 className={KICKER}>Accueil</h3>
-          {site.pmr_access === true && (
+          {site.wheelchair_access === true && (
             <p className="flex items-center gap-2 lg:text-sm">
               <Accessibility aria-hidden className="h-4 w-4 shrink-0 text-site-brand" />
               Accessible aux personnes à mobilité réduite

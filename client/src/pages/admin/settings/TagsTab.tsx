@@ -94,7 +94,7 @@ export function TagsTab({ state }: { state: SettingsState }) {
                       }`}
                     >
                       <img
-                        src={`/certifications/${cert.logo_filename}`}
+                        src={cert.logo_url}
                         alt={cert.name}
                         className="mt-0.5 h-8 w-8 shrink-0 object-contain"
                       />

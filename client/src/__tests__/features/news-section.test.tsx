@@ -11,6 +11,9 @@ function item(fields: Partial<News> = {}): News {
   return {
     id: 1,
     title: 'Soirée',
+    summary: null,
+    description: null,
+    color: null,
     date: TODAY,
     pinned: false,
     published_at: '2026-10-09T08:00:00Z',

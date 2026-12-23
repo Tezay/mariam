@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
+import { useLinkToken } from '@/hooks/useLinkToken';
 import { authApi } from '@/lib/api/auth';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,7 @@ type Step = 'loading' | 'invalid' | 'form' | 'success';
 type VerificationMethod = 'totp' | 'passkey';
 
 export function ResetPassword() {
-  const { token } = useParams<{ token: string }>();
+  const token = useLinkToken();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<Step>('loading');

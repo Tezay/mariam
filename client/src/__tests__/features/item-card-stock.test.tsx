@@ -3,7 +3,14 @@ import { render, screen } from '@testing-library/react';
 import { ItemCard } from '@/pages/public/menu/ItemCard';
 import { getCategoryColor } from '@/lib/category-colors';
 
-const dish = { id: 1, name: 'Poulet rôti', tags: [], certifications: [] };
+const dish = {
+  id: 1,
+  name: 'Poulet rôti',
+  image_url: null,
+  tags: [],
+  certifications: [],
+  crowd_favourite: null,
+};
 
 function card(outOfStockAt: string | null) {
   render(

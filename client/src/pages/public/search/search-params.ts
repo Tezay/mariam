@@ -87,6 +87,8 @@ interface Scope {
 
 export function apiQuery(filters: SearchFilters, { org, near, perPage }: Scope): URLSearchParams {
   const query = pageParams(filters);
+  query.delete('pmr');
+  if (filters.pmr) query.set('wheelchair_access', 'true');
   // A shared link may ask for the distance without the position that went with it.
   if (filters.sort === 'distance' && !near) query.delete('sort');
   if (org) query.set('org', org);

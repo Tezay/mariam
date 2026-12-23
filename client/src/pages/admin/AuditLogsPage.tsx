@@ -57,6 +57,7 @@ const ACTION_LABELS: Record<string, string> = {
   event_update: 'Modif. actualité',
   event_delete: 'Suppr. actualité',
   activation_link_create: 'Création lien activation',
+  activation_link_renew: 'Nouveau lien activation',
   activation_link_revoke: 'Révocation lien activation',
   account_activate: 'Activation compte',
   audit_logs_access: 'Accès logs',

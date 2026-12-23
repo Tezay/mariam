@@ -81,14 +81,14 @@ def enroll_passkey(user_id: int) -> SoftAuthenticator:
 
 
 def reset_link(email: str) -> str:
-    link = ActivationLink.create_password_reset_link(email)
+    link, token = ActivationLink.create_password_reset_link(email)
     db.session.add(link)
     db.session.commit()
-    return link.token
+    return token
 
 
 def invite_link(email: str | None = None, role: str = 'editor') -> str:
-    link = ActivationLink.create_invite_link(email, role=role)
+    link, token = ActivationLink.create_invite_link(email, role=role)
     db.session.add(link)
     db.session.commit()
-    return link.token
+    return token

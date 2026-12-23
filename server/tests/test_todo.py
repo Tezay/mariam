@@ -81,7 +81,7 @@ class TestTodo:
         rid = _site(app)
         user_id = make_user(app, restaurant_id=rid)
         token = get_token(client)
-        link = ActivationLink.create_invite_link(created_by_id=user_id, restaurant_id=rid)
+        link, _ = ActivationLink.create_invite_link(created_by_id=user_id, restaurant_id=rid)
         db.session.add(link)
         db.session.commit()
 

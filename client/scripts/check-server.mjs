@@ -147,7 +147,7 @@ const SEARCH_RESULT = (slug) => ({
   formulas: [],
   payment_methods: [],
   services: [],
-  pmr_access: null,
+  wheelchair_access: null,
   status: 'closed',
   opens_at: null,
   closes_at: null,
@@ -168,7 +168,12 @@ function answer(url) {
     const sites = tenant.sites.map((slug) => SEARCH_RESULT(slug));
     const counts = { formulas: {}, payment_methods: {}, services: {} };
     const quality = { menus: null, labels: [] };
-    const live = { serving_count: 0, capacity_reached: [], closures: [], pmr_count: 0 };
+    const live = {
+      serving_count: 0,
+      capacity_reached: [],
+      closures: [],
+      wheelchair_access_count: 0,
+    };
     const body = { site_count: sites.length, cities: [], ...live, ...counts, quality, sites };
     return { status: 200, body };
   }

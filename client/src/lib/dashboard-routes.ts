@@ -60,11 +60,6 @@ export function landingPath(account: Account, last: Place | null): string | null
   return places.length === 1 ? placePath(places[0]) : null;
 }
 
-/** A path on this origin only: `//host`, `/\host` and absolute addresses lead elsewhere. */
-export function safeNext(value: string | null): string | null {
-  return value && /^\/(?![/\\])/.test(value) ? value : null;
-}
-
 export function readLastPlace(): Place | null {
   try {
     const value = JSON.parse(localStorage.getItem(LAST_PLACE_KEY) ?? 'null');

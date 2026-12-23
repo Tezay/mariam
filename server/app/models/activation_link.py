@@ -1,5 +1,7 @@
+import hashlib
 import secrets
 from datetime import timedelta
+from typing import Self
 
 from sqlalchemy.orm import validates
 
@@ -12,7 +14,8 @@ class ActivationLink(db.Model):
     __tablename__ = 'activation_links'
     
     id = db.Column(db.Integer, primary_key=True)
-    token = db.Column(db.String(128), unique=True, nullable=False, index=True)
+    # The column keeps the name it had when it held the token itself.
+    token_hash = db.Column('token', db.String(128), unique=True, nullable=False, index=True)
     # An invitation's address is a suggestion; a reset link's names the account.
     email = db.Column(db.String(120), nullable=True)
     link_type = db.Column(db.String(20), nullable=False)  # first_admin, invite, password_reset
@@ -44,15 +47,21 @@ class ActivationLink(db.Model):
             cls.expires_at > utc_now_naive(),
         )
 
+    @staticmethod
+    def hash_token(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
     @classmethod
-    def generate_token(cls):
-        return secrets.token_urlsafe(64)
-    
+    def by_token(cls, token: str):
+        return cls.query.filter(cls.token_hash == cls.hash_token(token))
+
     @classmethod
-    def create_invite_link(cls, email=None, role='editor', created_by_id=None,
-                           expires_hours=72, restaurant_id=None, organization_id=None):
-        return cls(
-            token=cls.generate_token(),
+    def create_invite_link(
+        cls, email=None, role='editor', created_by_id=None,
+        expires_hours=72, restaurant_id=None, organization_id=None,
+    ) -> tuple[Self, str]:
+        """The link and its token, which nothing can read back later."""
+        link = cls(
             email=email,
             link_type='invite',
             role=role,
@@ -61,10 +70,13 @@ class ActivationLink(db.Model):
             restaurant_id=restaurant_id,
             organization_id=organization_id,
         )
+        return link, link._new_token()
 
     @classmethod
-    def create_password_reset_link(cls, email, created_by_id=None, expires_hours=72):
-        """Also spends the unused reset links of the same address."""
+    def create_password_reset_link(
+        cls, email, created_by_id=None, expires_hours=72
+    ) -> tuple[Self, str]:
+        """The link and its token; also spends the unused reset links of the same address."""
         old_links = cls.query.filter_by(
             email=email,
             link_type='password_reset',
@@ -73,15 +85,25 @@ class ActivationLink(db.Model):
         for old in old_links:
             old.mark_as_used()
 
-        return cls(
-            token=cls.generate_token(),
+        link = cls(
             email=email,
             link_type='password_reset',
             role=None,
             expires_at=utc_now_naive() + timedelta(hours=expires_hours),
             created_by_id=created_by_id
         )
-    
+        return link, link._new_token()
+
+    def _new_token(self) -> str:
+        token = secrets.token_urlsafe(64)
+        self.token_hash = self.hash_token(token)
+        return token
+
+    def renew(self, expires_hours=72) -> str:
+        self.expires_at = utc_now_naive() + timedelta(hours=expires_hours)
+        self.emailed = False
+        return self._new_token()
+
     def is_valid(self):
         return (
             self.used_at is None

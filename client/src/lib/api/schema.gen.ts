@@ -4,30 +4,32 @@
  */
 
 export interface paths {
-    "/v1/auth/check-activation/{token}": {
+    "/v1/auth/check-activation": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Check an invitation link before the activation form.
          * @description `email` is the address the inviter suggested, if any: the form pre-fills it and the
          *     invitee may change it.
          */
-        get: {
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    token: string;
-                };
+                path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkToken"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -56,11 +58,10 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
                 default: components["responses"]["DEFAULT_ERROR"];
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -632,26 +633,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/auth/check-reset/{token}": {
+    "/v1/auth/check-reset": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /** Check a password-reset link, and tell which second factor the reset asks for. */
-        get: {
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    token: string;
-                };
+                path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkToken"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -680,11 +683,10 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                422: components["responses"]["UNPROCESSABLE_ENTITY"];
                 default: components["responses"]["DEFAULT_ERROR"];
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3120,7 +3122,7 @@ export interface paths {
                     /** @description Repeatable: sites offering all of them */
                     service?: ("wifi" | "microwave" | "takeaway" | "terrace" | "power_outlets" | "water_fountain" | "study_area")[];
                     /** @description Only the sites declared accessible */
-                    pmr?: boolean;
+                    wheelchair_access?: boolean;
                     /** @description Only the sites serving now */
                     open_now?: boolean;
                     /** @description `lat,lon`: adds each site's `distance_m`; round it, it only orders the list */
@@ -3506,10 +3508,10 @@ export interface paths {
         put?: never;
         /**
          * Invite someone to the site, from a confirmed session.
-         * @description The link's token creates the account at `/activate/<token>`, or gives the site to
-         *     an account already signed in (`POST /v1/user/invitations`). With `send_email` it
-         *     is also emailed to `email`, twenty times a day at most for one administrator;
-         *     `emailed` tells whether it left.
+         * @description `invite_url` opens the page that creates the account, or gives the site to an account
+         *     already signed in (`POST /v1/user/invitations`). With `send_email` it is also emailed
+         *     to `email`, twenty times a day at most for one administrator; `emailed` tells whether
+         *     it left.
          */
         post: {
             parameters: {
@@ -3533,10 +3535,58 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Invitation"];
+                        "application/json": components["schemas"]["InvitationLink"];
                     };
                 };
                 422: components["responses"]["UNPROCESSABLE_ENTITY"];
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/sites/{site}/invitations/{invitation_id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+                site: string;
+                invitation_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a pending invitation's link by a new one, valid 72 hours, from a confirmed session.
+         * @description The last link stops working at once, emailed or not; the new one is not emailed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    org: string;
+                    site: string;
+                    invitation_id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvitationLink"];
+                    };
+                };
                 default: components["responses"]["DEFAULT_ERROR"];
             };
         };
@@ -3885,10 +3935,53 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Invitation"];
+                        "application/json": components["schemas"]["InvitationLink"];
                     };
                 };
                 422: components["responses"]["UNPROCESSABLE_ENTITY"];
+                default: components["responses"]["DEFAULT_ERROR"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/invitations/{invitation_id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+                invitation_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace a supervisor's invitation link, as for a site. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    org: string;
+                    invitation_id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvitationLink"];
+                    };
+                };
                 default: components["responses"]["DEFAULT_ERROR"];
             };
         };
@@ -7791,6 +7884,10 @@ export interface components {
             /** @description Next page number. */
             next_page?: number;
         };
+        LinkToken: {
+            /** @description From the invitation or reset link */
+            token: string;
+        };
         NamedRef: {
             slug: string;
             name: string;
@@ -7997,11 +8094,11 @@ export interface components {
             sort_order: number;
         };
         DietaryTagCategory: {
-            id?: string;
-            name?: string;
-            color?: string;
-            sort_order?: number;
-            tags?: components["schemas"]["DietaryTag"][];
+            id: string;
+            name: string;
+            color: string;
+            sort_order: number;
+            tags: components["schemas"]["DietaryTag"][];
         };
         Certification: {
             id: string;
@@ -8013,19 +8110,19 @@ export interface components {
             /** @enum {string} */
             jurisdiction: "france" | "eu" | "international";
             guarantee: string | null;
-            logo_filename: string;
+            logo_url: string;
             category_id: string;
             sort_order: number;
         };
         CertificationCategory: {
-            id?: string;
-            name?: string;
-            sort_order?: number;
-            certifications?: components["schemas"]["Certification"][];
+            id: string;
+            name: string;
+            sort_order: number;
+            certifications: components["schemas"]["Certification"][];
         };
         Taxonomy: {
-            dietary_tag_categories?: components["schemas"]["DietaryTagCategory"][];
-            certification_categories?: components["schemas"]["CertificationCategory"][];
+            dietary_tag_categories: components["schemas"]["DietaryTagCategory"][];
+            certification_categories: components["schemas"]["CertificationCategory"][];
         };
         Holiday: {
             /** Format: date */
@@ -8301,7 +8398,7 @@ export interface components {
             payment_methods: ("izly" | "cb" | "cash" | "ticket_restaurant")[];
             services: ("wifi" | "microwave" | "takeaway" | "terrace" | "power_outlets" | "water_fountain" | "study_area")[];
             /** @description None when unknown */
-            pmr_access: boolean | null;
+            wheelchair_access: boolean | null;
             /**
              * @description At the time of the request, Paris time
              * @enum {string}
@@ -8329,7 +8426,7 @@ export interface components {
             /** @description Exceptional closures under way or within 14 days */
             closures: components["schemas"]["OrgClosure"][];
             /** @description Sites declared accessible */
-            pmr_count: number;
+            wheelchair_access_count: number;
             /** @description How many sites offer each formula */
             formulas: {
                 [key: string]: number;
@@ -8351,9 +8448,9 @@ export interface components {
         OrgNews: {
             id: number;
             title: string;
-            summary?: string | null;
-            description?: string | null;
-            color?: string | null;
+            summary: string | null;
+            description: string | null;
+            color: string | null;
             /**
              * Format: date
              * @description None if undated
@@ -8375,7 +8472,7 @@ export interface components {
         OrgSite: {
             slug: string;
             name: string;
-            logo_url?: string | null;
+            logo_url: string | null;
             /** @description For the organization's supervisors */
             is_active?: boolean;
             /** @description For the organization's supervisors */
@@ -8409,11 +8506,11 @@ export interface components {
         PublicDish: {
             id: number;
             name: string;
-            image_url?: string | null;
+            image_url: string | null;
             tags: components["schemas"]["DietaryTag"][];
             certifications: components["schemas"]["Certification"][];
             /** @description One of its site's three best liked dishes, on a site showing them */
-            crowd_favourite?: components["schemas"]["CrowdFavourite"] | (Record<string, never> | null);
+            crowd_favourite: components["schemas"]["CrowdFavourite"] | (Record<string, never> | null);
         };
         ServingCategory: {
             label: string;
@@ -8488,8 +8585,6 @@ export interface components {
         };
         Invitation: {
             id: number;
-            /** @description Enough to create the account */
-            token: string;
             /**
              * Format: email
              * @description Suggested by the inviter; the invitee may enter another
@@ -8523,6 +8618,23 @@ export interface components {
              * @enum {string}
              */
             role?: "admin" | "editor";
+        };
+        InvitationLink: {
+            id: number;
+            /**
+             * Format: email
+             * @description Suggested by the inviter; the invitee may enter another
+             */
+            email: string | null;
+            /** @enum {string} */
+            role: "org_admin" | "admin" | "editor";
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Whether it was emailed to `email` */
+            emailed: boolean;
+            created_by_name: string | null;
+            /** @description Enough to create the account; given here only, and never again */
+            invite_url: string;
         };
         SupervisorPatch: {
             /** @description False ends the account's sessions */
@@ -8960,14 +9072,14 @@ export interface components {
             tagline: string | null;
             /** @description Paragraphs, split by blank lines */
             description: string | null;
-            logo_url?: string | null;
+            logo_url: string | null;
             cover_url: string | null;
             photos: components["schemas"]["SitePhoto"][];
-            address_label?: string | null;
+            address_label: string | null;
             address_city: string | null;
             address_postcode: string | null;
-            address_lat?: number | null;
-            address_lon?: number | null;
+            address_lat: number | null;
+            address_lon: number | null;
             /** @description How to get there; paragraphs */
             access_info: string | null;
             /** @description Paragraphs */
@@ -8977,13 +9089,13 @@ export interface components {
             /** @description In the order of the closed list */
             services: ("wifi" | "microwave" | "takeaway" | "terrace" | "power_outlets" | "water_fountain" | "study_area")[];
             links: components["schemas"]["SiteLink"][];
-            email?: string | null;
-            phone?: string | null;
+            email: string | null;
+            phone: string | null;
             /** @description Meals the team can serve in one service */
-            service_capacity?: number | null;
-            payment_methods?: ("izly" | "cb" | "cash" | "ticket_restaurant")[] | null;
+            service_capacity: number | null;
+            payment_methods: ("izly" | "cb" | "cash" | "ticket_restaurant")[] | null;
             /** @description None when unknown */
-            pmr_access?: boolean | null;
+            wheelchair_access: boolean | null;
             /** @description 0 is Monday */
             service_days: number[];
             service_hours: {
@@ -9032,7 +9144,7 @@ export interface components {
             service_capacity?: number | null;
             payment_methods?: ("izly" | "cb" | "cash" | "ticket_restaurant")[] | null;
             /** @description None when unknown */
-            pmr_access?: boolean | null;
+            wheelchair_access?: boolean | null;
             tagline?: string | null;
             description?: string | null;
             access_info?: string | null;
@@ -9157,7 +9269,7 @@ export interface components {
             label: string;
             is_highlighted: boolean;
             order: number;
-            color_key?: string | null;
+            color_key: string | null;
             items?: components["schemas"]["PublicMenuItem"][];
             subcategories?: components["schemas"]["PublicCategory"][];
         };
@@ -9168,7 +9280,7 @@ export interface components {
         Menu: {
             /** Format: date */
             date: string;
-            chef_note?: string | null;
+            chef_note: string | null;
             categories: components["schemas"]["PublicCategory"][];
             /** @description Dishes that may replace another, by category id */
             substitutions: {
@@ -9224,12 +9336,13 @@ export interface components {
             /** @enum {integer} */
             rating: 1 | 2 | 3;
             dish_ids: number[];
-            updated_at?: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
         };
         DishChoice: {
             id: number;
             name: string;
-            image_url?: string | null;
+            image_url: string | null;
         };
         DishGroup: {
             category_id: number;
@@ -9549,9 +9662,9 @@ export interface components {
         News: {
             id: number;
             title: string;
-            summary?: string | null;
-            description?: string | null;
-            color?: string | null;
+            summary: string | null;
+            description: string | null;
+            color: string | null;
             /**
              * Format: date
              * @description None if undated
@@ -9706,8 +9819,8 @@ export interface components {
         };
     };
     responses: {
-        /** @description Default error response */
-        DEFAULT_ERROR: {
+        /** @description Unprocessable Entity */
+        UNPROCESSABLE_ENTITY: {
             headers: {
                 [name: string]: unknown;
             };
@@ -9715,8 +9828,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Unprocessable Entity */
-        UNPROCESSABLE_ENTITY: {
+        /** @description Default error response */
+        DEFAULT_ERROR: {
             headers: {
                 [name: string]: unknown;
             };

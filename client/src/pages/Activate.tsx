@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLinkToken } from '@/hooks/useLinkToken';
 import { authApi, type ActivationLink } from '@/lib/api/auth';
 import { userApi } from '@/lib/api/user';
 import { getApiErrorMessage } from '@/lib/api/errors';
@@ -27,7 +28,7 @@ import { LANDING_PATH, orgPath, sitePath } from '@/lib/dashboard-routes';
 type Step = 'loading' | 'invalid' | 'password' | 'second-factor';
 
 export function Activate() {
-  const { token } = useParams<{ token: string }>();
+  const token = useLinkToken();
   const navigate = useNavigate();
   const { user, isLoading: sessionLoading, signIn, logout } = useAuth();
 
@@ -329,7 +330,8 @@ export function Activate() {
               <p className="text-center text-sm text-muted-foreground">
                 Vous avez déjà un compte Mariam ?{' '}
                 <Link
-                  to={`/login?next=${encodeURIComponent(`/activate/${token}`)}`}
+                  to="/login"
+                  state={{ next: `/activate#${token}` }}
                   className="text-primary underline-offset-4 hover:underline"
                 >
                   Connectez-vous pour accepter

@@ -94,6 +94,8 @@ describe('the address of a site', () => {
     address_label: "1 place de l'Université 94000 Créteil",
     address_postcode: '94000',
     address_city: 'Créteil',
+    address_lat: null,
+    address_lon: null,
   };
 
   it('takes its postcode and city to a line of their own', () => {

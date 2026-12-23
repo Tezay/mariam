@@ -89,7 +89,7 @@ export function TagsStep({ state }: { state: UseOnboardingStateReturn }) {
                         )}
                       >
                         <img
-                          src={`/certifications/${cert.logo_filename}`}
+                          src={cert.logo_url}
                           alt={cert.name}
                           className="h-3.5 w-3.5 object-contain"
                         />

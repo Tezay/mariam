@@ -76,7 +76,7 @@ class TestAFullSite:
             EventImage(event_id=event.id, storage_key='news/a.jpg', url='https://i/a.jpg'),
             RestaurantPhoto(restaurant_id=nord.id, storage_key='photos/b.jpg',
                             url='https://i/b.jpg', alt='Salle'),
-            ActivationLink(token='t' * 40, link_type='invite', restaurant_id=nord.id,
+            ActivationLink(token_hash='t' * 40, link_type='invite', restaurant_id=nord.id,
                            expires_at=datetime.now() + timedelta(days=1)),
             PushSubscription(restaurant_id=nord.id, endpoint='https://push.example/1',
                              p256dh='k', auth='a'),

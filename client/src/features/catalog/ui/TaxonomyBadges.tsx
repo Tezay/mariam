@@ -9,12 +9,9 @@ export function CertificationLogo({
   certification: CertificationItem;
   className?: string;
 }) {
-  if (!certification.logo_filename) {
-    return <span className={cn('text-[10px] uppercase', className)}>{certification.name}</span>;
-  }
   return (
     <img
-      src={`/certifications/${certification.logo_filename}`}
+      src={certification.logo_url}
       alt=""
       title={certification.name}
       className={cn('shrink-0 object-contain', className)}

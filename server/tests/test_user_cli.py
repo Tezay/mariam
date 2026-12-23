@@ -117,7 +117,7 @@ class TestSecondFactor:
         result = _run(app, 'reset-password', 'passkeyonly@mariam.app')
 
         assert result.exit_code == 0
-        assert '/reset-password/' in result.output
+        assert '/reset-password#' in result.output
 
 
 class TestEdit:
@@ -127,7 +127,7 @@ class TestEdit:
         result = _run(app, 'invite', 'new@mariam.app', '--role', 'editor', '--restaurant', str(rid))
 
         assert result.exit_code == 0
-        assert '/activate/' in result.output
+        assert '/activate#' in result.output
 
     def test_addresses_are_normalized(self, app):
         rid = make_restaurant(app, name='RU Case', code='RU_CASE')
@@ -142,7 +142,7 @@ class TestEdit:
 
     def test_a_new_address_ends_the_sessions_and_spends_the_reset_links(self, app):
         uid = make_user(app, email='moving@mariam.app')
-        link = ActivationLink.create_password_reset_link('moving@mariam.app')
+        link, _ = ActivationLink.create_password_reset_link('moving@mariam.app')
         db.session.add(link)
         db.session.commit()
         token = issue_session(uid)

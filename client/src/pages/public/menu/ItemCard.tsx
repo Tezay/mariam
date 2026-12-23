@@ -83,7 +83,7 @@ function BadgesBubble({
       {certs.slice(0, 3).map((cert) => (
         <img
           key={cert.id}
-          src={`/certifications/${cert.logo_filename}`}
+          src={cert.logo_url}
           alt={cert.name}
           title={cert.name}
           className="h-4 w-4 object-contain"

@@ -50,7 +50,7 @@ class SiteSearchQuerySchema(PageQuerySchema):
         fields.Str(validate=validate.OneOf(SERVICES)),
         metadata={'description': "Repeatable: sites offering all of them"},
     )
-    pmr = fields.Bool(metadata={'description': "Only the sites declared accessible"})
+    wheelchair_access = fields.Bool(metadata={'description': "Only the sites declared accessible"})
     open_now = fields.Bool(metadata={'description': "Only the sites serving now"})
     near = Coordinates(
         metadata={'description': "`lat,lon`: adds each site's `distance_m`; round it, it "
@@ -91,7 +91,7 @@ class SiteResultSchema(Schema):
     formulas = fields.List(fields.Str(validate=validate.OneOf(FORMULAS)), required=True)
     payment_methods = fields.List(fields.Str(validate=validate.OneOf(PAYMENT_METHODS)), required=True)
     services = fields.List(fields.Str(validate=validate.OneOf(SERVICES)), required=True)
-    pmr_access = fields.Bool(required=True, allow_none=True, metadata={'description': "None when unknown"})
+    wheelchair_access = fields.Bool(required=True, allow_none=True, metadata={'description': "None when unknown"})
     status = fields.Str(
         required=True, validate=validate.OneOf(STATUSES),
         metadata={'description': "At the time of the request, Paris time"},

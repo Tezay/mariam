@@ -14,7 +14,14 @@ import {
 import { isServed } from '@/pages/public/site/days';
 
 function dish(id: number) {
-  return { id, name: `Plat ${id}`, tags: [], certifications: [] };
+  return {
+    id,
+    name: `Plat ${id}`,
+    image_url: null,
+    tags: [],
+    certifications: [],
+    crowd_favourite: null,
+  };
 }
 
 function category(id: number, items: { id: number; out?: boolean }[]) {

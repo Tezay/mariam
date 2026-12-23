@@ -29,7 +29,7 @@ from ..services.account import (
     reset_second_factor,
 )
 from ..utils.email_address import canonical_email
-from ..utils.urls import frontend_base_url
+from ..utils.urls import activation_url, password_reset_url
 from .lookup import date_label, find_organization, find_site, row
 
 user_cli = AppGroup('user', help='Account administration.')
@@ -212,7 +212,7 @@ def invite_user(email, role, restaurant, org):
         )
 
     restaurant_id, organization_id, destination = _resolve_tenant(role, restaurant, org)
-    link = ActivationLink.create_invite_link(
+    link, token = ActivationLink.create_invite_link(
         email=email,
         role=role,
         restaurant_id=restaurant_id,
@@ -229,7 +229,7 @@ def invite_user(email, role, restaurant, org):
     db.session.commit()
 
     click.echo(f'Invited {email} ({role}) → {destination}')
-    click.echo(f'{frontend_base_url()}/activate/{link.token}')
+    click.echo(activation_url(token))
     click.echo('Expires in 72 h, single use.')
 
 
@@ -247,13 +247,13 @@ def reset_password(email):
             f'{email} has no second factor: use `user invite` to re-enrol the account.'
         )
 
-    link = ActivationLink.create_password_reset_link(email=user.email, expires_hours=72)
+    link, token = ActivationLink.create_password_reset_link(email=user.email, expires_hours=72)
     db.session.add(link)
     _audit(AuditLog.ACTION_PASSWORD_RESET_REQUEST, user, method='cli')
     db.session.commit()
 
     click.echo(f'Password reset link for {email}')
-    click.echo(f'{frontend_base_url()}/reset-password/{link.token}')
+    click.echo(password_reset_url(token))
     click.echo('Expires in 72 h, single use, second factor required.')
 
 

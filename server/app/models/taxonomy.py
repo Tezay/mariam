@@ -1,5 +1,6 @@
 """Reference tables, seeded from data/taxonomy.py by migrations."""
 from ..extensions import db
+from ..utils.urls import certification_logo_url
 
 restaurant_dietary_tags = db.Table(
     'restaurant_dietary_tags',
@@ -122,7 +123,7 @@ class Certification(db.Model):
             'scheme_type': self.scheme_type,
             'jurisdiction': self.jurisdiction,
             'guarantee': self.guarantee,
-            'logo_filename': self.logo_filename,
+            'logo_url': certification_logo_url(self.logo_filename),
             'category_id': self.category_id,
             'sort_order': self.sort_order,
         }

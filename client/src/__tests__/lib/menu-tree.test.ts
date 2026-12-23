@@ -6,7 +6,14 @@ function item(id: number, categoryId: number): MenuItem {
   return {
     id,
     category_id: categoryId,
-    dish: { id: id * 10, name: `Plat ${id}`, tags: [], certifications: [] },
+    dish: {
+      id: id * 10,
+      name: `Plat ${id}`,
+      image_url: null,
+      tags: [],
+      certifications: [],
+      crowd_favourite: null,
+    },
     order: 0,
     is_out_of_stock: false,
     out_of_stock_at: null,
@@ -15,17 +22,40 @@ function item(id: number, categoryId: number): MenuItem {
 
 const menu: Menu = {
   date: '2026-10-19',
+  chef_note: null,
   substitutions: {},
   categories: [
-    { id: 1, label: 'Entrées', is_highlighted: false, order: 0, items: [item(1, 1)] },
+    {
+      id: 1,
+      label: 'Entrées',
+      is_highlighted: false,
+      color_key: null,
+      order: 0,
+      items: [item(1, 1)],
+    },
     {
       id: 2,
       label: 'Plats',
       is_highlighted: false,
+      color_key: null,
       order: 1,
       subcategories: [
-        { id: 3, label: 'Viandes', is_highlighted: false, order: 0, items: [item(2, 3)] },
-        { id: 4, label: 'Poissons', is_highlighted: false, order: 1, items: [item(3, 4)] },
+        {
+          id: 3,
+          label: 'Viandes',
+          is_highlighted: false,
+          color_key: null,
+          order: 0,
+          items: [item(2, 3)],
+        },
+        {
+          id: 4,
+          label: 'Poissons',
+          is_highlighted: false,
+          color_key: null,
+          order: 1,
+          items: [item(3, 4)],
+        },
       ],
     },
   ],

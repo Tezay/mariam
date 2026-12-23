@@ -3,6 +3,7 @@ import {
   invitationsApi,
   membersApi,
   type Invitation,
+  type InvitationLink,
   type Member,
   type MembersScope,
 } from '@/lib/api/members';
@@ -85,6 +86,13 @@ const expiryDate = (expiresAt: string) =>
 const SHARED_ACCOUNT =
   "Ce compte a aussi accès à des restaurants que vous ne gérez pas : vous pouvez le retirer d'ici, pas le suspendre.";
 
+interface HandedLink {
+  title: string;
+  description: string;
+  note: string;
+  url: string;
+}
+
 export function UsersPage() {
   const { user: currentUser } = useAuth();
   const confirmIdentity = useStepUp();
@@ -103,8 +111,7 @@ export function UsersPage() {
   const [editingUser, setEditingUser] = useState<Member | null>(null);
   const [revokingInvitation, setRevokingInvitation] = useState<Invitation | null>(null);
   const [resettingPassword, setResettingPassword] = useState<Member | null>(null);
-  const [resetLink, setResetLink] = useState<{ name: string; url: string } | null>(null);
-  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [handedLink, setHandedLink] = useState<HandedLink | null>(null);
 
   const loadData = useCallback(async () => {
     if (!scope) return;
@@ -126,13 +133,6 @@ export function UsersPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  const copyInviteLink = (token: string) => {
-    const url = `${window.location.origin}/activate/${token}`;
-    navigator.clipboard.writeText(url);
-    setCopiedToken(token);
-    setTimeout(() => setCopiedToken(null), 2000);
-  };
 
   const openInvitation = async () => {
     if (await confirmIdentity(INVITATION_CONFIRMATION)) {
@@ -210,7 +210,12 @@ export function UsersPage() {
     try {
       const { reset_url } = await membersApi.sendPasswordReset(scope!, target.id);
       if (reset_url) {
-        setResetLink({ name: target.username || target.email, url: reset_url });
+        setHandedLink({
+          title: 'Lien de réinitialisation',
+          description: `L'e-mail n'a pas pu être envoyé. Transmettez ce lien à ${target.username || target.email} : il est valable 72 heures et ne sert qu'une fois.`,
+          note: 'Son second facteur lui sera demandé pour choisir son mot de passe.',
+          url: reset_url,
+        });
       } else {
         notify.success(`Lien envoyé à ${target.email}`, 'Il est valable 72 heures.');
       }
@@ -219,10 +224,35 @@ export function UsersPage() {
     }
   };
 
-  const copyResetLink = () => {
-    if (!resetLink) return;
-    navigator.clipboard.writeText(resetLink.url);
+  const copyHandedLink = () => {
+    if (!handedLink) return;
+    navigator.clipboard.writeText(handedLink.url);
     notify.success('Lien copié');
+  };
+
+  const handleRenewInvitation = async (invitation: Invitation) => {
+    const last = invitation.emailed
+      ? `Le lien envoyé par e-mail à ${invitation.email}`
+      : 'Le lien déjà créé';
+    const confirmed = await confirmIdentity({
+      title: 'Créer un nouveau lien',
+      description: `${last} cessera de fonctionner. Vous transmettrez le nouveau vous-même.`,
+      confirmLabel: 'Créer le lien',
+      tone: 'destructive',
+    });
+    if (!confirmed) return;
+    try {
+      const renewed = await invitationsApi.renew(scope!, invitation.id);
+      setInvitations((previous) => previous.map((inv) => (inv.id === renewed.id ? renewed : inv)));
+      setHandedLink({
+        title: "Nouveau lien d'invitation",
+        description: `Envoyez-le à ${renewed.email ?? 'la personne concernée'}. Il est valable 72 heures, ne sert qu'une fois, et ne sera plus affiché.`,
+        note: "Toute personne qui possède ce lien peut créer le compte : ne le transmettez qu'à elle.",
+        url: renewed.invite_url,
+      });
+    } catch (err) {
+      notify.error(getApiErrorMessage(err, "Le lien n'a pas pu être créé"));
+    }
   };
 
   const handleRevokeInvitation = async () => {
@@ -473,7 +503,7 @@ export function UsersPage() {
                 <div className="divide-y divide-border">
                   {invitations.map((inv) => (
                     <div
-                      key={inv.token}
+                      key={inv.id}
                       className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
@@ -495,20 +525,11 @@ export function UsersPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => copyInviteLink(inv.token)}
+                          onClick={() => handleRenewInvitation(inv)}
                           className="flex-1 gap-2 sm:flex-none"
                         >
-                          {copiedToken === inv.token ? (
-                            <>
-                              <Check className="h-4 w-4 text-green-500" />
-                              Copié
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-4 w-4" />
-                              Copier le lien
-                            </>
-                          )}
+                          <RefreshCw className="h-4 w-4" />
+                          Nouveau lien
                         </Button>
                         <Button
                           variant="ghost"
@@ -575,24 +596,19 @@ export function UsersPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={Boolean(resetLink)} onOpenChange={(open) => !open && setResetLink(null)}>
+      <AlertDialog open={Boolean(handedLink)} onOpenChange={(open) => !open && setHandedLink(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Lien de réinitialisation</AlertDialogTitle>
-            <AlertDialogDescription>
-              L'e-mail n'a pas pu être envoyé. Transmettez ce lien à {resetLink?.name} : il est
-              valable 72 heures et ne sert qu'une fois.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{handedLink?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{handedLink?.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="break-all rounded-lg bg-muted p-3 text-sm text-foreground">
-            {resetLink?.url}
+            {handedLink?.url}
           </div>
-          <p className="text-sm text-muted-foreground">
-            Son second facteur lui sera demandé pour choisir son mot de passe.
-          </p>
+          <p className="text-sm text-muted-foreground">{handedLink?.note}</p>
           <AlertDialogFooter>
             <AlertDialogCancel>Fermer</AlertDialogCancel>
-            <Button onClick={copyResetLink} className="gap-2">
+            <Button onClick={copyHandedLink} className="gap-2">
               <Copy className="h-4 w-4" />
               Copier le lien
             </Button>
@@ -642,7 +658,7 @@ function InviteModal({
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<(typeof SITE_ROLES)[number]>('editor');
   const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<Invitation | null>(null);
+  const [result, setResult] = useState<InvitationLink | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const byEmail = Boolean(email.trim());
@@ -680,7 +696,7 @@ function InviteModal({
 
   const copyLink = () => {
     if (!result) return;
-    navigator.clipboard.writeText(`${window.location.origin}/activate/${result.token}`);
+    navigator.clipboard.writeText(result.invite_url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -708,8 +724,7 @@ function InviteModal({
                 </p>
                 <p className="mt-1 text-sm">
                   L'invitation existe quand même : copiez ce lien et envoyez-le vous-même à{' '}
-                  {result.email}. Il est valable 72 h, ne fonctionne qu'une fois, et reste
-                  disponible dans les invitations en attente.
+                  {result.email}. Il est valable 72 h et ne fonctionne qu'une fois.
                 </p>
               </div>
             ) : (
@@ -733,11 +748,12 @@ function InviteModal({
               </div>
             )}
             <div className="break-all rounded-lg bg-muted p-3 text-sm text-foreground">
-              {window.location.origin}/activate/{result.token}
+              {result.invite_url}
             </div>
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               Toute personne qui possède ce lien peut créer le compte : ne le transmettez qu'à elle.
+              Copiez-le maintenant, il ne sera plus affiché.
             </p>
             <div className="flex gap-2">
               <Button onClick={copyLink} className="flex-1 gap-2">

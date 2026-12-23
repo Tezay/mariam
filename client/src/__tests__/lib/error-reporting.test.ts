@@ -62,7 +62,8 @@ it('reports the release, without the label of the buttons pressed', async () => 
 it('reports an error without the token of a link, the query or the previous page', async () => {
   initErrorReporting();
   window.history.pushState({}, '', '/activate/link-token?transfer=query-value');
-  await fetch('/v1/auth/check-reset/link-token');
+  window.history.pushState({}, '', '/reset-password#link-token');
+  await fetch('/v1/weekly-emails/link-token/unsubscribe');
 
   Sentry.captureException(new Error('crash'));
   await Sentry.flush();
@@ -70,7 +71,7 @@ it('reports an error without the token of a link, the query or the previous page
   const report = reports();
   expect(report).toContain('"crash"');
   expect(report).toContain('/activate/[token]');
-  expect(report).toContain('/check-reset/[token]');
+  expect(report).toContain('/weekly-emails/[token]');
   for (const value of ['link-token', 'query-value', 'referer-page', 'infer_ip":"auto']) {
     expect(report).not.toContain(value);
   }

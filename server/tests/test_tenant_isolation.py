@@ -166,7 +166,7 @@ class TestUserTenantIsolation:
 
     def test_cannot_see_or_revoke_other_tenant_invitation(self, app, client):
         rid_a, rid_b = _two_tenants()
-        link = ActivationLink.create_invite_link(restaurant_id=rid_b)
+        link, _ = ActivationLink.create_invite_link(restaurant_id=rid_b)
         db.session.add(link)
         db.session.commit()
         headers = auth_headers(get_token(client, email='a@mariam.app'))
@@ -309,8 +309,8 @@ class TestSupervisorManagesOnlyPeers:
         assert (membership_of(site_admin).role, user.is_active) == ('admin', True)
 
     def _invitations(self, org, rid):
-        site = ActivationLink.create_invite_link(restaurant_id=rid, organization_id=org)
-        peer = ActivationLink.create_invite_link(role='org_admin', organization_id=org)
+        site, _ = ActivationLink.create_invite_link(restaurant_id=rid, organization_id=org)
+        peer, _ = ActivationLink.create_invite_link(role='org_admin', organization_id=org)
         db.session.add_all([site, peer])
         db.session.commit()
         return site.id, peer.id

@@ -205,7 +205,7 @@ function TvDishRow({ entry }: { entry: TvDish }) {
             {certifications.map((certification) => (
               <img
                 key={certification.id}
-                src={`/certifications/${certification.logo_filename}`}
+                src={certification.logo_url}
                 alt={certification.name}
                 title={certification.name}
                 className="object-contain"
