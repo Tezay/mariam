@@ -5,7 +5,14 @@ import pyotp
 from app.extensions import db
 from app.models import User
 from app.services import sessions
-from conftest import TEST_PASSWORD, auth_headers, make_user, session_tokens, site_path
+from conftest import (
+    TEST_PASSWORD,
+    auth_headers,
+    make_user,
+    membership_of,
+    session_tokens,
+    site_path,
+)
 from tests.auth_support import (
     enable_totp,
     enroll_passkey,
@@ -16,7 +23,7 @@ from tests.auth_support import (
 
 
 def _delete(client, target_id, headers):
-    site = site_path(db.session.get(User, target_id).restaurant_id)
+    site = site_path(membership_of(target_id).restaurant_id)
     return client.delete(f'{site}/members/{target_id}', headers=headers)
 
 

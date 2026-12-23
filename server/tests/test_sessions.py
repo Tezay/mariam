@@ -9,7 +9,7 @@ from app.routes.auth._common import open_session
 from app.security import CSRF_COOKIE, SESSION_COOKIE
 from app.services import retention, sessions
 from app.utils.time import PARIS_TZ
-from conftest import auth_headers, make_user, site_path
+from conftest import auth_headers, make_user, membership_of, site_path
 from tests.auth_support import confirmed_headers, issue_session
 
 
@@ -164,12 +164,11 @@ class TestLastActivity:
         token = issue_session(uid)
 
         items = client.get(
-            f'{site_path(db.session.get(User, uid).restaurant_id)}/members',
+            f'{site_path(membership_of(uid).restaurant_id)}/members',
             headers=auth_headers(token),
         ).get_json()['items']
 
         assert items[0]['last_active_on'] == datetime.now(PARIS_TZ).date().isoformat()
-        assert 'last_login' not in items[0]
 
 
 class TestCap:
@@ -200,14 +199,6 @@ class TestEndingEverySession:
 
     def _gone(self, client, tokens):
         return all(_me(client, token).status_code == 401 for token in tokens)
-
-    def test_it_cuts_off_the_previous_releases_tokens(self, app, signed_in):
-        uid, _ = signed_in
-        user = db.session.get(User, uid)
-
-        sessions.end_all(user)
-
-        assert user.tokens_valid_after is not None
 
     def test_the_cli(self, app, client, signed_in):
         uid, tokens = signed_in

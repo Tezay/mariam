@@ -5,7 +5,7 @@ import io
 from app.extensions import db
 from app.models import AuditLog, Organization, User
 from app.models.passkey import Passkey
-from conftest import auth_headers, make_restaurant, make_user, site_path, supervise
+from conftest import auth_headers, make_restaurant, make_user, membership_of, site_path, supervise
 from tests.auth_support import confirmed_headers, issue_session
 
 
@@ -78,7 +78,7 @@ class TestScope:
         user, path = _reader(app, 'admin@mariam.app')
         _with_passkey(user.id, b'scope-cred')
         elsewhere = make_restaurant(app, name='Ailleurs', code='RU_ELSE')
-        _entry('menu_publish', restaurant_id=user.restaurant_id)
+        _entry('menu_publish', restaurant_id=membership_of(user.id).restaurant_id)
         _entry('menu_delete', restaurant_id=elsewhere)
 
         res = client.get(path, headers=auth_headers(_token(app, user.id)))
@@ -112,7 +112,7 @@ class TestScope:
         client.get(path, headers=auth_headers(_token(app, user.id)))
 
         entry = AuditLog.query.filter_by(action=AuditLog.ACTION_AUDIT_LOGS_ACCESS).one()
-        assert (entry.user_id, entry.restaurant_id) == (user.id, user.restaurant_id)
+        assert (entry.user_id, entry.restaurant_id) == (user.id, membership_of(user.id).restaurant_id)
 
 
 class TestCommandLineEntries:

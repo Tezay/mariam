@@ -18,7 +18,6 @@ from ..models import (
 )
 from ..models.menu_vote import MenuVote
 from . import telemetry
-from .access import mirror_first_place
 from .storage import storage
 
 
@@ -87,12 +86,6 @@ def remove_site(plan: RemovalPlan) -> Removal:
     site = db.session.get(Restaurant, plan.site_id)
     if site is None or site.is_active:
         raise ValueError('Only a disabled site is removed.')
-
-    for user in User.query.filter(User.id.in_(list(plan.accounts_kept))):
-        (place,) = [m for m in user.memberships if m.restaurant_id == plan.site_id]
-        user.memberships.remove(place)
-        mirror_first_place(user)
-    db.session.flush()
 
     db.session.execute(delete(Menu).where(Menu.restaurant_id == plan.site_id))
     db.session.execute(delete(Restaurant).where(Restaurant.id == plan.site_id))

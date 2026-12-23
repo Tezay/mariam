@@ -7,7 +7,7 @@ from app.models import Passkey, User
 from app.services import email_service
 from app.services.account import SecurityEvent, notify_security_event
 from app.services.email_service import Kind
-from conftest import TEST_PASSWORD, make_user, site_path
+from conftest import TEST_PASSWORD, make_user, membership_of, site_path
 from tests.auth_support import (
     confirmed_headers,
     enable_totp,
@@ -179,7 +179,7 @@ class TestResetByAnAdministrator:
         target = self._target(app)
 
         res = client.delete(
-            f'{site_path(db.session.get(User, target).restaurant_id)}/members/{target}/second-factors',
+            f'{site_path(membership_of(target).restaurant_id)}/members/{target}/second-factors',
             headers={**confirmed_headers(client, admin), **BROWSER},
         )
 
@@ -249,7 +249,7 @@ class TestSessionsEndedByAnAdministrator:
         target = make_user(app, role='editor', email='target@mariam.app')
 
         res = client.delete(
-            f'{site_path(db.session.get(User, target).restaurant_id)}/members/{target}/sessions',
+            f'{site_path(membership_of(target).restaurant_id)}/members/{target}/sessions',
             headers={**confirmed_headers(client, admin), **BROWSER},
         )
 

@@ -21,10 +21,6 @@ class User(db.Model):
     password_hash = db.Column(db.String(256), nullable=False)
     username = db.Column(db.String(80), nullable=True)
 
-    # role, restaurant_id and organization_id are only read by the previous release:
-    # services/access.py keeps them on the account's oldest place (mirror_first_place).
-    role = db.Column(db.String(20), nullable=False, default='editor')
-
     # MFA/TOTP — encrypted at rest (see services/crypto.py). Never filter on it.
     mfa_secret = db.Column(EncryptedSecret, nullable=True)
     mfa_enabled = db.Column(db.Boolean, default=False)
@@ -34,20 +30,9 @@ class User(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     is_rescue_account = db.Column(db.Boolean, default=False)
 
-    restaurant_id = db.Column(
-        db.Integer, db.ForeignKey('restaurants.id', ondelete='SET NULL'), nullable=True
-    )
-    organization_id = db.Column(
-        db.Integer, db.ForeignKey('organizations.id'), nullable=True, index=True
-    )
-
     created_at = db.Column(db.DateTime, default=utc_now_naive)
-    last_login = db.Column(db.DateTime, nullable=True)
     # The day only, in Paris: what the members page shows, and all it needs.
     last_active_on = db.Column(db.Date, nullable=True)
-    # Read by 0.23 only, whose JWTs it cuts off; written whenever every session ends,
-    # so that a rollback cannot revive one.
-    tokens_valid_after = db.Column(db.DateTime, nullable=True)
 
     notification_preferences = db.Column(db.JSON, nullable=True, default=None)
 
@@ -145,8 +130,5 @@ class User(db.Model):
         }
         return {**defaults, **(self.ui_preferences or {})}
 
-    def update_last_login(self):
-        self.last_login = utc_now_naive()
-    
     def __repr__(self):
-        return f'<User {self.email} ({self.role})>'
+        return f'<User {self.email}>'

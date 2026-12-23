@@ -21,7 +21,6 @@ from ..models.membership import OrgSupervision, SiteMembership
 from ..models.restaurant import Restaurant
 from ..models.user import User
 from ..services import sessions
-from ..services.access import mirror_first_place
 from ..services.account import (
     SecurityEvent,
     change_email,
@@ -185,7 +184,6 @@ def show_user(email):
         )
 
     row('Created', date_label(user.created_at))
-    row('Last login', date_label(user.last_login))
     row('Last active', user.last_active_on or 'never')
 
     live = sessions.live_of(user.id)
@@ -339,7 +337,6 @@ def grant_place(email, role, restaurant, org):
             ))
         else:
             previous, membership.role = membership.role, role
-    mirror_first_place(user)
     sessions.end_all(user)
     _audit(
         AuditLog.ACTION_USER_UPDATE, user, restaurant_id, organization_id,
@@ -375,7 +372,6 @@ def revoke_place(email, restaurant, org):
         raise click.ClickException('This is its last place: delete the account with `flask user delete`.')
 
     places.remove(place)
-    mirror_first_place(user)
     sessions.end_all(user)
     _audit(AuditLog.ACTION_MEMBER_REMOVE, user, restaurant_id, organization_id)
     db.session.commit()

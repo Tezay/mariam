@@ -20,7 +20,7 @@ from app.models import (
     User,
 )
 from app.utils.time import paris_today
-from conftest import auth_headers, get_token, make_restaurant, make_user, site_path
+from conftest import auth_headers, get_token, make_restaurant, make_user, membership_of, site_path
 from tests.auth_support import confirmed_headers, enable_totp, issue_session, session_headers
 
 
@@ -306,7 +306,7 @@ class TestSupervisorManagesOnlyPeers:
 
         assert {res.get_json()['code'] for res in answers} == {'supervisor_read_only'}
         user = db.session.get(User, site_admin)
-        assert (user.role, user.is_active) == ('admin', True)
+        assert (membership_of(site_admin).role, user.is_active) == ('admin', True)
 
     def _invitations(self, org, rid):
         site = ActivationLink.create_invite_link(restaurant_id=rid, organization_id=org)
@@ -350,7 +350,7 @@ class TestSupervisorManagesOnlyPeers:
         )
 
         assert res.status_code == 422
-        assert db.session.get(User, editor).role == 'editor'
+        assert membership_of(editor).role == 'editor'
 
 
 class TestDeletionNeedsStepUp:
