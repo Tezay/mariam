@@ -77,11 +77,11 @@ def send_push_notification(subscription_info: dict, payload: dict) -> bool:
             _remove_subscription(endpoint)
             return False
 
-        logger.error(f"Web Push failed (HTTP {status_code}): {e}")
+        logger.error("Web Push failed (HTTP %s): %s", status_code, e)
         return False
 
     except Exception as e:
-        logger.error(f"Push failed: {e}")
+        logger.error("Push failed: %s", e)
         return False
 
 
@@ -255,7 +255,7 @@ def check_and_send_notifications(app):
             sent_count = _check_closure_notifications(db, now, sent_count)
 
         except Exception as e:
-            logger.error(f"check_and_send_notifications failed: {e}")
+            logger.error("check_and_send_notifications failed: %s", e)
             db.session.rollback()
 
         if sent_count > 0:

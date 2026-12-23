@@ -521,6 +521,8 @@ return.
 3. Set `SENTRY_DSN` and `FRONTEND_SENTRY_DSN` in `.env`
 4. Redeploy. Empty means disabled, with no other effect.
 
+An event names the error and its place in the code, never the values: those are in the server logs.
+
 ### External uptime monitoring
 
 `GET /health/ready` returns 200 when the database and Redis answer and a traffic-counter flush

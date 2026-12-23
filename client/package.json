@@ -42,7 +42,7 @@
     "@radix-ui/react-tooltip": "^1.4.4",
     "@react-router/express": "7.18.5",
     "@react-router/node": "7.18.5",
-    "@sentry/react": "^10.74.0",
+    "@sentry/react": "^11.27.0",
     "@simplewebauthn/browser": "^13.3.0",
     "@tanstack/react-query": "^5.108.7",
     "@thumbmarkjs/thumbmarkjs": "^1.13.0",
