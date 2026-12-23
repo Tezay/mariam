@@ -21,7 +21,7 @@ const SPARSE_SERIES = 10;
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="text-lg font-bold tabular-nums text-foreground">{value}</p>
     </div>
   );

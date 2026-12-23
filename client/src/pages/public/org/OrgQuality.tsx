@@ -45,11 +45,11 @@ export function OrgQuality({
   return (
     <section className={cn('flex flex-col gap-3 rounded-[20px] border', style.box, className)}>
       <div>
-        <h2 className="flex items-center gap-2 text-[15px] font-bold">
+        <h2 className="flex items-center gap-2 text-[0.9375rem] font-bold">
           <Leaf aria-hidden className={`h-4 w-4 ${style.leaf}`} />
           Dans les assiettes
         </h2>
-        <p className={`text-[13px] ${style.subtle}`}>
+        <p className={`text-[0.8125rem] ${style.subtle}`}>
           Les plats servis ces {menus.days}&nbsp;derniers jours
         </p>
       </div>
@@ -59,7 +59,9 @@ export function OrgQuality({
             key={label}
             className={`flex flex-col-reverse rounded-2xl px-2.5 py-2.5 sm:px-3 ${style.raised}`}
           >
-            <dt className={`whitespace-nowrap text-xs sm:text-[13px] ${style.subtle}`}>{label}</dt>
+            <dt className={`whitespace-nowrap text-xs sm:text-[0.8125rem] ${style.subtle}`}>
+              {label}
+            </dt>
             <dd className="text-xl font-extrabold tracking-tight">{formatShare(value)}</dd>
           </div>
         ))}

@@ -53,44 +53,38 @@ export function AdminMenuItemCard({
   };
 
   const rowContent = (
-    <div className="flex items-center gap-1">
-      {dishImage && (
-        <div className="relative z-10 h-20 w-20 shrink-0 overflow-hidden rounded-2xl">
-          <img src={dishImage} alt={dishName} className="h-full w-full object-cover" />
-        </div>
-      )}
-
+    <div className="relative">
       <div
-        className="relative z-0 min-w-0 flex-1"
-        style={dishImage ? { marginLeft: '-12px' } : undefined}
+        className={cn(
+          'flex items-center gap-3 rounded-2xl transition-colors',
+          dishImage ? 'p-2 pr-3' : 'px-3 py-2.5',
+          isOos && 'border-b-4 border-border bg-muted'
+        )}
+        style={
+          isOos
+            ? undefined
+            : { backgroundColor: color.bg, borderBottom: `4px solid ${color.border}` }
+        }
       >
-        <div
+        {dishImage && (
+          <img
+            src={dishImage}
+            alt=""
+            className={cn('h-14 w-14 shrink-0 rounded-xl object-cover', isOos && 'grayscale')}
+          />
+        )}
+        <p
           className={cn(
-            'rounded-2xl px-3 py-2.5 transition-colors',
-            isOos && 'border-b-4 border-border bg-muted'
+            'min-w-0 flex-1 truncate text-sm font-bold leading-snug transition-all',
+            isOos && 'text-muted-foreground line-through'
           )}
-          style={
-            isOos
-              ? undefined
-              : {
-                  backgroundColor: color.bg,
-                  borderBottom: `4px solid ${color.border}`,
-                }
-          }
+          style={isOos ? undefined : { color: color.label }}
+          title={dishName}
         >
-          <p
-            className={cn(
-              'truncate text-sm font-bold leading-snug transition-all',
-              isOos && 'text-muted-foreground line-through'
-            )}
-            style={isOos ? undefined : { color: color.label }}
-            title={dishName}
-          >
-            {dishName || <span className="font-normal italic opacity-50">Plat sans nom</span>}
-          </p>
-          <AdminTagsBubble item={item} />
-        </div>
+          {dishName || <span className="font-normal italic opacity-50">Plat sans nom</span>}
+        </p>
       </div>
+      <AdminTagsBubble item={item} />
     </div>
   );
 
@@ -103,7 +97,8 @@ export function AdminMenuItemCard({
         transition: 'grid-template-rows 300ms ease, opacity 200ms ease',
       }}
     >
-      <div style={{ overflow: 'hidden' }}>
+      {/* The padding holds the tags' bubble, which hangs below its box and would be clipped. */}
+      <div className="overflow-hidden pb-3">
         <ContextMenu>
           <ContextMenuTrigger asChild>
             <div>

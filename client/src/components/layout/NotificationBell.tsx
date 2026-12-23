@@ -110,7 +110,7 @@ export function NotificationBell() {
             <span
               data-testid="bell-count"
               className={cn(
-                'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none ring-2 ring-card',
+                'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-bold leading-none ring-2 ring-card',
                 unseen
                   ? 'bg-destructive text-destructive-foreground'
                   : 'bg-muted text-muted-foreground'

@@ -87,7 +87,7 @@ export function WeekCategoryBox({
           <button
             type="button"
             onClick={() => selection.toggleGroup(date, items)}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-1 py-0.5 text-[10px] font-bold uppercase tracking-widest transition-colors hover:bg-muted"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-1 py-0.5 text-[0.625rem] font-bold uppercase tracking-widest transition-colors hover:bg-muted"
             style={{ color: headerTextColor }}
           >
             <SelectionCheckbox
@@ -100,7 +100,7 @@ export function WeekCategoryBox({
           </button>
         ) : (
           <span
-            className="whitespace-nowrap text-[10px] font-bold uppercase tracking-widest"
+            className="whitespace-nowrap text-[0.625rem] font-bold uppercase tracking-widest"
             style={{ color: headerTextColor }}
           >
             {category.label}
@@ -139,7 +139,7 @@ export function WeekCategoryBox({
                     />
                   )}
                   <p
-                    className="text-[9px] font-bold uppercase tracking-widest"
+                    className="text-[0.5625rem] font-bold uppercase tracking-widest"
                     style={{ color: subColor.sectionLabel }}
                   >
                     {sub.label}

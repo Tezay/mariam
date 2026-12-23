@@ -4,6 +4,7 @@ import type { MenuItemData } from '../menu-types';
 import type { CategoryColor } from '@/lib/category-colors';
 import { TagIcon } from '@/components/TagIcon';
 import { formatParisTime } from '@/lib/date-utils';
+import { cn } from '@/lib/utils';
 
 const TAG_ICON_COLOR: Record<string, { text: string; bg: string }> = {
   green: { text: 'text-green-600', bg: 'bg-green-50' },
@@ -21,14 +22,13 @@ interface ItemCardProps {
   item: MenuItemData;
   categoryColor: CategoryColor;
   isHighlighted: boolean;
-  imagePosition?: 'left' | 'right';
   isNew?: boolean;
   selected?: boolean;
   onTap: () => void;
 }
 
 const PILL =
-  'flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide';
+  'flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[0.5625rem] font-bold uppercase tracking-wide';
 
 function TopBubbles({ item, isNew }: { item: MenuItemData; isNew: boolean }) {
   const since = item.out_of_stock_at;
@@ -63,7 +63,7 @@ function BadgesBubble({
   const hasCerts = certs.length > 0;
   if (!hasTags && !hasCerts) return null;
   return (
-    <div className="absolute bottom-0 right-2 z-20 flex translate-y-1/3 items-center gap-1 rounded-full border border-gray-200 bg-white px-1 py-1.5 shadow-sm">
+    <span className="absolute bottom-0 right-2 z-20 flex translate-y-1/3 items-center gap-1 rounded-full border border-gray-200 bg-white px-1 py-1.5 shadow-sm">
       {tags.slice(0, 4).map((tag) => {
         const colors = TAG_ICON_COLOR[tag.color] ?? {
           text: 'text-gray-500',
@@ -89,7 +89,7 @@ function BadgesBubble({
           className="h-4 w-4 object-contain"
         />
       ))}
-    </div>
+    </span>
   );
 }
 
@@ -105,7 +105,6 @@ export function ItemCard({
   item,
   categoryColor,
   isHighlighted,
-  imagePosition = 'right',
   isNew = false,
   selected,
   onTap,
@@ -118,90 +117,78 @@ export function ItemCard({
   const tags = item.dish?.tags ?? [];
   const dishImage = item.dish?.image_url ?? undefined;
 
-  if (isHighlighted) {
-    const showImage = !!dishImage;
+  const box = {
+    backgroundColor: categoryColor.bg,
+    borderBottom: `4px solid ${categoryColor.border}`,
+  };
 
+  if (isHighlighted) {
     return (
       <div className="relative">
         <button
           type="button"
           onClick={onTap}
           aria-pressed={selected}
-          className="flex w-full items-center text-left transition-transform active:scale-[0.98]"
+          className={cn(
+            'flex w-full items-center gap-3 rounded-2xl text-left transition-transform active:scale-[0.98]',
+            dishImage ? 'p-2 pr-4' : 'p-4'
+          )}
+          style={box}
         >
-          {imagePosition === 'left' && showImage && (
-            <div className="relative z-10 h-28 w-28 shrink-0 overflow-hidden rounded-2xl lg:h-32 lg:w-32">
+          {dishImage && (
+            <span className="relative h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl">
               {!imgLoaded && (
-                <div className="absolute inset-0 animate-pulse rounded-2xl bg-site-placeholder" />
+                <span className="absolute inset-0 animate-pulse bg-site-placeholder" />
               )}
               <img
                 src={dishImage}
-                alt={dishName}
-                className={`h-full w-full object-cover transition-opacity duration-200 ${imgLoaded ? 'opacity-100' : 'opacity-0'}`}
+                alt=""
+                className={cn(
+                  'h-full w-full object-cover transition-opacity duration-200',
+                  imgLoaded ? 'opacity-100' : 'opacity-0',
+                  isOutOfStock && 'grayscale'
+                )}
                 onLoad={() => setImgLoaded(true)}
               />
-            </div>
+            </span>
           )}
-
-          <div
-            className={`relative z-0 flex-1 rounded-2xl px-4 py-4 ${imagePosition === 'left' && showImage ? 'ml-[-12px]' : ''} ${imagePosition === 'right' && showImage ? 'mr-[-12px]' : ''}`}
-            style={{
-              backgroundColor: categoryColor.bg,
-              borderBottom: `4px solid ${categoryColor.border}`,
-            }}
+          <span
+            className={cn(
+              'line-clamp-2 min-w-0 flex-1 break-words text-base font-bold leading-snug lg:text-[1.0625rem]',
+              isOutOfStock && 'line-through opacity-60'
+            )}
+            style={{ color: categoryColor.label }}
           >
-            <TopBubbles item={item} isNew={isNew} />
-            {selected && <SelectedMark />}
-            <p
-              className={`line-clamp-2 text-base font-bold leading-snug lg:text-[17px] ${isOutOfStock ? 'line-through opacity-60' : ''}`}
-              style={{ color: categoryColor.label }}
-            >
-              {dishName}
-            </p>
-            <BadgesBubble tags={tags} certs={certs} />
-          </div>
-
-          {imagePosition === 'right' && showImage && (
-            <div className="relative z-10 h-28 w-28 shrink-0 overflow-hidden rounded-2xl lg:h-32 lg:w-32">
-              {!imgLoaded && (
-                <div className="absolute inset-0 animate-pulse rounded-2xl bg-site-placeholder" />
-              )}
-              <img
-                src={dishImage}
-                alt={dishName}
-                className={`h-full w-full object-cover transition-opacity duration-200 ${imgLoaded ? 'opacity-100' : 'opacity-0'}`}
-                onLoad={() => setImgLoaded(true)}
-              />
-            </div>
-          )}
+            {dishName}
+          </span>
+          <TopBubbles item={item} isNew={isNew} />
+          {selected && <SelectedMark />}
+          <BadgesBubble tags={tags} certs={certs} />
         </button>
       </div>
     );
   }
 
   return (
-    <div className="relative">
+    <div className="relative h-full">
       <button
         type="button"
         onClick={onTap}
-        className="flex min-h-[52px] w-full items-center rounded-2xl px-3 text-left transition-transform active:scale-[0.97] lg:min-h-[60px] lg:px-3.5"
-        style={{
-          backgroundColor: categoryColor.bg,
-          borderBottom: `4px solid ${categoryColor.border}`,
-          paddingTop: '10px',
-          paddingBottom: '10px',
-        }}
+        className="flex h-full min-h-[52px] w-full items-center rounded-2xl px-3 py-3.5 text-left transition-transform active:scale-[0.97] lg:min-h-[60px] lg:px-3.5"
+        style={box}
       >
-        <TopBubbles item={item} isNew={isNew} />
-        <p
-          className={`line-clamp-1 w-full text-sm font-bold leading-tight lg:text-[15px] ${isOutOfStock ? 'line-through opacity-60' : ''}`}
+        <span
+          className={cn(
+            'line-clamp-2 w-full break-words text-sm font-bold leading-tight lg:text-[0.9375rem]',
+            isOutOfStock && 'line-through opacity-60'
+          )}
           style={{ color: categoryColor.label }}
         >
           {dishName}
-        </p>
+        </span>
+        <TopBubbles item={item} isNew={isNew} />
+        <BadgesBubble tags={tags} certs={certs} />
       </button>
-
-      <BadgesBubble tags={tags} certs={certs} />
     </div>
   );
 }

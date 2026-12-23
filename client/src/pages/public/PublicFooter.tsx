@@ -10,7 +10,7 @@ export function PublicFooter({ links, children }: { links: FooterLinks; children
     <footer className="border-t border-site-line">
       <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-3.5 px-4 py-6 lg:flex-row lg:justify-between lg:px-6 lg:py-5">
         {children}
-        <div className="flex flex-wrap justify-center gap-x-4 whitespace-nowrap text-xs text-site-subtle lg:w-full lg:justify-between lg:text-[13px]">
+        <div className="flex flex-wrap justify-center gap-x-4 whitespace-nowrap text-xs text-site-subtle lg:w-full lg:justify-between lg:text-[0.8125rem]">
           <a href="https://mariam.app" target="_blank" rel="noopener noreferrer" className={LINK}>
             Alimenté par mariam.app
           </a>

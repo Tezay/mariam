@@ -133,7 +133,10 @@ function SingleDatePicker({ onSelect, onBack }: SingleDatePickerProps) {
 
       <div className="mb-1 grid grid-cols-7">
         {FR_DAYS_MINI.map((d, i) => (
-          <div key={i} className="py-0.5 text-center text-[10px] font-medium text-muted-foreground">
+          <div
+            key={i}
+            className="py-0.5 text-center text-[0.625rem] font-medium text-muted-foreground"
+          >
             {d}
           </div>
         ))}
@@ -150,7 +153,7 @@ function SingleDatePicker({ onSelect, onBack }: SingleDatePickerProps) {
               type="button"
               onClick={() => setSelected(date === selected ? null : date)}
               className={cn(
-                'rounded-lg py-1 text-center text-[11px] transition-colors',
+                'rounded-lg py-1 text-center text-[0.6875rem] transition-colors',
                 !inMonth && 'opacity-25',
                 isToday && !isSelected && 'font-bold text-primary',
                 isSelected
@@ -178,6 +181,8 @@ function SingleDatePicker({ onSelect, onBack }: SingleDatePickerProps) {
 
 interface CalendarToolbarProps {
   label: string;
+  /** The week alone: the phone's two views show nothing longer. */
+  phoneLabel: string;
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
@@ -195,6 +200,7 @@ interface CalendarToolbarProps {
 
 export function CalendarToolbar({
   label,
+  phoneLabel,
   onPrev,
   onNext,
   onToday,
@@ -221,14 +227,14 @@ export function CalendarToolbar({
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5 border-b border-border bg-card px-3 py-2">
-      <div className="flex items-center gap-1">
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-card px-3 py-2">
+      <div className="flex items-center">
         <button
           type="button"
           onClick={onPrev}
           disabled={!canGoPrev}
           className={cn(
-            'rounded-lg p-1.5 text-muted-foreground transition-colors',
+            'flex h-10 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors',
             canGoPrev ? 'hover:bg-muted' : 'cursor-not-allowed opacity-40'
           )}
           aria-label="Précédent"
@@ -240,7 +246,7 @@ export function CalendarToolbar({
           onClick={onNext}
           disabled={!canGoNext}
           className={cn(
-            'rounded-lg p-1.5 text-muted-foreground transition-colors',
+            'flex h-10 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors',
             canGoNext ? 'hover:bg-muted' : 'cursor-not-allowed opacity-40'
           )}
           aria-label="Suivant"
@@ -252,15 +258,14 @@ export function CalendarToolbar({
       <button
         type="button"
         onClick={onToday}
-        className="min-w-0 max-w-[200px] truncate text-sm font-semibold text-foreground transition-colors hover:text-primary"
+        className="w-min max-w-[200px] shrink-0 text-left text-xs font-semibold leading-tight text-foreground transition-colors hover:text-primary md:w-auto md:shrink md:truncate md:text-sm"
       >
-        {label}
+        <span className="md:hidden">{phoneLabel}</span>
+        <span className="hidden md:inline">{label}</span>
       </button>
 
-      <div className="flex-1" />
-
       {/* One group, so that they never wrap apart */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <div className="relative hidden items-center rounded-xl border border-border bg-muted/40 p-0.5 md:flex">
           <span
             aria-hidden
@@ -308,7 +313,7 @@ export function CalendarToolbar({
               onClick={() => onMobileView(key)}
               style={{ width: `${100 / MOBILE_VIEWS.length}%` }}
               className={cn(
-                'relative z-10 select-none rounded-[9px] px-3 py-1 text-sm font-medium transition-colors',
+                'relative z-10 select-none rounded-[9px] px-2 py-1 text-sm font-medium transition-colors',
                 mobileView === key
                   ? 'text-foreground'
                   : 'text-muted-foreground hover:text-foreground'

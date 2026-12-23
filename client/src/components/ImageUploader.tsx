@@ -232,7 +232,7 @@ function PendingImagePreview({
       {preview && (
         <img src={preview} alt={file.name} className="h-full w-full object-cover opacity-80" />
       )}
-      <div className="absolute bottom-0 left-0 right-0 bg-primary/80 py-0.5 text-center text-[10px] text-primary-foreground">
+      <div className="absolute bottom-0 left-0 right-0 bg-primary/80 py-0.5 text-center text-[0.625rem] text-primary-foreground">
         En attente
       </div>
       {!disabled && (

@@ -136,11 +136,11 @@
    READING SETTINGS, set on <html> by src/theme-init.js
    ======================================== */
 html[data-text-size='large'] {
-  font-size: 112.5%;
+  --text-scale: 1.125;
 }
 
 html[data-text-size='larger'] {
-  font-size: 125%;
+  --text-scale: 1.25;
 }
 
 html[data-font='atkinson'] {
@@ -233,9 +233,17 @@ html.dark[data-contrast='more'] {
   margin: 0;
 }
 
+/* Percentages, so a larger default chosen in the browser still counts. */
 html {
+  font-size: calc(100% * var(--text-scale, 1));
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+@media (max-width: 639px) {
+  html {
+    font-size: calc(106.25% * var(--text-scale, 1));
+  }
 }
 
 body {

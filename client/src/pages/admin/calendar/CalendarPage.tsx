@@ -87,6 +87,15 @@ function formatWeekLabel(monday: string): string {
   return `${m.getDate()} ${FR_MONTHS_SHORT[m.getMonth()]} – ${s.getDate()} ${FR_MONTHS_SHORT[s.getMonth()]} ${s.getFullYear()}`;
 }
 
+// Two short lines on a phone: the unbreakable characters choose where they part.
+function formatPhoneWeekLabel(monday: string): string {
+  const [m, s] = [monday, addDays(monday, 6)].map((date) => new Date(date + 'T12:00:00'));
+  const [from, to] = [m, s].map((day) => FR_MONTHS_SHORT[day.getMonth()]);
+  return from === to
+    ? `${m.getDate()}–\u2060${s.getDate()} ${to}`
+    : `${m.getDate()}\u00a0${from}\u00a0– ${s.getDate()}\u00a0${to}`;
+}
+
 function formatMonthLabel(year: number, month: number): string {
   return `${FR_MONTHS_LONG[month]} ${year}`;
 }
@@ -382,6 +391,7 @@ export function CalendarPage() {
       <>
         <CalendarToolbar
           label={toolbarLabel}
+          phoneLabel={formatPhoneWeekLabel(getMondayOfWeek(centerDate))}
           onPrev={handlePrev}
           onNext={handleNext}
           onToday={handleToday}

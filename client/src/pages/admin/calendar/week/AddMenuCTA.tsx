@@ -45,7 +45,7 @@ const OptionButton = forwardRef<HTMLButtonElement, OptionButtonProps>(
         >
           {label}
         </p>
-        <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">{desc}</p>
+        <p className="mt-0.5 text-[0.625rem] leading-tight text-muted-foreground">{desc}</p>
       </div>
     </button>
   )
@@ -71,7 +71,7 @@ export function AddMenuCTA({ date, onStartOnboarding, onImportCsv, onImported }:
   const wrap = (children: ReactNode) => (
     <div className="space-y-1 rounded-xl border border-border bg-card p-2">
       <div className="mb-1 flex items-center justify-between px-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
           Ajouter un menu
         </span>
         <button

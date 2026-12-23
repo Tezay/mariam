@@ -44,7 +44,7 @@ export function MenuPreviewDrawer({
           key={count}
           animate={{ scale: [1, 1.25, 1] }}
           transition={{ duration: 0.3 }}
-          className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground"
+          className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-bold text-primary-foreground"
         >
           {count}
         </motion.span>
@@ -55,7 +55,7 @@ export function MenuPreviewDrawer({
           <SheetHeader className="h-14 shrink-0 flex-row items-center justify-between space-y-0 border-b border-border px-4 text-left">
             <div className="min-w-0">
               <SheetTitle className="truncate text-sm capitalize">{dateLabel}</SheetTitle>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 {count} plat{count > 1 ? 's' : ''} ·{' '}
                 {editor.menuStatus === 'published' ? 'publié' : 'brouillon'}
               </p>

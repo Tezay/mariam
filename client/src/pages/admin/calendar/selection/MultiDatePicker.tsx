@@ -92,7 +92,7 @@ export function MultiDatePicker({ selected, onChange }: MultiDatePickerProps) {
       </div>
       <div className="mb-1 grid grid-cols-7">
         {FR_DAYS_MINI.map((dl, i) => (
-          <div key={i} className="text-center text-[10px] font-medium text-muted-foreground">
+          <div key={i} className="text-center text-[0.625rem] font-medium text-muted-foreground">
             {dl}
           </div>
         ))}
@@ -109,7 +109,7 @@ export function MultiDatePicker({ selected, onChange }: MultiDatePickerProps) {
               disabled={!isCurrentMonth}
               onClick={() => toggle(date)}
               className={cn(
-                'aspect-square w-full rounded-md text-[11px] font-medium transition-colors',
+                'aspect-square w-full rounded-md text-[0.6875rem] font-medium transition-colors',
                 !isCurrentMonth && 'pointer-events-none opacity-20',
                 isSelected && 'bg-primary text-white',
                 !isSelected && isCurrentMonth && 'hover:bg-muted'

@@ -57,7 +57,7 @@ export function LinksField({ state }: { state: PublicPageState }) {
                         label: kind === 'website' ? (link.label ?? '') : null,
                       });
                     }}
-                    className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                    className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base text-foreground md:text-sm"
                   >
                     {LINK_KINDS.map((kind) => (
                       <option

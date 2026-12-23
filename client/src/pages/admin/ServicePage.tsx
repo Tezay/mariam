@@ -89,7 +89,7 @@ function ItemRow({ item, isToggling, onToggle }: ItemRowProps) {
               <Badge
                 key={tag.id}
                 variant="outline"
-                className="gap-1 px-1.5 py-0 text-[10px] font-normal"
+                className="gap-1 px-1.5 py-0 text-[0.625rem] font-normal"
               >
                 <TagIcon name={tag.icon} className="h-2.5 w-2.5" />
                 {tag.label}
@@ -99,7 +99,7 @@ function ItemRow({ item, isToggling, onToggle }: ItemRowProps) {
         )}
       </div>
       {isOut && (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[0.625rem] font-semibold text-amber-600 dark:text-amber-400">
           <PackageX className="h-3 w-3" />
           {item.out_of_stock_at
             ? `Épuisé à ${formatParisTime(new Date(item.out_of_stock_at))}`
@@ -203,9 +203,9 @@ function ChefNoteCard({ value, saving, onChange, onBlur }: ChefNoteCardProps) {
         onBlur={onBlur}
         placeholder="Message affiché sur l'écran public…"
         maxLength={300}
-        className="w-full resize-none rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none transition-shadow focus:ring-2 focus:ring-primary"
+        className="w-full resize-none rounded-lg border border-border bg-background px-2.5 py-2 text-base outline-none transition-shadow focus:ring-2 focus:ring-primary md:text-sm"
       />
-      <p className="text-right text-[10px] text-muted-foreground">{value.length}/300</p>
+      <p className="text-right text-[0.625rem] text-muted-foreground">{value.length}/300</p>
     </div>
   );
 }

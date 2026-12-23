@@ -204,7 +204,7 @@ export function WeekDayColumn({
                   onClick={showPublished ? editor.unpublishMenu : editor.publishMenu}
                   title={title}
                   className={cn(
-                    'rounded-lg px-1.5 py-0.5 text-[10px] font-semibold transition-colors',
+                    'rounded-lg px-1.5 py-0.5 text-[0.625rem] font-semibold transition-colors',
                     'disabled:cursor-not-allowed disabled:opacity-40',
                     showPublished
                       ? 'text-muted-foreground hover:bg-muted'
@@ -225,7 +225,9 @@ export function WeekDayColumn({
             {closure.reason ?? 'Fermeture exceptionnelle'}
           </p>
           {closure.description && (
-            <p className="text-[10px] leading-snug text-muted-foreground">{closure.description}</p>
+            <p className="text-[0.625rem] leading-snug text-muted-foreground">
+              {closure.description}
+            </p>
           )}
           {canEdit && (
             <button

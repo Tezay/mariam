@@ -14,7 +14,7 @@ export function TagsStep({ state }: { state: UseOnboardingStateReturn }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pt-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          <p className="text-[0.625rem] font-bold uppercase tracking-widest text-muted-foreground">
             Nouveau plat
           </p>
           <h2 className="mt-0.5 break-words text-lg font-semibold text-foreground">
@@ -31,7 +31,7 @@ export function TagsStep({ state }: { state: UseOnboardingStateReturn }) {
           <div className="space-y-5">
             {tagConfig.dietary_tags.length > 0 && (
               <div>
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="mb-2 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   Tags alimentaires
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -70,7 +70,7 @@ export function TagsStep({ state }: { state: UseOnboardingStateReturn }) {
 
             {tagConfig.certifications.length > 0 && (
               <div>
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="mb-2 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   Certifications
                 </p>
                 <div className="flex flex-wrap gap-2">

@@ -58,7 +58,7 @@ export function StatusPill({ active }: { active: boolean }) {
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'w-full rounded-lg border border-input bg-background px-3 py-2 text-base md:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function PrimaryButton({
   children,

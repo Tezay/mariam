@@ -22,7 +22,7 @@ export function EventCard({ event, compact = false, onEdit }: EventCardProps) {
         }}
       >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-        <span className="flex-1 truncate text-[10px] font-semibold" style={{ color }}>
+        <span className="flex-1 truncate text-[0.625rem] font-semibold" style={{ color }}>
           {event.title}
         </span>
         {onEdit && <Pencil className="h-2.5 w-2.5 shrink-0" style={{ color }} />}
@@ -50,7 +50,7 @@ export function EventCard({ event, compact = false, onEdit }: EventCardProps) {
 
       <div className="min-w-0 flex-1">
         <span
-          className="mb-1.5 inline-block rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+          className="mb-1.5 inline-block rounded-full px-2 py-0.5 text-[0.5625rem] font-semibold uppercase tracking-wide"
           style={{
             color,
             backgroundColor: color + '18',
@@ -73,7 +73,7 @@ export function EventCard({ event, compact = false, onEdit }: EventCardProps) {
           <button
             type="button"
             onClick={() => onEdit(event)}
-            className="mt-1.5 flex items-center gap-1 text-xs font-medium opacity-70 transition-opacity hover:opacity-100"
+            className="-mb-2 flex min-h-8 items-center gap-1 text-xs font-medium opacity-70 transition-opacity hover:opacity-100"
             style={{ color }}
           >
             <Pencil className="h-3 w-3" />

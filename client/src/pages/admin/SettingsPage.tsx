@@ -43,7 +43,7 @@ export function SettingsLayout() {
           {sections.map((section, index) => (
             <div key={section.path} className="shrink-0">
               {section.group !== sections[index - 1]?.group && (
-                <p className="hidden px-2 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70 md:block">
+                <p className="hidden px-2 pb-1.5 pt-5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground/70 md:block">
                   {section.group}
                 </p>
               )}

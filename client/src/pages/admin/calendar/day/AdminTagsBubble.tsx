@@ -1,14 +1,7 @@
 import { TagIcon } from '@/components/TagIcon';
 import type { EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
 
-interface AdminTagsBubbleProps {
-  item: EditorItem;
-  // editor and canEdit kept for API compat
-  editor?: unknown;
-  canEdit?: boolean;
-}
-
-export function AdminTagsBubble({ item }: AdminTagsBubbleProps) {
+export function AdminTagsBubble({ item }: { item: EditorItem }) {
   const tags = item.dish?.tags ?? [];
   const certs = item.dish?.certifications ?? [];
   const hasBadges = tags.length > 0 || certs.length > 0;

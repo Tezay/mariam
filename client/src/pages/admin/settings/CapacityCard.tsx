@@ -25,7 +25,7 @@ export function CapacityCard({ state }: { state: SettingsState }) {
           l'affiche, et l'équipe y indique depuis « Service » quand il est atteint.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-6 md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+      <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
         <div className="space-y-1.5">
           <Label htmlFor="service-capacity">Repas par service</Label>
           <Input

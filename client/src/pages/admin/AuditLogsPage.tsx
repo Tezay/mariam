@@ -257,7 +257,7 @@ export function AuditLogsPage() {
                     setSiteFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
                 >
                   <option value="">Tous les sites</option>
                   {sites.map((option) => (
@@ -277,7 +277,7 @@ export function AuditLogsPage() {
                   setActionFilter(e.target.value);
                   setPage(1);
                 }}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-base text-foreground md:text-sm"
               >
                 <option value="">Toutes les actions</option>
                 {Object.entries(ACTION_LABELS).map(([key, label]) => (
@@ -363,7 +363,7 @@ export function AuditLogsPage() {
             </Table>
           </Card>
 
-          <div className="mt-6 flex items-center justify-between">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               {total} log{total > 1 ? 's' : ''} au total
             </p>

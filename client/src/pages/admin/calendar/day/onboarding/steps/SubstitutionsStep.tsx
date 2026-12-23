@@ -15,7 +15,7 @@ export function SubstitutionsStep({ state }: { state: UseOnboardingStateReturn }
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4">
         <div>
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-orange-500">
+          <p className="flex items-center gap-1.5 text-[0.625rem] font-bold uppercase tracking-widest text-orange-500">
             <ArrowLeftRight className="h-3 w-3" />
             En cas de rupture
           </p>

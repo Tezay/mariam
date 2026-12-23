@@ -55,7 +55,7 @@ export function AddDishCombobox({ categoryId, editor, compact }: AddDishCombobox
           type="button"
           className={
             compact
-              ? 'mt-1 flex w-full items-center justify-center gap-1 px-1 py-0.5 text-[10px] text-muted-foreground/60 transition-colors hover:text-primary'
+              ? 'mt-1 flex w-full items-center justify-center gap-1 px-1 py-0.5 text-[0.625rem] text-muted-foreground/60 transition-colors hover:text-primary'
               : 'mt-2 flex items-center gap-1.5 px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-primary'
           }
         >
@@ -85,7 +85,7 @@ export function AddDishCombobox({ categoryId, editor, compact }: AddDishCombobox
                   >
                     <span className="truncate text-sm">{dish.name}</span>
                     {dish.usage_count > 0 && (
-                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                      <span className="shrink-0 text-[0.625rem] text-muted-foreground">
                         ×{dish.usage_count}
                       </span>
                     )}

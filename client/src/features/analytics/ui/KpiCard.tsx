@@ -35,7 +35,7 @@ export function KpiCard({ label, value, hint, delta, icon: Icon, loading, pendin
       ) : pending ? (
         <p className="mt-3 text-sm text-muted-foreground">{pending}</p>
       ) : (
-        <div className="mt-2 text-[26px] font-bold tabular-nums leading-tight tracking-tight text-foreground">
+        <div className="mt-2 text-[1.625rem] font-bold tabular-nums leading-tight tracking-tight text-foreground">
           {value}
         </div>
       )}

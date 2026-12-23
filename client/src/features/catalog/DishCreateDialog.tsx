@@ -100,7 +100,7 @@ export function DishCreateDialog({
                 setCategoryId(event.target.value ? Number(event.target.value) : '');
                 setDuplicate(null);
               }}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-base text-foreground md:text-sm"
             >
               <option value="">Aucune catégorie</option>
               {leafCategories(categories).map((category) => (

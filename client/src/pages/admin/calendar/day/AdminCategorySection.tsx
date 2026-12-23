@@ -29,7 +29,7 @@ function SubstitutionPopoverButton({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`flex shrink-0 items-center gap-1 rounded-lg border bg-background px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+          className={`flex shrink-0 items-center gap-1 rounded-lg border bg-background px-1.5 py-0.5 text-[0.625rem] font-medium transition-colors ${
             hasSubstitutes
               ? 'border-orange-200 text-orange-500 hover:bg-orange-50 dark:border-orange-800/50 dark:hover:bg-orange-950/30'
               : 'border-border text-muted-foreground/60 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-500 dark:hover:bg-orange-950/30'
@@ -40,7 +40,7 @@ function SubstitutionPopoverButton({
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-3" align="end">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-orange-500">
+        <p className="mb-2 text-[0.625rem] font-semibold uppercase tracking-wider text-orange-500">
           Substitut si rupture
         </p>
         <SubstitutionsSection categoryId={categoryId} editor={editor} />
@@ -60,7 +60,7 @@ interface ItemListProps {
 function ItemList({ items, actualCategory, editor, canEdit, hint }: ItemListProps) {
   return (
     <>
-      <div className="space-y-2">
+      <div>
         {items.map((item, idx) => (
           <AdminMenuItemCard
             key={item.id ?? `new-${idx}`}

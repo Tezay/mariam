@@ -49,7 +49,7 @@ function TimeField({
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="rounded-lg border border-site-line bg-site-surface px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-site-brand"
+        className="rounded-lg border border-site-line bg-site-surface px-3 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-site-brand md:text-sm"
       />
     </div>
   );

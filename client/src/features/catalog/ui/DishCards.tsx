@@ -71,7 +71,7 @@ export function DishCards({
                   <p className="min-w-0 flex-1 truncate font-medium text-foreground">{row.name}</p>
                   {scope === 'org' && missingPhotos > 0 && (
                     <span
-                      className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground"
+                      className="flex shrink-0 items-center gap-1 text-[0.6875rem] text-muted-foreground"
                       title={`${missingPhotos} sites sans photo`}
                     >
                       <ImageOff className="h-3 w-3" aria-hidden />

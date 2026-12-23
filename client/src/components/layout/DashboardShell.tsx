@@ -51,7 +51,7 @@ function ContentSkeleton() {
 }
 
 const BOTTOM_ITEM =
-  'flex w-16 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[10px] leading-tight transition-colors';
+  'flex w-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[0.625rem] leading-tight transition-colors';
 
 function bottomItemClass(isActive: boolean) {
   return cn(
@@ -74,7 +74,7 @@ function MobileBottomNav({
   return (
     <motion.nav
       data-tour="nav-mobile"
-      className="fixed bottom-4 left-1/2 z-30 flex items-center gap-0.5 rounded-full border border-border/40 bg-background/70 p-1.5 shadow-lg shadow-black/10 backdrop-blur-xl backdrop-saturate-150 sidebar:hidden"
+      className="fixed bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] items-center gap-0.5 rounded-full border border-border/40 bg-background/70 p-1.5 shadow-lg shadow-black/10 backdrop-blur-xl backdrop-saturate-150 sidebar:hidden"
       // framer-motion drives the transform, so the -translate-x-1/2 centering
       // has to go through `x` or a Tailwind class would be overwritten.
       initial={{ opacity: 0, y: 12, x: '-50%' }}

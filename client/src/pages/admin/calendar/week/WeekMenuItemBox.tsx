@@ -89,7 +89,7 @@ export function WeekMenuItemBox({
 
       {isOos && (
         <span
-          className="shrink-0 rounded-full px-1 text-[9px] font-semibold"
+          className="shrink-0 rounded-full px-1 text-[0.5625rem] font-semibold"
           style={{ backgroundColor: '#FED7AA', color: '#9A3412' }}
         >
           Épuisé

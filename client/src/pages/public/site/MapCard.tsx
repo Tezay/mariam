@@ -93,7 +93,7 @@ export function MapCard({ site, tiles }: { site: RestaurantPublic; tiles: MapTil
             <address className="not-italic">
               <span className="block font-semibold">{address.street}</span>
               {address.locality && (
-                <span className="block text-[13px] text-site-subtle lg:text-sm">
+                <span className="block text-[0.8125rem] text-site-subtle lg:text-sm">
                   {address.locality}
                 </span>
               )}
@@ -102,7 +102,7 @@ export function MapCard({ site, tiles }: { site: RestaurantPublic; tiles: MapTil
           {directions && <Directions href={directions} className="lg:hidden" />}
         </div>
         {site.access_info && (
-          <p className="whitespace-pre-line text-[13px] text-site-subtle lg:text-sm">
+          <p className="whitespace-pre-line text-[0.8125rem] text-site-subtle lg:text-sm">
             {site.access_info}
           </p>
         )}

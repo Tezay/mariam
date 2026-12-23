@@ -63,10 +63,12 @@ export function ChefNotePopover({
           placeholder="Ajouter une note du chef…"
           rows={3}
           maxLength={300}
-          className="w-full resize-none rounded-lg border border-border bg-transparent px-2 py-1.5 text-sm outline-none transition-colors focus:border-primary"
+          className="w-full resize-none rounded-lg border border-border bg-transparent px-2 py-1.5 text-base outline-none transition-colors focus:border-primary md:text-sm"
         />
         {chefNote.length > 0 && (
-          <p className="mt-1 text-right text-[10px] text-muted-foreground">{chefNote.length}/300</p>
+          <p className="mt-1 text-right text-[0.625rem] text-muted-foreground">
+            {chefNote.length}/300
+          </p>
         )}
       </PopoverContent>
     </Popover>

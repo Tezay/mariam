@@ -329,10 +329,10 @@ function DesktopInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
               >
                 <BellRing className="h-3.5 w-3.5 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-semibold leading-tight text-foreground">
+                  <p className="text-[0.625rem] font-semibold leading-tight text-foreground">
                     {supervision ? 'Service sans menu' : 'Menu de demain non préparé'}
                   </p>
-                  <p className="text-[9px] leading-tight text-muted-foreground">
+                  <p className="text-[0.5625rem] leading-tight text-muted-foreground">
                     Mariam · maintenant
                   </p>
                 </div>
@@ -340,7 +340,7 @@ function DesktopInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
               <div className="flex flex-1 flex-col items-center justify-center gap-2">
                 {asksConfirmation ? (
                   <div className="flex flex-col items-center gap-2 px-1 text-center">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[0.6875rem] text-muted-foreground">
                       Ce code ouvre votre session sur votre téléphone.
                     </p>
                     <Button size="sm" onClick={showQrCode}>
@@ -373,7 +373,7 @@ function DesktopInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
                   </div>
                 )}
                 {qrUrl && !expired && !asksConfirmation && (
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[0.625rem] text-muted-foreground">
                     Expire dans{' '}
                     <span className="font-mono">
                       {mm}:{ss}

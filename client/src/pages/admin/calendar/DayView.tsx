@@ -237,7 +237,7 @@ export function DayView({
                   {/* Short label on mobile, full name on md+ */}
                   <span
                     className={cn(
-                      'text-[10px] font-semibold uppercase md:hidden',
+                      'text-[0.625rem] font-semibold uppercase md:hidden',
                       isClosure ? 'text-foreground/50' : 'text-muted-foreground'
                     )}
                   >

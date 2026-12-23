@@ -27,7 +27,7 @@ export function AboutSection({ site }: { site: RestaurantPublic }) {
           className="h-[200px] w-full rounded-[20px] object-cover lg:hidden"
         />
       )}
-      {site.tagline && <p className="text-[15px] font-semibold lg:hidden">{site.tagline}</p>}
+      {site.tagline && <p className="text-[0.9375rem] font-semibold lg:hidden">{site.tagline}</p>}
       {description.map((paragraph, index) => (
         <p key={index} className="max-w-[44rem] whitespace-pre-line text-site-subtle">
           {paragraph}
