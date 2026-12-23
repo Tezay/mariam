@@ -522,6 +522,7 @@ return.
 4. Redeploy. Empty means disabled, with no other effect.
 
 An event names the error and its place in the code, never the values: those are in the server logs.
+Sentry fetches the source maps from the site: leave « Enable JavaScript source fetching » on.
 
 ### External uptime monitoring
 

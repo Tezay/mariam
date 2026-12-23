@@ -1,4 +1,3 @@
-"""What an error report sent to Sentry carries, and what it never does."""
 import json
 import logging
 import smtplib
@@ -15,7 +14,6 @@ from app.routes.auth import login, password_reset
 
 @pytest.fixture
 def reports(app, monkeypatch):
-    """The events that would leave, with reporting on for the test only."""
     sent = []
 
     class Kept(Transport):

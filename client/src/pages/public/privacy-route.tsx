@@ -1,4 +1,9 @@
-import { legalNoticeUrl, operatorName, supportEmail } from '@/lib/runtime-config.server';
+import {
+  legalNoticeUrl,
+  operatorName,
+  reportsErrors,
+  supportEmail,
+} from '@/lib/runtime-config.server';
 import { PrivacyPage } from './PrivacyPage';
 import type { Route } from './+types/privacy-route';
 
@@ -7,6 +12,7 @@ export function loader() {
     supportEmail: supportEmail(),
     operatorName: operatorName(),
     legalNoticeUrl: legalNoticeUrl(),
+    reportsErrors: reportsErrors(),
   };
 }
 

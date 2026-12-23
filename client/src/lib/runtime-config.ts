@@ -12,6 +12,8 @@ export const APP_VERSION = config?.APP_VERSION || 'dev';
 // Set with or without a DSN, so it names the deployment rather than the error tracker.
 export const APP_ENVIRONMENT = config?.SENTRY_ENVIRONMENT || 'development';
 
+export const REPORTS_ERRORS = Boolean(config?.SENTRY_DSN);
+
 /** The operator's address; empty, the pages name no contact. */
 export const SUPPORT_EMAIL = config?.SUPPORT_EMAIL || '';
 

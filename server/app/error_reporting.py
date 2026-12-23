@@ -1,4 +1,3 @@
-"""Error reporting to Sentry, off unless `SENTRY_DSN` is set."""
 import logging
 import os
 import re

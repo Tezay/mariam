@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Redis refuses writes when full instead of evicting keys**, so a spent single-use code can never serve again.
 - **Error reports leave out what a visitor typed**, email addresses and the tokens of emailed links.
 
+### Added
+
+- **Browser errors in Sentry point at the original source line and name the release**; where it is on, the privacy pages say what a report holds.
+
 ### Changed
 
 - **Dependencies updated**: marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, Radix UI and the Sentry SDKs.

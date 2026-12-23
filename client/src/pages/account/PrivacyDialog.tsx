@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { DOCUMENT_URLS, OPERATOR_NAME, SUPPORT_EMAIL } from '@/lib/runtime-config';
+import { DOCUMENT_URLS, OPERATOR_NAME, REPORTS_ERRORS, SUPPORT_EMAIL } from '@/lib/runtime-config';
 import {
   Dialog,
   DialogContent,
@@ -70,6 +70,17 @@ export function PrivacyDialog({ tenant }: { tenant?: string | null }) {
             </p>
           </Block>
 
+          {REPORTS_ERRORS && (
+            <Block title="Rapports de panne">
+              <p>
+                Lorsqu’une page ou une action échoue, un rapport technique est envoyé à Sentry, qui
+                nous aide à corriger les pannes : l’erreur, la page concernée, les dernières pages
+                ouvertes et la version de votre navigateur. Ni votre nom, ni votre email, ni ce que
+                vous avez saisi n’y figurent. Un rapport est conservé 90 jours au plus.
+              </p>
+            </Block>
+          )}
+
           <Block title="Fin d’accès">
             <p>
               Lorsque votre établissement ferme votre compte, ses données sont supprimées, puis
@@ -90,7 +101,8 @@ export function PrivacyDialog({ tenant }: { tenant?: string | null }) {
           <Block title="Sous-traitants ultérieurs">
             <p>
               La liste des sous-traitants ultérieurs (hébergement, stockage, envoi des e-mails,
-              acheminement des connexions), leur localisation et leurs garanties{' '}
+              acheminement des connexions{REPORTS_ERRORS && ', suivi des pannes'}), leur
+              localisation et leurs garanties{' '}
               {DOCUMENT_URLS.dpa ? (
                 <>
                   figurent dans l’
