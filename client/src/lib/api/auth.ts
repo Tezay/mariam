@@ -34,7 +34,7 @@ export const authApi = {
     ),
 
   checkActivationLink: async (token: string): Promise<ActivationLink> =>
-    (await api.get(`/auth/check-activation/${token}`)).data,
+    (await api.post('/auth/check-activation', { token })).data,
 
   activate: async (
     token: string,
@@ -82,7 +82,7 @@ export const authApi = {
   },
 
   checkResetLink: async (token: string): Promise<ResetLink> =>
-    (await api.get(`/auth/check-reset/${token}`)).data,
+    (await api.post('/auth/check-reset', { token })).data,
 
   /** Ends every session of the account. */
   resetPassword: async (token: string, newPassword: string, code: string) => {

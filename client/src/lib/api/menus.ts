@@ -6,7 +6,8 @@ type Schemas = components['schemas'];
 
 export type Menu = Schemas['Menu'];
 export type MenuItem = Schemas['PublicMenuItem'];
-export type MenuDish = Schemas['PublicDish'];
+/** Also built from the catalog, which knows no crowd favourite. */
+export type MenuDish = Omit<Schemas['PublicDish'], 'crowd_favourite'>;
 export type MenuItemInput = Schemas['MenuItemInput'];
 export type Substitute = Schemas['PublicSubstitution'];
 export type Vote = Schemas['Vote'];

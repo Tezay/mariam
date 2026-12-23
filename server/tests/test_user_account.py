@@ -195,7 +195,7 @@ class TestAddress:
 
         _update(client, uid, email=NEW_ADDRESS)
 
-        assert ActivationLink.query.filter_by(token=token).one().used_at is not None
+        assert ActivationLink.by_token(token).one().used_at is not None
 
 
 class TestAlert:

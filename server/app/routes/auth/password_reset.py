@@ -2,6 +2,7 @@ from ...extensions import db
 from ...models import ActivationLink, AuditLog, Passkey, User
 from ...problems import Problem
 from ...schemas.auth import (
+    LinkTokenSchema,
     PasskeyPasswordResetSchema,
     ResetLinkSchema,
     ResetPasswordSchema,
@@ -24,7 +25,7 @@ from .blueprint import auth_bp
 
 
 def _reset_link(token: str):
-    link = ActivationLink.query.filter_by(token=token, link_type='password_reset').first()
+    link = ActivationLink.by_token(token).filter_by(link_type='password_reset').first()
     if not link:
         raise Problem(404, 'link_unknown', "Ce lien de réinitialisation n'existe pas.")
     if not link.is_valid():
@@ -59,15 +60,16 @@ def _reset(user: User, link, password: str, method: str) -> None:
     notify_security_event(user, SecurityEvent.PASSWORD_CHANGED)
 
 
-@auth_bp.route('/check-reset/<token>', methods=['GET'])
+@auth_bp.route('/check-reset', methods=['POST'])
 @auth_bp.doc(security=[])
 @limiter.limit('10 per minute')
+@auth_bp.arguments(LinkTokenSchema)
 @auth_bp.response(200, ResetLinkSchema)
 @auth_bp.problem(404, 'link_unknown')
 @auth_bp.problem(410, 'link_expired')
-def check_reset_link(token):
+def check_reset_link(body):
     """Check a password-reset link, and tell which second factor the reset asks for."""
-    link = _reset_link(token)
+    link = _reset_link(body['token'])
     user = User.query.filter_by(email=link.email).first()
     return {
         'email': link.email,

@@ -73,6 +73,8 @@ class TestAuthenticationComesFirst:
     OPEN_TO_ANYONE = {
         'auth.login',
         'auth.verify_mfa',
+        'auth.check_activation_link',
+        'auth.check_reset_link',
         'auth.activate_account',
         'auth.verify_mfa_setup',
         'auth.passkey_setup_begin',

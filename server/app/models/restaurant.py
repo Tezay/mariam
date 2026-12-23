@@ -78,7 +78,7 @@ class Restaurant(db.Model):
     payment_methods = db.Column(db.JSON, nullable=True)
 
     # None when unknown.
-    pmr_access = db.Column(db.Boolean, nullable=True)
+    wheelchair_access = db.Column('pmr_access', db.Boolean, nullable=True)
 
     service_days = db.Column(db.JSON, nullable=True)  # Weekday numbers, 0 being Monday
 
@@ -187,7 +187,7 @@ class Restaurant(db.Model):
             'email': self.email,
             'phone': self.phone,
             'payment_methods': self.payment_methods,
-            'pmr_access': self.pmr_access,
+            'wheelchair_access': self.wheelchair_access,
             'service_hours': self.get_service_hours_dict(),
         }
         if include_config:

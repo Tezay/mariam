@@ -108,12 +108,12 @@ class TestFilters:
         assert _slugs(_search(client, service=['wifi', 'microwave'])) == ['b']
         assert _slugs(_search(client, formula='cafeteria', payment='cb')) == []
 
-    def test_pmr_keeps_the_sites_declared_accessible(self, client):
+    def test_wheelchair_access_keeps_the_sites_declared_accessible(self, client):
         org = _org()
-        _site(org, 'A', 'a', pmr_access=True)
-        _site(org, 'B', 'b', pmr_access=None)
+        _site(org, 'A', 'a', wheelchair_access=True)
+        _site(org, 'B', 'b', wheelchair_access=None)
 
-        assert _slugs(_search(client, pmr='true')) == ['a']
+        assert _slugs(_search(client, wheelchair_access='true')) == ['a']
 
     def test_an_organization_keeps_its_own_sites(self, client):
         _site(_org(), 'A', 'a')
@@ -286,7 +286,7 @@ def test_an_organization_overview_counts_what_its_sites_offer_now(client):
     org = _org()
     full = _site(
         org, 'A', 'full', address_city='Créteil', formulas=['restaurant', 'cafeteria'],
-        payment_methods=['izly'], pmr_access=True,
+        payment_methods=['izly'], wheelchair_access=True,
     )
     closing = _site(org, 'B', 'closing', address_city='Créteil', formulas=['cafeteria'])
     _site(org, 'C', 'later', address_city='Saint-Denis', is_active=True)
@@ -317,7 +317,7 @@ def test_an_organization_overview_counts_what_its_sites_offer_now(client):
         'site': {'slug': 'closing', 'name': 'B'},
         'start_date': '2026-12-11', 'end_date': '2026-12-12', 'reason': 'Travaux',
     }]
-    assert (body['pmr_count'], body['payment_methods']) == (1, {'izly': 1})
+    assert (body['wheelchair_access_count'], body['payment_methods']) == (1, {'izly': 1})
     assert body['formulas'] == {'restaurant': 1, 'cafeteria': 2}
     assert body['quality'] == {'menus': None, 'labels': []}
     assert [site['slug'] for site in body['sites']][0] == 'full'

@@ -36,7 +36,7 @@ def test_a_site_without_the_vote_has_no_poster(app, client):
 
     res = _poster(client, 'a4', vote_enabled=False)
 
-    assert (res.status_code, res.get_json()['code']) == (409, 'vote_disabled')
+    assert (res.status_code, res.get_json()['code']) == (409, 'voting_disabled')
 
 
 def test_the_link_opens_the_page_on_the_public_host(app, monkeypatch):

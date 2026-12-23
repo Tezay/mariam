@@ -278,8 +278,8 @@ function App() {
             }
           />
 
-          <Route path="/activate/:token" element={<Activate />} />
-          <Route path="/reset-password/:token" element={<ResetPassword />} />
+          <Route path="/activate/:token?" element={<Activate />} />
+          <Route path="/reset-password/:token?" element={<ResetPassword />} />
           <Route path="/unsubscribe/:token" element={<Unsubscribe />} />
           <Route path="/admin/setup" element={<SetupTransferPage />} />
 

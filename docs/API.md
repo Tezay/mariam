@@ -41,8 +41,11 @@ session sees more (a site's drafts); Swagger UI counts its anonymous option as a
   header (RFC 8288).
 - **JSON.** snake_case; an empty field is `null`, never left out. A field reserved to a
   site's editors is left out for anyone else, and the specification says so.
-- **Versions.** `/v1` changes in place until Mariam 1.0.0, then only in compatible ways: a route
-  retired after it answers `Deprecation` and `Sunset` (RFC 9745, RFC 8594) for a release first.
+- **Versions.** The public reads, the `GET` routes under Organizations and sites, change only in
+  compatible ways: a new field, parameter or value may appear, and what one of them retires
+  answers `Deprecation` and `Sunset` (RFC 9745, RFC 8594) for a release first. Every other route
+  serves the dashboard and Mariam's own pages, and may change with any release: the
+  [changelog](../CHANGELOG.md) says so.
 - **Rate limits.** A limited route answers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and
   `X-RateLimit-Reset`; a `429` adds `Retry-After`.
 
@@ -157,7 +160,9 @@ within one.
 
 ### Account activation
 
-`GET /v1/auth/check-activation/<token>` describes an invitation link: the role, the site or the
+An invitation's link is `/activate#<token>`: a browser never sends what follows the `#`, and the
+API takes the token in a body, so no access log holds it. The database keeps its SHA-256 only.
+`POST /v1/auth/check-activation` (`{token}`) describes the link: the role, the site or the
 organization, and the address the inviter suggested, if any. `POST /v1/auth/activate` creates
 the account without a second factor, and answers `201` with `mfa_setup`: a TOTP secret, its QR
 code, and a `setup_token` valid 15 minutes. The token carries the secret, encrypted; nothing is
@@ -185,7 +190,7 @@ answers `401 setup_token_invalid`.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| `GET` | `/v1/auth/check-reset/<token>` | none | The link's address, and the second factor the reset asks for (`mfa_enabled`, `has_passkeys`) |
+| `POST` | `/v1/auth/check-reset` | none | `{token}`, from the link `/reset-password#<token>`; the link's address, and the second factor the reset asks for (`mfa_enabled`, `has_passkeys`) |
 | `POST` | `/v1/auth/reset-password` | none | `{token, new_password, code}`; `204` |
 | `POST` | `/v1/auth/passkey/reset-password/begin` | none | `{reset_token}`; challenges the account's passkeys |
 | `POST` | `/v1/auth/passkey/reset-password/complete` | challenge | `{reset_token, challenge_token, credential, new_password}`; `204` |
@@ -413,7 +418,7 @@ page by default, 200 at most).
 | `formula` | Any of the given formulas (`restaurant`, `cafeteria`, `brasserie`, `quick_service`, `grocery`, `food_truck`) |
 | `payment` | Any of the given payment methods |
 | `service` | Every given service |
-| `pmr` | `true`: sites declared accessible |
+| `wheelchair_access` | `true`: sites declared accessible |
 | `open_now` | `true`: sites serving now (`open` or `capacity_reached`) |
 | `near` | `lat,lon`: adds `distance_m` to each site |
 | `radius` | Kilometres around `near` (0.1 to 500) |
@@ -437,7 +442,7 @@ curl 'https://crous-example.mariam.app/v1/sites?q=cafet+creteil&open_now=true'
 | `GET` | `/` | Where the documentation is; reached on the hosts `API_HOSTS` gives to the API |
 | `GET` | `/health` | Liveness — the process is up |
 | `GET` | `/health/ready` | Readiness — checks DB, Redis and a scheduler flush in the last 15 minutes; returns 503 otherwise |
-| `GET` | `/v1/taxonomy` | Dietary tags and certifications catalog |
+| `GET` | `/v1/taxonomy` | Dietary tags and certifications catalog, each certification with its `logo_url` |
 | `GET` | `/v1/push-key` | VAPID public key for push subscriptions |
 | `GET` | `/v1/holidays/{year}` | French public holidays of a year, from calendrier.api.gouv.fr |
 | `POST` | `/v1/weekly-emails/{token}/unsubscribe` | Turn the weekly email off; the one-click target of mail clients (see The signed-in account) |
@@ -701,7 +706,7 @@ writes.
 | `GET` | `S/live-status` | Today's service, for anyone: `{capacity_reached, reached_at}` |
 | `GET` | `S/favourites` | The site's crowd favourites, best liked first: `{name, image_url, votes, liked}`; empty on a site that does not show them |
 | `PUT` | `S/live-status` | `{capacity_reached}`, by the site's admins and editors; it lapses with the day, in Paris time |
-| `GET` | `S/vote-poster` | A PDF to print, whose QR code opens the site's page: `layout` `a4` (default) or `tent`, an A4 sheet folded into an A5 table tent; `409 vote_disabled` while the site collects no vote |
+| `GET` | `S/vote-poster` | A PDF to print, whose QR code opens the site's page: `layout` `a4` (default) or `tent`, an A4 sheet folded into an A5 table tent; `409 voting_disabled` while the site collects no vote |
 | `GET` | `S/quality` | For anyone: `{declaration, menus, labels}`, the latest EGalim year and what the last 30 days of published menus served |
 | `GET` | `S/egalim-declarations` | `{items}`, every year declared, the latest first |
 | `PUT` | `S/egalim-declarations/{year}` | `{sustainable_share, organic_share, territorial_share}`; `201` for a new year, `200` when replaced; `admin` role |
@@ -782,14 +787,15 @@ organization out of the caller's reach answers 404.
 | `DELETE` | `S/members/{user_id}/second-factors` | Remove its TOTP and passkeys and end its sessions (*confirmed*); `204` |
 | `DELETE` | `S/members/{user_id}/sessions` | Sign it out of every device, emailing it (*confirmed*); `204`. Its devices are never listed |
 | `POST` | `S/members/{user_id}/password-reset` | Email it a link to choose a new password, returned as `reset_url` only when it could not be emailed (*confirmed*); `201` |
-| `GET` | `S/invitations` | The 50 latest pending invitations, each with whether it was emailed; the site's admins only, a link being enough to create the account |
-| `POST` | `S/invitations` | Invite someone (*confirmed*): `role`, an optional `email` that pre-fills the activation form, `send_email` to email it as well; `201` |
+| `GET` | `S/invitations` | The 50 latest pending invitations, each with whether it was emailed; the site's admins only |
+| `POST` | `S/invitations` | Invite someone (*confirmed*): `role`, an optional `email` that pre-fills the activation form, `send_email` to email it as well; `201`, with the link in `invite_url`, given once |
+| `POST` | `S/invitations/{invitation_id}/renew` | A new link for a pending invitation, valid 72 hours, in `invite_url` (*confirmed*); the last one stops working, and the new one is not emailed |
 | `DELETE` | `S/invitations/{invitation_id}` | Revoke a pending invitation: its link stops working at once; `204` |
 | `GET` | `O/members` | Every account of the organization, for its supervisors |
 | `PATCH` | `O/members/{user_id}` | `is_active` of a supervisor |
 | `DELETE` | `O/members/{user_id}`, `…/second-factors`, `…/sessions` | As for a site, on a supervisor: the first removes the supervision (*confirmed*) |
 | `POST` | `O/members/{user_id}/password-reset` | As for a site, on a supervisor (*confirmed*) |
-| `GET`, `POST`, `DELETE` | `O/invitations`, `O/invitations/{invitation_id}` | The supervisors' invitations, without `role` |
+| `GET`, `POST`, `DELETE` | `O/invitations`, `O/invitations/{invitation_id}`, `…/renew` | The supervisors' invitations, without `role` |
 
 Every account carries its `role` there (`org_admin` for a supervisor), its `sites` in that
 organization only, `last_active_on` (the Paris day of its last activity, `null` before any), and `shared` when it holds a place beyond the

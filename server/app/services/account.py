@@ -7,7 +7,7 @@ from ..extensions import db
 from ..models import ActivationLink, Organization, Restaurant, User
 from ..security import get_client_ip
 from ..utils.time import format_date_fr, paris_now
-from ..utils.urls import frontend_base_url
+from ..utils.urls import activation_url, frontend_base_url
 from . import email_service, sessions
 from .email_service import Kind
 from .passkeys import describe_device
@@ -67,7 +67,9 @@ def _one_line(text: str | None) -> str | None:
     return ' '.join(text.split()) if text else None
 
 
-def notify_invitation(link: ActivationLink, inviter: User, *, has_account: bool = False) -> bool:
+def notify_invitation(
+    link: ActivationLink, token: str, inviter: User, *, has_account: bool = False
+) -> bool:
     place = (
         db.session.get(Restaurant, link.restaurant_id) if link.restaurant_id
         else db.session.get(Organization, link.organization_id) if link.organization_id
@@ -77,7 +79,7 @@ def notify_invitation(link: ActivationLink, inviter: User, *, has_account: bool 
     # product: a line break would let them reshape the message, or its subject.
     mail = email_service.render_email(
         'invitation',
-        url=f'{frontend_base_url()}/activate/{link.token}',
+        url=activation_url(token),
         inviter=_one_line(inviter.username),
         place=_one_line(place.name) if place else None,
         role=link.role,

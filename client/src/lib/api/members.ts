@@ -5,6 +5,7 @@ type Schemas = components['schemas'];
 
 export type Member = Schemas['Member'];
 export type Invitation = Schemas['Invitation'];
+export type InvitationLink = Schemas['InvitationLink'];
 export type PasswordResetLink = Schemas['PasswordReset'];
 
 /**
@@ -64,13 +65,16 @@ export const invitationsApi = {
   create: async (
     scope: MembersScope,
     invitation: { role?: Member['role']; email?: string }
-  ): Promise<Invitation> =>
+  ): Promise<InvitationLink> =>
     (
       await api.post(`${scopePath(scope)}/invitations`, {
         ...invitation,
         send_email: Boolean(invitation.email),
       })
     ).data,
+
+  renew: async (scope: MembersScope, id: number): Promise<InvitationLink> =>
+    (await api.post(`${scopePath(scope)}/invitations/${id}/renew`)).data,
 
   revoke: async (scope: MembersScope, id: number): Promise<void> => {
     await api.delete(`${scopePath(scope)}/invitations/${id}`);

@@ -25,8 +25,9 @@ An intranet, a portal or a bot reads a site's menus with no account, at
   `CampusPortal/2.3 (+https://portal.example.edu; it@example.edu)`. To become a known
   integrator, and hear of changes as the next point says, write to contact@mariam.app with the
   application, the routes it reads and a contact address.
-- **Changes.** `/v1` follows the versioning rules of [API.md](API.md#conventions). Until 1.0.0, a known integrator hears of any change to the
-  routes it reads before the release that makes it.
+- **Changes.** The routes above, and the other public reads, change only in compatible ways, by
+  the versioning rules of [API.md](API.md#conventions). A known integrator hears of any change to
+  the routes it reads before the release that makes it.
 
 Every route, field and code: [API.md](API.md), or the OpenAPI specification at `/v1/openapi.json`
 (browsable at `/v1/docs`).

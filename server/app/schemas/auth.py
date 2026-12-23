@@ -31,6 +31,10 @@ class MFAVerifySchema(RequestSchema):
     persistent = fields.Bool(load_default=False, metadata=PERSISTENT)
 
 
+class LinkTokenSchema(RequestSchema):
+    token = fields.Str(required=True, metadata={'description': "From the invitation or reset link"})
+
+
 class ActivateAccountSchema(RequestSchema):
     token = fields.Str(required=True, metadata={'description': "From the invitation link"})
     password = NewPassword(required=True)

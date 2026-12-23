@@ -30,6 +30,8 @@ function bootstrap() {
     script.defer = true;
     script.src = UMAMI_SCRIPT_URL;
     script.dataset.websiteId = UMAMI_WEBSITE_ID;
+    // The hash may hold the token of an emailed link.
+    script.dataset.excludeHash = 'true';
     document.head.appendChild(script);
   }
 

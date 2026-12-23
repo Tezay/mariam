@@ -21,8 +21,8 @@ from ..pagination import paginate
 from ..problems import Problem
 from ..schemas.common import PageQuerySchema
 from ..schemas.members import (
+    InvitationLinkSchema,
     InvitationListSchema,
-    InvitationSchema,
     MemberListSchema,
     MemberPatchSchema,
     MemberSchema,
@@ -48,7 +48,7 @@ from ..services.account import (
     reset_second_factor,
 )
 from ..utils.time import as_utc
-from ..utils.urls import frontend_base_url
+from ..utils.urls import activation_url, password_reset_url
 from .helpers import (
     admin_required,
     audit,
@@ -77,13 +77,16 @@ def invitation_view(link) -> dict:
     author = link.created_by
     return {
         'id': link.id,
-        'token': link.token,
         'email': link.email,
         'role': link.role,
         'expires_at': as_utc(link.expires_at),
         'emailed': link.emailed,
         'created_by_name': (author.username or author.email) if author else None,
     }
+
+
+def _link_view(link, token: str) -> dict:
+    return {**invitation_view(link), 'invite_url': activation_url(token)}
 
 
 def _site_accounts(restaurant: Restaurant):
@@ -245,12 +248,12 @@ def _send_password_reset(user, restaurant: Restaurant | None, org: Organization)
             "Ce compte n'a aucun second facteur : il ne pourrait pas confirmer son identité. "
             'Supprimez-le, puis invitez-le de nouveau.',
         )
-    link = ActivationLink.create_password_reset_link(
+    link, token = ActivationLink.create_password_reset_link(
         email=user.email, created_by_id=get_current_user().id
     )
     db.session.add(link)
     db.session.commit()
-    url = f'{frontend_base_url()}/reset-password/{link.token}'
+    url = password_reset_url(token)
     emailed = notify_password_reset(user, url)
     if by_email_only and not emailed:
         link.mark_as_used()
@@ -292,7 +295,7 @@ def _invite(body: dict, role: str, org: Organization, restaurant: Restaurant | N
     # Spent before anything is written: a limiter that fails must stop the
     # request here, not after the invitation exists.
     by_email = body['send_email'] and spend(INVITATION_EMAILS, 'invitation-email', str(inviter.id))
-    link = ActivationLink.create_invite_link(
+    link, token = ActivationLink.create_invite_link(
         email=email,
         role=role,
         created_by_id=inviter.id,
@@ -307,18 +310,35 @@ def _invite(body: dict, role: str, org: Organization, restaurant: Restaurant | N
         details={'email': email, 'role': role, 'by_email': by_email},
     )
     db.session.commit()
-    if by_email and notify_invitation(link, inviter, has_account=account is not None):
+    if by_email and notify_invitation(link, token, inviter, has_account=account is not None):
         link.emailed = True
         db.session.commit()
-    return invitation_view(link), 201
+    return _link_view(link, token), 201
 
 
-def _revoke(scope, invitation_id: int, restaurant: Restaurant | None, org: Organization) -> None:
+def _locked_invitation(scope, invitation_id: int) -> ActivationLink:
     # Locked like the activation that may be reading it: whichever commits
-    # first decides, and the other finds the link spent or revoked.
+    # first decides, and the other finds the link spent, revoked or renewed.
     link = _pending(scope).filter(ActivationLink.id == invitation_id).with_for_update().first()
     if link is None:
         raise Problem(404, 'invitation_not_found', 'Invitation introuvable.')
+    return link
+
+
+def _renew(scope, invitation_id: int, restaurant: Restaurant | None, org: Organization) -> dict:
+    link = _locked_invitation(scope, invitation_id)
+    token = link.renew()
+    audit(
+        AuditLog.ACTION_ACTIVATION_LINK_RENEW, restaurant, org,
+        target_type='activation_link', target_id=link.id,
+        details={'email': link.email, 'role': link.role},
+    )
+    db.session.commit()
+    return _link_view(link, token)
+
+
+def _revoke(scope, invitation_id: int, restaurant: Restaurant | None, org: Organization) -> None:
+    link = _locked_invitation(scope, invitation_id)
     link.revoke()
     audit(
         AuditLog.ACTION_ACTIVATION_LINK_REVOKE, restaurant, org,
@@ -423,7 +443,6 @@ def reset_site_member_password(org: str, site: str, user_id: int):
 def list_site_invitations(org: str, site: str):
     """The site's pending invitations, the 50 latest, for its own admins."""
     restaurant, role = site_access(org, site)
-    # A link's token is enough to create the account: reading one is writing.
     if role != ADMIN:
         refuse_supervisor(SUPERVISOR)
     return _list_invitations(_site_invitations(restaurant))
@@ -433,17 +452,32 @@ def list_site_invitations(org: str, site: str):
 @site_admin_required
 @step_up_required
 @members_bp.arguments(SiteInvitationInputSchema)
-@members_bp.response(201, InvitationSchema)
+@members_bp.response(201, InvitationLinkSchema)
 def create_site_invitation(body, org: str, site: str):
     """Invite someone to the site, from a confirmed session.
 
-    The link's token creates the account at `/activate/<token>`, or gives the site to
-    an account already signed in (`POST /v1/user/invitations`). With `send_email` it
-    is also emailed to `email`, twenty times a day at most for one administrator;
-    `emailed` tells whether it left.
+    `invite_url` opens the page that creates the account, or gives the site to an account
+    already signed in (`POST /v1/user/invitations`). With `send_email` it is also emailed
+    to `email`, twenty times a day at most for one administrator; `emailed` tells whether
+    it left.
     """
     restaurant = member_site(org, site)
     return _invite(body, body['role'], restaurant.organization, restaurant)
+
+
+@members_bp.route('/<org>/sites/<site>/invitations/<int:invitation_id>/renew', methods=['POST'])
+@site_admin_required
+@step_up_required
+@members_bp.response(200, InvitationLinkSchema)
+def renew_site_invitation(org: str, site: str, invitation_id: int):
+    """Replace a pending invitation's link by a new one, valid 72 hours, from a confirmed session.
+
+    The last link stops working at once, emailed or not; the new one is not emailed.
+    """
+    restaurant = member_site(org, site)
+    return _renew(
+        _site_invitations(restaurant), invitation_id, restaurant, restaurant.organization
+    )
 
 
 @members_bp.route('/<org>/sites/<site>/invitations/<int:invitation_id>', methods=['DELETE'])
@@ -528,10 +562,20 @@ def list_org_invitations(org: str):
 @org_admin_required
 @step_up_required
 @members_bp.arguments(SupervisorInvitationInputSchema)
-@members_bp.response(201, InvitationSchema)
+@members_bp.response(201, InvitationLinkSchema)
 def create_org_invitation(body, org: str):
     """Invite a supervisor, from a confirmed session; as for a site, `send_email` emails it."""
     return _invite(body, User.ROLE_ORG_ADMIN, member_org(org), None)
+
+
+@members_bp.route('/<org>/invitations/<int:invitation_id>/renew', methods=['POST'])
+@org_admin_required
+@step_up_required
+@members_bp.response(200, InvitationLinkSchema)
+def renew_org_invitation(org: str, invitation_id: int):
+    """Replace a supervisor's invitation link, as for a site."""
+    organization = member_org(org)
+    return _renew(_supervisor_invitations(organization), invitation_id, None, organization)
 
 
 @members_bp.route('/<org>/invitations/<int:invitation_id>', methods=['DELETE'])

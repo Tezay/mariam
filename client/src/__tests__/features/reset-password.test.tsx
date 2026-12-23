@@ -17,9 +17,9 @@ const { ResetPassword } = await import('@/pages/ResetPassword');
 describe('the password reset', () => {
   it('sends the new password in the form of its code, for password managers', async () => {
     render(
-      <MemoryRouter initialEntries={['/reset-password/token']}>
+      <MemoryRouter initialEntries={['/reset-password#token']}>
         <Routes>
-          <Route path="/reset-password/:token" element={<ResetPassword />} />
+          <Route path="/reset-password/:token?" element={<ResetPassword />} />
         </Routes>
       </MemoryRouter>
     );

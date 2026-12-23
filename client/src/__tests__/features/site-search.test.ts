@@ -81,7 +81,7 @@ function result(fields: Partial<SiteResult>): SiteResult {
     formulas: [],
     payment_methods: [],
     services: [],
-    pmr_access: null,
+    wheelchair_access: null,
     status: 'closed',
     opens_at: null,
     closes_at: null,

@@ -17,28 +17,28 @@ NEW_PASSWORD = 'Reset-Pass123!'
 
 
 def _link_used(token):
-    return ActivationLink.query.filter_by(token=token).one().used_at is not None
+    return ActivationLink.by_token(token).one().used_at is not None
 
 
 class TestLinkCheck:
     def test_a_reset_link_tells_which_second_factor_to_ask_for(self, app, client):
         enroll_passkey(make_user(app))
 
-        body = client.get(f'/v1/auth/check-reset/{reset_link("admin@mariam.app")}').get_json()
+        body = client.post('/v1/auth/check-reset', json={'token': reset_link('admin@mariam.app')}).get_json()
 
         assert body == {'email': 'admin@mariam.app', 'mfa_enabled': False, 'has_passkeys': True}
 
     def test_an_invitation_is_not_a_reset_link(self, app, client):
         token = invite_link('new@mariam.app')
 
-        assert client.get(f'/v1/auth/check-reset/{token}').get_json()['code'] == 'link_unknown'
+        assert client.post('/v1/auth/check-reset', json={'token': token}).get_json()['code'] == 'link_unknown'
 
     def test_a_used_link_is_gone(self, app, client):
         token = reset_link('admin@mariam.app')
-        ActivationLink.query.filter_by(token=token).one().mark_as_used()
+        ActivationLink.by_token(token).one().mark_as_used()
         db.session.commit()
 
-        res = client.get(f'/v1/auth/check-reset/{token}')
+        res = client.post('/v1/auth/check-reset', json={'token': token})
 
         assert (res.status_code, res.get_json()['code']) == (410, 'link_expired')
 

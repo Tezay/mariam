@@ -46,7 +46,7 @@ def org_overview(organization: Organization, now: datetime) -> dict:
             'end_date': closure.end_date,
             'reason': closure.reason,
         } for closure, site in closures],
-        'pmr_count': sum(site['pmr_access'] is True for site in sites),
+        'wheelchair_access_count': sum(site['wheelchair_access'] is True for site in sites),
         **{key: dict(counter) for key, counter in counts.items()},
         'quality': menu_quality([site.id for site, _ in rows], today),
         'sites': sites,

@@ -107,8 +107,8 @@ def search_query(filters: dict, today: date):
         )
     if filters.get('service'):
         query = query.filter(db.cast(Restaurant.services, JSONB).op('?&')(array(filters['service'])))
-    if filters.get('pmr'):
-        query = query.filter(Restaurant.pmr_access.is_(True))
+    if filters.get('wheelchair_access'):
+        query = query.filter(Restaurant.wheelchair_access.is_(True))
     if near and 'radius' in filters:
         query = query.filter(distance <= filters['radius'] * 1000)
 
@@ -180,7 +180,7 @@ def site_results(rows: list, now) -> list[dict]:
         'formulas': site.formulas or [],
         'payment_methods': site.payment_methods or [],
         'services': site.services or [],
-        'pmr_access': site.pmr_access,
+        'wheelchair_access': site.wheelchair_access,
         **statuses[site.id],
         'menu_today': dishes.get(site.id, []),
     } for site, distance in rows]

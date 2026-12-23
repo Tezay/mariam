@@ -107,7 +107,7 @@ class SitePatchSchema(Schema):
     payment_methods = fields.List(
         fields.Str(validate=validate.OneOf(PAYMENT_METHODS)), allow_none=True
     )
-    pmr_access = fields.Bool(allow_none=True, metadata={'description': "None when unknown"})
+    wheelchair_access = fields.Bool(allow_none=True, metadata={'description': "None when unknown"})
     tagline = PlainText(160, allow_none=True)
     description = PlainText(800, multiline=True, allow_none=True)
     access_info = PlainText(300, multiline=True, allow_none=True)

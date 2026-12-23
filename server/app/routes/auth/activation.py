@@ -12,6 +12,7 @@ from ...schemas.auth import (
     ActivationCodeSchema,
     ActivationLinkSchema,
     ActivationSchema,
+    LinkTokenSchema,
     PasskeyRegistrationSchema,
     SessionSchema,
     SetupTokenSchema,
@@ -93,19 +94,20 @@ def _email_taken() -> Problem:
     )
 
 
-@auth_bp.route('/check-activation/<token>', methods=['GET'])
+@auth_bp.route('/check-activation', methods=['POST'])
 @auth_bp.doc(security=[])
 @limiter.limit('10 per minute')
+@auth_bp.arguments(LinkTokenSchema)
 @auth_bp.response(200, ActivationLinkSchema)
 @auth_bp.problem(404, 'link_unknown')
 @auth_bp.problem(410, 'link_expired')
-def check_activation_link(token):
+def check_activation_link(body):
     """Check an invitation link before the activation form.
 
     `email` is the address the inviter suggested, if any: the form pre-fills it and the
     invitee may change it.
     """
-    link = invitation_link(token)
+    link = invitation_link(body['token'])
     restaurant = db.session.get(Restaurant, link.restaurant_id) if link.restaurant_id else None
     organization = (
         db.session.get(Organization, link.organization_id) if link.organization_id else None

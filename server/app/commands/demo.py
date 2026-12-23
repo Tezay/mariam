@@ -678,7 +678,7 @@ _PROFILE = {
     'address_lon': 2.3448,
     'email': 'restaurant@example.org',
     'phone': '01 23 45 67 89',
-    'pmr_access': True,
+    'wheelchair_access': True,
 }
 
 # (year back, sustainable share, organic share, territorial share)

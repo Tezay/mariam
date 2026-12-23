@@ -75,5 +75,5 @@ class MenuVote(db.Model):
             'rating': self.rating,
             'dish_ids': [dish.id for dish in self.dishes],
             'restaurant_id': self.restaurant_id,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+            'updated_at': self.updated_at,
         }

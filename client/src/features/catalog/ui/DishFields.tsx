@@ -115,13 +115,7 @@ export function DishFields({
                 active={draft.certIds.includes(cert.id)}
                 onClick={() => onChange({ ...draft, certIds: toggle(draft.certIds, cert.id) })}
               >
-                {cert.logo_filename && (
-                  <img
-                    src={`/certifications/${cert.logo_filename}`}
-                    alt=""
-                    className="h-3.5 w-3.5 shrink-0 object-contain"
-                  />
-                )}
+                <img src={cert.logo_url} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" />
                 {cert.name}
               </Chip>
             ))}

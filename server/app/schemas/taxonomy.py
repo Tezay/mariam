@@ -15,11 +15,11 @@ class DietaryTagSchema(Schema):
 class DietaryTagCategorySchema(Schema):
     class Meta:
         unknown = EXCLUDE
-    id = fields.Str()
-    name = fields.Str()
-    color = fields.Str()
-    sort_order = fields.Int()
-    tags = fields.List(fields.Nested(DietaryTagSchema))
+    id = fields.Str(required=True)
+    name = fields.Str(required=True)
+    color = fields.Str(required=True)
+    sort_order = fields.Int(required=True)
+    tags = fields.List(fields.Nested(DietaryTagSchema), required=True)
 
 
 class CertificationSchema(Schema):
@@ -34,7 +34,7 @@ class CertificationSchema(Schema):
         required=True, validate=validate.OneOf(['france', 'eu', 'international'])
     )
     guarantee = fields.Str(required=True, allow_none=True)
-    logo_filename = fields.Str(required=True)
+    logo_url = fields.Str(required=True)
     category_id = fields.Str(required=True)
     sort_order = fields.Int(required=True)
 
@@ -42,14 +42,14 @@ class CertificationSchema(Schema):
 class CertificationCategorySchema(Schema):
     class Meta:
         unknown = EXCLUDE
-    id = fields.Str()
-    name = fields.Str()
-    sort_order = fields.Int()
-    certifications = fields.List(fields.Nested(CertificationSchema))
+    id = fields.Str(required=True)
+    name = fields.Str(required=True)
+    sort_order = fields.Int(required=True)
+    certifications = fields.List(fields.Nested(CertificationSchema), required=True)
 
 
 class TaxonomySchema(Schema):
     class Meta:
         unknown = EXCLUDE
-    dietary_tag_categories = fields.List(fields.Nested(DietaryTagCategorySchema))
-    certification_categories = fields.List(fields.Nested(CertificationCategorySchema))
+    dietary_tag_categories = fields.List(fields.Nested(DietaryTagCategorySchema), required=True)
+    certification_categories = fields.List(fields.Nested(CertificationCategorySchema), required=True)

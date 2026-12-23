@@ -33,21 +33,24 @@ function Where() {
 }
 
 describe('an invitation opened by a signed-in account', () => {
-  it('joins the site with that account, then opens it', async () => {
-    render(
-      <MemoryRouter initialEntries={['/activate/tok']}>
-        <Routes>
-          <Route path="/activate/:token" element={<Activate />} />
-          <Route path="*" element={<Where />} />
-        </Routes>
-      </MemoryRouter>
-    );
+  it.each(['/activate#tok', '/activate/tok'])(
+    'joins the site from %s, then opens it',
+    async (link) => {
+      render(
+        <MemoryRouter initialEntries={[link]}>
+          <Routes>
+            <Route path="/activate/:token?" element={<Activate />} />
+            <Route path="*" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      );
 
-    expect(await screen.findByText('eliot@mariam.app')).toBeDefined();
-    await userEvent.click(screen.getByRole('button', { name: 'Rejoindre' }));
+      expect(await screen.findByText('eliot@mariam.app')).toBeDefined();
+      await userEvent.click(screen.getByRole('button', { name: 'Rejoindre' }));
 
-    expect(acceptInvitation).toHaveBeenCalledWith('tok');
-    expect(signIn).toHaveBeenCalled();
-    expect((await screen.findByTestId('where')).textContent).toBe('/admin/crous/nord');
-  });
+      expect(acceptInvitation).toHaveBeenCalledWith('tok');
+      expect(signIn).toHaveBeenCalled();
+      expect((await screen.findByTestId('where')).textContent).toBe('/admin/crous/nord');
+    }
+  );
 });

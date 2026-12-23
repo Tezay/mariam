@@ -69,10 +69,10 @@ def test_the_token_of_a_link_stays_out(client, reports, monkeypatch):
     monkeypatch.setattr(password_reset, '_reset_link', _crash)
 
     with pytest.raises(RuntimeError):
-        client.get('/v1/auth/check-reset/link-token')
+        client.post('/v1/auth/check-reset', json={'token': 'link-token'})
 
     [event] = reports
-    assert event['transaction'] == '/v1/auth/check-reset/<token>'
+    assert event['transaction'] == '/v1/auth/check-reset'
     assert 'link-token' not in _text(reports)
 
 

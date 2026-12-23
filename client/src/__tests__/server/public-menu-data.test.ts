@@ -14,7 +14,16 @@ const site = {
   name: 'Alpha',
   tagline: null,
   description: null,
+  logo_url: null,
   cover_url: null,
+  address_label: null,
+  email: null,
+  phone: null,
+  address_lat: null,
+  address_lon: null,
+  service_capacity: null,
+  payment_methods: null,
+  wheelchair_access: null,
   photos: [],
   address_city: null,
   address_postcode: null,
@@ -33,11 +42,21 @@ const site = {
 } satisfies Site;
 
 function menu(date: string): Menu {
-  return { date, categories: [], substitutions: {} };
+  return { date, chef_note: null, categories: [], substitutions: {} };
 }
 
 function event(id: number, date: string): News {
-  return { id, title: `Événement ${id}`, date, pinned: false, published_at: null, images: [] };
+  return {
+    id,
+    title: `Événement ${id}`,
+    summary: null,
+    description: null,
+    color: null,
+    date,
+    pinned: false,
+    published_at: null,
+    images: [],
+  };
 }
 
 function closure(id: number, start_date: string, end_date: string): Closure {

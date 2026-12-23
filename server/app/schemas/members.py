@@ -74,7 +74,6 @@ class PasswordResetSchema(Schema):
 
 class InvitationSchema(Schema):
     id = fields.Int(required=True)
-    token = fields.Str(required=True, metadata={'description': "Enough to create the account"})
     email = fields.Email(
         required=True, allow_none=True,
         metadata={'description': "Suggested by the inviter; the invitee may enter another"},
@@ -83,6 +82,13 @@ class InvitationSchema(Schema):
     expires_at = fields.DateTime(required=True)
     emailed = fields.Bool(required=True, metadata={'description': "Whether it was emailed to `email`"})
     created_by_name = fields.Str(required=True, allow_none=True)
+
+
+class InvitationLinkSchema(InvitationSchema):
+    invite_url = fields.Str(
+        required=True,
+        metadata={'description': "Enough to create the account; given here only, and never again"},
+    )
 
 
 class InvitationListSchema(Schema):

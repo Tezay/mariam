@@ -3,7 +3,16 @@ import { COLOR_KEY_MAP, getCategoryColor } from '@/lib/category-colors';
 import { menuColors } from '@/pages/public/menu/menu-colors';
 import type { DisplayCategory } from '@/pages/public/menu-types';
 
-const item = { dish: { id: 1, name: 'Plat', tags: [], certifications: [] } };
+const item = {
+  dish: {
+    id: 1,
+    name: 'Plat',
+    image_url: null,
+    tags: [],
+    certifications: [],
+    crowd_favourite: null,
+  },
+};
 
 function category(id: number, fields: Partial<DisplayCategory> = {}): DisplayCategory {
   return { id, label: `C${id}`, is_highlighted: false, order: id, items: [item], ...fields };

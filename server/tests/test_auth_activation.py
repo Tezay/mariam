@@ -41,7 +41,7 @@ class TestLinkCheck:
     def test_a_valid_invitation_is_described(self, app, client):
         token = invite_link('new@mariam.app', role='admin')
 
-        body = client.get(f'/v1/auth/check-activation/{token}').get_json()
+        body = client.post('/v1/auth/check-activation', json={'token': token}).get_json()
 
         assert body == {
             'link_type': 'invite', 'email': 'new@mariam.app', 'role': 'admin',
@@ -53,18 +53,18 @@ class TestLinkCheck:
         db.session.add(org)
         db.session.commit()
         rid = make_restaurant(app, name='RU Central')
-        link = ActivationLink.create_invite_link(restaurant_id=rid, organization_id=org.id)
+        link, token = ActivationLink.create_invite_link(restaurant_id=rid, organization_id=org.id)
         db.session.add(link)
         db.session.commit()
 
-        body = client.get(f'/v1/auth/check-activation/{link.token}').get_json()
+        body = client.post('/v1/auth/check-activation', json={'token': token}).get_json()
 
         assert body['site'] == {'slug': 'ru-test', 'name': 'RU Central'}
         assert body['organization'] == {'slug': 'crous-test', 'name': 'CROUS Test'}
         assert body['email'] is None
 
     def test_an_unknown_link_is_not_found(self, app, client):
-        res = client.get('/v1/auth/check-activation/nope')
+        res = client.post('/v1/auth/check-activation', json={'token': 'nope'})
 
         assert (res.status_code, res.get_json()['code']) == (404, 'link_unknown')
 
@@ -72,21 +72,21 @@ class TestLinkCheck:
         token = invite_link('new@mariam.app')
         _activate(client, token)
 
-        res = client.get(f'/v1/auth/check-activation/{token}')
+        res = client.post('/v1/auth/check-activation', json={'token': token})
 
         assert (res.status_code, res.get_json()['code']) == (410, 'link_expired')
 
     def test_a_revoked_link_is_gone(self, app, client):
         token = invite_link()
-        ActivationLink.query.filter_by(token=token).one().revoke()
+        ActivationLink.by_token(token).one().revoke()
         db.session.commit()
 
-        assert client.get(f'/v1/auth/check-activation/{token}').status_code == 410
+        assert client.post('/v1/auth/check-activation', json={'token': token}).status_code == 410
 
     def test_a_reset_link_is_not_an_invitation(self, app, client):
         make_user(app, email='owner@mariam.app')
 
-        res = client.get(f"/v1/auth/check-activation/{reset_link('owner@mariam.app')}")
+        res = client.post('/v1/auth/check-activation', json={'token': reset_link('owner@mariam.app')})
 
         assert res.status_code == 404
 
@@ -100,7 +100,7 @@ class TestActivation:
         assert res.status_code == 201
         user = User.query.filter_by(email='new@mariam.app').one()
         assert not user.mfa_enabled
-        assert ActivationLink.query.filter_by(token=token).one().used_at is not None
+        assert ActivationLink.by_token(token).one().used_at is not None
         setup = res.get_json()['mfa_setup']
         assert setup['qr_code'].startswith('data:image/png;base64,')
         assert read_step_token(setup['setup_token'], Purpose.SETUP)['sub'] == str(user.id)
@@ -124,7 +124,7 @@ class TestActivation:
         res = _activate(client, token, email='Taken@Mariam.app')
 
         assert res.get_json()['code'] == 'email_taken'
-        assert ActivationLink.query.filter_by(token=token).one().used_at is None
+        assert ActivationLink.by_token(token).one().used_at is None
 
     def test_the_invitee_chooses_the_address(self, app, client):
         res = _activate(client, invite_link('suggested@mariam.app'), email='chosen@mariam.app')
@@ -176,7 +176,7 @@ class TestActivation:
 
     def test_a_revoked_link_creates_nothing(self, app, client):
         token = invite_link()
-        ActivationLink.query.filter_by(token=token).one().revoke()
+        ActivationLink.by_token(token).one().revoke()
         db.session.commit()
 
         assert _activate(client, token).status_code == 410
@@ -201,22 +201,22 @@ class TestActivation:
 
     def test_the_role_and_the_tenant_come_from_the_link(self, app, client):
         rid = make_restaurant(app)
-        link = ActivationLink.create_invite_link(role='editor', restaurant_id=rid)
+        link, token = ActivationLink.create_invite_link(role='editor', restaurant_id=rid)
         db.session.add(link)
         db.session.commit()
 
-        _activate(client, link.token, role='admin', restaurant_id=rid + 1)
+        _activate(client, token, role='admin', restaurant_id=rid + 1)
 
         (place,) = User.query.one().memberships
         assert (place.role, place.restaurant_id) == ('editor', rid)
 
     def test_the_audit_entry_ties_the_account_to_its_invitation(self, app, client):
         inviter = make_user(app)
-        link = ActivationLink.create_invite_link('suggested@mariam.app', created_by_id=inviter)
+        link, token = ActivationLink.create_invite_link('suggested@mariam.app', created_by_id=inviter)
         db.session.add(link)
         db.session.commit()
 
-        _activate(client, link.token, email='chosen@mariam.app')
+        _activate(client, token, email='chosen@mariam.app')
 
         entry = AuditLog.query.filter_by(action=AuditLog.ACTION_ACCOUNT_ACTIVATE).one()
         assert entry.target_id == User.query.filter_by(email='chosen@mariam.app').one().id

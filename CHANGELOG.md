@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **Redis refuses writes when full instead of evicting keys**, so a spent single-use code can never serve again.
+- **Invitation and password-reset links stay out of the database and the access logs**: only a hash is stored, and the token follows a `#` in the address. The links already sent keep working.
 - **Error reports leave out what a visitor typed**, email addresses and the tokens of emailed links.
 
 ### Added
@@ -17,10 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Browser errors in Sentry point at the original source line and name the release**; where it is on, the privacy pages say what a report holds.
 - **« Accessibilité » in the footer of the public pages** links the operator's statement, from `ACCESSIBILITY_URL`.
 - **`/.well-known/security.txt`** tells where to report a vulnerability, from `SUPPORT_EMAIL`.
+- **« Nouveau lien » on a pending invitation** replaces its link, which is now shown at creation only.
 
 ### Changed
 
 - **Dependencies updated**: React 19, React Router 8, marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, TipTap 3.35, Radix UI, SimpleWebAuthn 14, Lucide 1, Framer Motion 15 and the Sentry SDKs.
+- **The public API names its fields for good**: `pmr_access`, `?pmr=` and `pmr_count` become `wheelchair_access`, `?wheelchair_access=` and `wheelchair_access_count`, `logo_filename` becomes the full `logo_url`, and `vote_disabled` becomes `voting_disabled`.
+- **The compatibility promise covers the public reads**; the other routes serve the dashboard and may change with any release.
 - **A release rolled back starts on the newer database**, whose schema it can read, instead of refusing to start.
 
 ### Removed

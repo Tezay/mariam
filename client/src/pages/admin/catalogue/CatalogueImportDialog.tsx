@@ -409,7 +409,7 @@ export function CatalogueImportDialog({
                                   title={c.name}
                                 >
                                   <img
-                                    src={`/certifications/${c.logo_filename}`}
+                                    src={c.logo_url}
                                     alt={c.name}
                                     className="h-3 w-3 object-contain"
                                   />

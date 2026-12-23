@@ -315,7 +315,11 @@ function DishStep({
                   }
                 >
                   <ItemCard
-                    item={items.get(dish.id) ?? { dish: { ...dish, tags: [], certifications: [] } }}
+                    item={
+                      items.get(dish.id) ?? {
+                        dish: { ...dish, tags: [], certifications: [], crowd_favourite: null },
+                      }
+                    }
                     categoryColor={color}
                     isHighlighted
                     imagePosition="left"

@@ -34,11 +34,7 @@ export function AdminTagsBubble({ item }: AdminTagsBubbleProps) {
 
       {certs.map((cert) => (
         <span key={cert.id} title={cert.name} className="flex h-4 w-4 items-center justify-center">
-          <img
-            src={`/certifications/${cert.logo_filename}`}
-            alt={cert.name}
-            className="h-4 w-4 object-contain"
-          />
+          <img src={cert.logo_url} alt={cert.name} className="h-4 w-4 object-contain" />
         </span>
       ))}
     </div>

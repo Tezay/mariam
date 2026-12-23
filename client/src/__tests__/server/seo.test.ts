@@ -14,7 +14,10 @@ function category(
     label,
     is_highlighted: false,
     order: 0,
-    items: dishes.map((name, id) => ({ id, dish: { id, name, tags: [], certifications: [] } })),
+    items: dishes.map((name, id) => ({
+      id,
+      dish: { id, name, image_url: null, tags: [], certifications: [], crowd_favourite: null },
+    })),
     subcategories,
   };
 }
@@ -35,6 +38,13 @@ function site(fields: Partial<RestaurantPublic> = {}): RestaurantPublic {
     address_label: null,
     address_city: null,
     address_postcode: null,
+    email: null,
+    phone: null,
+    address_lat: null,
+    address_lon: null,
+    service_capacity: null,
+    payment_methods: null,
+    wheelchair_access: null,
     access_info: null,
     quality_commitments: null,
     formulas: [],

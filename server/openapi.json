@@ -8,9 +8,12 @@
     }
   ],
   "paths": {
-    "/v1/auth/check-activation/{token}": {
-      "get": {
+    "/v1/auth/check-activation": {
+      "post": {
         "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
           "410": {
             "description": "`link_expired`",
             "content": {
@@ -45,24 +48,23 @@
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkToken"
+              }
+            }
+          }
+        },
         "summary": "Check an invitation link before the activation form.",
         "description": "`email` is the address the inviter suggested, if any: the form pre-fills it and the\ninvitee may change it.",
         "tags": [
           "auth"
         ],
         "security": []
-      },
-      "parameters": [
-        {
-          "in": "path",
-          "name": "token",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      ]
+      }
     },
     "/v1/auth/activate": {
       "post": {
@@ -591,9 +593,12 @@
         "security": []
       }
     },
-    "/v1/auth/check-reset/{token}": {
-      "get": {
+    "/v1/auth/check-reset": {
+      "post": {
         "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_ENTITY"
+          },
           "410": {
             "description": "`link_expired`",
             "content": {
@@ -628,23 +633,22 @@
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkToken"
+              }
+            }
+          }
+        },
         "summary": "Check a password-reset link, and tell which second factor the reset asks for.",
         "tags": [
           "auth"
         ],
         "security": []
-      },
-      "parameters": [
-        {
-          "in": "path",
-          "name": "token",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      ]
+      }
     },
     "/v1/auth/reset-password": {
       "post": {
@@ -2851,7 +2855,7 @@
           },
           {
             "in": "query",
-            "name": "pmr",
+            "name": "wheelchair_access",
             "description": "Only the sites declared accessible",
             "schema": {
               "type": "boolean"
@@ -3346,7 +3350,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Invitation"
+                  "$ref": "#/components/schemas/InvitationLink"
                 }
               }
             }
@@ -3366,11 +3370,64 @@
           }
         },
         "summary": "Invite someone to the site, from a confirmed session.",
-        "description": "The link's token creates the account at `/activate/<token>`, or gives the site to\nan account already signed in (`POST /v1/user/invitations`). With `send_email` it\nis also emailed to `email`, twenty times a day at most for one administrator;\n`emailed` tells whether it left.",
+        "description": "`invite_url` opens the page that creates the account, or gives the site to an account\nalready signed in (`POST /v1/user/invitations`). With `send_email` it is also emailed\nto `email`, twenty times a day at most for one administrator; `emailed` tells whether\nit left.",
         "tags": [
           "members"
         ]
       }
+    },
+    "/v1/orgs/{org}/sites/{site}/invitations/{invitation_id}/renew": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Replace a pending invitation's link by a new one, valid 72 hours, from a confirmed session.",
+        "description": "The last link stops working at once, emailed or not; the new one is not emailed.",
+        "tags": [
+          "members"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "site",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "invitation_id",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ]
     },
     "/v1/orgs/{org}/sites/{site}/invitations/{invitation_id}": {
       "delete": {
@@ -3705,7 +3762,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Invitation"
+                  "$ref": "#/components/schemas/InvitationLink"
                 }
               }
             }
@@ -3729,6 +3786,49 @@
           "members"
         ]
       }
+    },
+    "/v1/orgs/{org}/invitations/{invitation_id}/renew": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationLink"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Replace a supervisor's invitation link, as for a site.",
+        "tags": [
+          "members"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "org",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "invitation_id",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ]
     },
     "/v1/orgs/{org}/invitations/{invitation_id}": {
       "delete": {
@@ -9046,6 +9146,18 @@
         },
         "additionalProperties": false
       },
+      "LinkToken": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "From the invitation or reset link"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
       "NamedRef": {
         "type": "object",
         "properties": {
@@ -9665,7 +9777,14 @@
               "$ref": "#/components/schemas/DietaryTag"
             }
           }
-        }
+        },
+        "required": [
+          "color",
+          "id",
+          "name",
+          "sort_order",
+          "tags"
+        ]
       },
       "Certification": {
         "type": "object",
@@ -9701,7 +9820,7 @@
             "type": "string",
             "nullable": true
           },
-          "logo_filename": {
+          "logo_url": {
             "type": "string"
           },
           "category_id": {
@@ -9717,7 +9836,7 @@
           "id",
           "issuer",
           "jurisdiction",
-          "logo_filename",
+          "logo_url",
           "name",
           "official_name",
           "scheme_type",
@@ -9742,7 +9861,13 @@
               "$ref": "#/components/schemas/Certification"
             }
           }
-        }
+        },
+        "required": [
+          "certifications",
+          "id",
+          "name",
+          "sort_order"
+        ]
       },
       "Taxonomy": {
         "type": "object",
@@ -9759,7 +9884,11 @@
               "$ref": "#/components/schemas/CertificationCategory"
             }
           }
-        }
+        },
+        "required": [
+          "certification_categories",
+          "dietary_tag_categories"
+        ]
       },
       "Holiday": {
         "type": "object",
@@ -10701,7 +10830,7 @@
               ]
             }
           },
-          "pmr_access": {
+          "wheelchair_access": {
             "type": "boolean",
             "description": "None when unknown",
             "nullable": true
@@ -10757,11 +10886,11 @@
           "opens_at",
           "org",
           "payment_methods",
-          "pmr_access",
           "services",
           "slug",
           "status",
-          "url"
+          "url",
+          "wheelchair_access"
         ],
         "additionalProperties": false
       },
@@ -10795,7 +10924,7 @@
               "$ref": "#/components/schemas/OrgClosure"
             }
           },
-          "pmr_count": {
+          "wheelchair_access_count": {
             "type": "integer",
             "description": "Sites declared accessible"
           },
@@ -10835,12 +10964,12 @@
           "closures",
           "formulas",
           "payment_methods",
-          "pmr_count",
           "quality",
           "services",
           "serving_count",
           "site_count",
-          "sites"
+          "sites",
+          "wheelchair_access_count"
         ],
         "additionalProperties": false
       },
@@ -10907,12 +11036,15 @@
           }
         },
         "required": [
+          "color",
           "date",
+          "description",
           "id",
           "images",
           "pinned",
           "published_at",
           "site",
+          "summary",
           "title"
         ],
         "additionalProperties": false
@@ -10979,6 +11111,7 @@
           }
         },
         "required": [
+          "logo_url",
           "name",
           "slug"
         ],
@@ -11076,7 +11209,9 @@
         },
         "required": [
           "certifications",
+          "crowd_favourite",
           "id",
+          "image_url",
           "name",
           "tags"
         ],
@@ -11323,10 +11458,6 @@
           "id": {
             "type": "integer"
           },
-          "token": {
-            "type": "string",
-            "description": "Enough to create the account"
-          },
           "email": {
             "type": "string",
             "format": "email",
@@ -11360,8 +11491,7 @@
           "emailed",
           "expires_at",
           "id",
-          "role",
-          "token"
+          "role"
         ],
         "additionalProperties": false
       },
@@ -11404,6 +11534,54 @@
             ]
           }
         }
+      },
+      "InvitationLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Suggested by the inviter; the invitee may enter another",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "admin",
+              "editor"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "emailed": {
+            "type": "boolean",
+            "description": "Whether it was emailed to `email`"
+          },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "invite_url": {
+            "type": "string",
+            "description": "Enough to create the account; given here only, and never again"
+          }
+        },
+        "required": [
+          "created_by_name",
+          "email",
+          "emailed",
+          "expires_at",
+          "id",
+          "invite_url",
+          "role"
+        ],
+        "additionalProperties": false
       },
       "SupervisorPatch": {
         "type": "object",
@@ -13120,7 +13298,7 @@
             },
             "nullable": true
           },
-          "pmr_access": {
+          "wheelchair_access": {
             "type": "boolean",
             "description": "None when unknown",
             "nullable": true
@@ -13200,24 +13378,33 @@
         "required": [
           "access_info",
           "address_city",
+          "address_label",
+          "address_lat",
+          "address_lon",
           "address_postcode",
           "certifications",
           "cover_url",
           "description",
           "dietary_tags",
+          "email",
           "formulas",
           "links",
+          "logo_url",
           "menu_window",
           "name",
+          "payment_methods",
+          "phone",
           "photos",
           "quality_commitments",
+          "service_capacity",
           "service_days",
           "service_hours",
           "services",
           "slug",
           "tagline",
           "vote_enabled",
-          "vote_icon_preset"
+          "vote_icon_preset",
+          "wheelchair_access"
         ],
         "additionalProperties": false
       },
@@ -13323,7 +13510,7 @@
             },
             "nullable": true
           },
-          "pmr_access": {
+          "wheelchair_access": {
             "type": "boolean",
             "description": "None when unknown",
             "nullable": true
@@ -13815,6 +14002,7 @@
           }
         },
         "required": [
+          "color_key",
           "id",
           "is_highlighted",
           "label",
@@ -13888,6 +14076,7 @@
         },
         "required": [
           "categories",
+          "chef_note",
           "date",
           "substitutions"
         ],
@@ -14041,12 +14230,14 @@
           },
           "updated_at": {
             "type": "string",
+            "format": "date-time",
             "nullable": true
           }
         },
         "required": [
           "dish_ids",
-          "rating"
+          "rating",
+          "updated_at"
         ],
         "additionalProperties": false
       },
@@ -14066,6 +14257,7 @@
         },
         "required": [
           "id",
+          "image_url",
           "name"
         ],
         "additionalProperties": false
@@ -15315,11 +15507,14 @@
           }
         },
         "required": [
+          "color",
           "date",
+          "description",
           "id",
           "images",
           "pinned",
           "published_at",
+          "summary",
           "title"
         ],
         "additionalProperties": false
@@ -15696,8 +15891,8 @@
       }
     },
     "responses": {
-      "DEFAULT_ERROR": {
-        "description": "Default error response",
+      "UNPROCESSABLE_ENTITY": {
+        "description": "Unprocessable Entity",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -15706,8 +15901,8 @@
           }
         }
       },
-      "UNPROCESSABLE_ENTITY": {
-        "description": "Unprocessable Entity",
+      "DEFAULT_ERROR": {
+        "description": "Default error response",
         "content": {
           "application/problem+json": {
             "schema": {

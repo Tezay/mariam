@@ -22,6 +22,19 @@ def api_base_url() -> str:
     return value if '://' in value else f'{frontend_base_url()}{value}'
 
 
+def activation_url(token: str) -> str:
+    """The token follows a `#`, which a browser never sends: no access log can hold it."""
+    return f'{frontend_base_url()}/activate#{token}'
+
+
+def password_reset_url(token: str) -> str:
+    return f'{frontend_base_url()}/reset-password#{token}'
+
+
+def certification_logo_url(filename: str) -> str:
+    return f'{public_base_url()}/certifications/{filename}'
+
+
 def public_page_path(restaurant, day: date | None = None) -> str:
     """A site's public page, relative to the public host."""
     path = f'/{restaurant.organization.slug}/{restaurant.slug}'
