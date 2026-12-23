@@ -25,7 +25,7 @@ def accepted_step(secret: str, code: str) -> int | None:
     generator = pyotp.TOTP(secret)
     now = datetime.now(UTC)
     for offset in _STEPS:
-        if pyotp.utils.strings_equal(code, generator.at(now, offset)):
+        if pyotp.utils.strings_equal(code, generator.at(now, counter_offset=offset)):
             return generator.timecode(now) + offset
     return None
 
