@@ -5,8 +5,10 @@ import { useAuth } from './contexts/AuthContext';
 import { PwaInstallProvider } from './contexts/PwaInstallContext';
 import { SiteProvider } from './contexts/SiteContext';
 import { useTheme } from './contexts/ThemeProvider';
+import { InlineError } from './components/InlineError';
 import { PageLoader } from './components/PageLoader';
 import { PlaceProvider, usePlace } from './contexts/PlaceContext';
+import { getApiErrorMessage, getErrorType } from './lib/api/errors';
 import {
   LANDING_PATH,
   landingPath,
@@ -123,10 +125,23 @@ const DishDetailPage = lazy(() =>
 import { NotFound, Forbidden } from './pages/errors';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, loadError, retryLoad } = useAuth();
 
   if (isLoading) {
     return <PageLoader />;
+  }
+
+  if (!isAuthenticated && loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <InlineError
+          type={getErrorType(loadError)}
+          message={getApiErrorMessage(loadError, '')}
+          onRetry={retryLoad}
+          showLogo
+        />
+      </div>
+    );
   }
 
   if (!isAuthenticated) {
