@@ -137,9 +137,11 @@ jobs:
 
       # No install step: --frozen audits uv.lock directly. Still a preview
       # command — if uv changes it, pip-audit is the stable fallback.
+      # GHSA-rr9w-vmjp-9cg9 is in Pillow's ImageMath, which nothing calls; the
+      # exception lapses on its own once a fixed release exists.
       - name: Audit
         working-directory: server
-        run: uv audit --frozen --preview-features audit
+        run: uv audit --frozen --preview-features audit --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
 
   # System packages only: uv audit and bun audit cover the libraries.
   images:
