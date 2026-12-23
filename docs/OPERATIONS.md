@@ -523,6 +523,7 @@ return.
 
 An event names the error and its place in the code, never the values: those are in the server logs.
 Sentry fetches the source maps from the site: leave « Enable JavaScript source fetching » on.
+It also derives a city from each visitor's connection: in « Security & Privacy », remove `$user.geo.**`.
 
 ### External uptime monitoring
 

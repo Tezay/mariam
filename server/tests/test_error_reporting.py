@@ -1,6 +1,7 @@
 import json
 import logging
 import smtplib
+import sys
 
 import pytest
 import sentry_sdk
@@ -80,6 +81,14 @@ def test_an_error_a_job_logs_is_reported(reports):
 
     [event] = reports
     assert event['logentry']['message'] == 'Job raised an exception'
+
+
+def test_the_arguments_of_a_command_stay_out(reports, monkeypatch):
+    monkeypatch.setattr(sys, 'argv', ['flask', 'user', 'show', 'someone@example.org'])
+    logging.getLogger('app').error('Command failed')
+
+    assert reports
+    assert 'someone@example.org' not in _text(reports)
 
 
 def test_the_text_of_an_error_loses_the_values_it_quotes(app, reports):
