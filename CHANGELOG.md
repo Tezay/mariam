@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Dependencies updated**: React 19, React Router 8, marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, TipTap 3.35, Radix UI, SimpleWebAuthn 14 and the Sentry SDKs.
+- **Dependencies updated**: React 19, React Router 8, marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, TipTap 3.35, Radix UI, SimpleWebAuthn 14, Lucide 1, Framer Motion 15 and the Sentry SDKs.
 
 ### Fixed
 
