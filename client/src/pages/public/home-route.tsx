@@ -1,7 +1,7 @@
 import { data, Link, redirect } from 'react-router';
 import type { OrgSummary } from '@/lib/api/sites';
 import { fetchOrgs, fetchSiteSearch, publicOrigin } from '@/lib/api/public.server';
-import { legalNoticeUrl, mapTiles } from '@/lib/runtime-config.server';
+import { footerLinks, mapTiles } from '@/lib/runtime-config.server';
 import { PublicError } from './PublicError';
 import { PublicFooter } from './PublicFooter';
 import { PublicQueryProvider } from './PublicQueryProvider';
@@ -45,7 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     popular: popular.items,
     first: results && { query: query.toString(), results },
     tiles: mapTiles(),
-    legalNoticeUrl: legalNoticeUrl(),
+    footerLinks: footerLinks(),
     url: `${publicOrigin(request)}/`,
   };
 }
@@ -163,7 +163,7 @@ function Home({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
           </>
         )}
       </main>
-      <PublicFooter legalNoticeUrl={loaderData.legalNoticeUrl} />
+      <PublicFooter links={loaderData.footerLinks} />
     </div>
   );
 }

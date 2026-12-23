@@ -216,6 +216,7 @@ before(async () => {
       SUPPORT_EMAIL: 'support@example.test',
       STATUS_PAGE_URL: 'https://status.example.test',
       LEGAL_NOTICE_URL: 'https://legal.example.test',
+      ACCESSIBILITY_URL: 'https://accessibility.example.test',
       OPERATOR_NAME: 'Opérateur Test',
     },
   });
@@ -402,6 +403,26 @@ test('/sitemap.xml is none on the dashboard host, and unavailable when the API f
   const failing = await request('/sitemap.xml');
   assert.equal(failing.status, 503);
   assert.equal(failing.headers['retry-after'], '60');
+});
+
+test('/.well-known/security.txt names the support address, on the public host only', async () => {
+  const file = await request('/.well-known/security.txt');
+  assert.equal(file.status, 200);
+  assert.match(file.headers['content-type'], /^text\/plain/);
+  assert.match(file.body, /^Contact: mailto:support@example\.test$/m);
+  assert.ok(file.body.includes(`Canonical: ${ORIGIN}/.well-known/security.txt`));
+
+  const dashboard = await request('/.well-known/security.txt', onApp);
+  assert.equal(dashboard.headers.location, `${ORIGIN}/.well-known/security.txt`);
+});
+
+test('the public pages link the accessibility statement', async () => {
+  for (const path of ['/demo', '/demo/alpha']) {
+    assert.ok(
+      (await request(path)).body.includes('href="https://accessibility.example.test"'),
+      path
+    );
+  }
 });
 
 test('static files are cached by how they are named', async () => {
