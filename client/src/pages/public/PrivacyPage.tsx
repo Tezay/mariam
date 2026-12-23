@@ -18,10 +18,12 @@ export function PrivacyPage({
   supportEmail,
   operatorName,
   legalNoticeUrl,
+  reportsErrors,
 }: {
   supportEmail: string;
   operatorName: string;
   legalNoticeUrl: string;
+  reportsErrors: boolean;
 }) {
   return (
     <div className="public-page min-h-screen">
@@ -158,6 +160,23 @@ export function PrivacyPage({
             </Basis>
           </Section>
 
+          {reportsErrors && (
+            <Section title="Si une page tombe en panne">
+              <p>
+                Un rapport technique est envoyé à Sentry, le service qui nous aide à repérer et à
+                corriger les pannes. Il contient l’erreur, la page concernée, les dernières pages
+                ouvertes sur ce site et la version de votre navigateur. Ce que vous avez saisi n’y
+                figure pas.
+              </p>
+              <p>
+                Comme tout service que votre navigateur contacte, Sentry voit passer votre adresse
+                IP ; le rapport lui demande de ne pas l’enregistrer. Sans panne, rien n’est envoyé.
+                Un rapport est conservé 90 jours au plus.
+              </p>
+              <Basis>Base légale : intérêt légitime (corriger les pannes du service).</Basis>
+            </Section>
+          )}
+
           <Section title="Ce que nous ne faisons jamais">
             <ul className="ml-4 list-disc space-y-1.5">
               <li>Aucune publicité, aucun profilage, aucune revente.</li>
@@ -196,9 +215,12 @@ export function PrivacyPage({
               )}
             </p>
             <p>
-              Les prestataires qui hébergent le service et acheminent ses connexions agissent comme
-              sous-traitants. Leur liste, leur localisation et les garanties d’un éventuel transfert
-              hors de l’Union européenne{' '}
+              Les prestataires qui hébergent le service
+              {reportsErrors
+                ? ', acheminent ses connexions et reçoivent ses rapports de panne'
+                : ' et acheminent ses connexions'}{' '}
+              agissent comme sous-traitants. Leur liste, leur localisation et les garanties d’un
+              éventuel transfert hors de l’Union européenne{' '}
               {legalNoticeUrl ? (
                 <>
                   figurent dans les{' '}
@@ -247,7 +269,7 @@ export function PrivacyPage({
         </div>
 
         <p className="mt-10 border-t border-site-line pt-5 text-xs text-site-subtle">
-          Dernière mise à jour : 26 novembre 2026
+          Dernière mise à jour : 23 décembre 2026
         </p>
       </div>
     </div>

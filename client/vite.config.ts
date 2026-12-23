@@ -44,6 +44,8 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  // Public like the code itself: the error tracker reads them from the site.
+  environments: { client: { build: { sourcemap: true } } },
   server: {
     https: getDevHttpsConfig(),
     host: true,

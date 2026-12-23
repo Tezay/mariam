@@ -42,6 +42,10 @@ export function operatorName(env: Env = process.env): string {
   return env.OPERATOR_NAME?.trim() ?? '';
 }
 
+export function reportsErrors(env: Env = process.env): boolean {
+  return Boolean(env.SENTRY_DSN);
+}
+
 export function runtimeConfigScript(env: Env = process.env): string {
   return `window.__RUNTIME_CONFIG__ = ${JSON.stringify(publicRuntimeConfig(env))};\n`;
 }

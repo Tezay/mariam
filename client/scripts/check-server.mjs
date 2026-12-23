@@ -341,6 +341,7 @@ test('the privacy notice names the operator, its address and its legal notice', 
   assert.match(page.body, /mailto:support@example\.test/);
   assert.ok(page.body.includes('Opérateur Test, éditeur de ce service,'));
   assert.ok(page.body.includes('href="https://legal.example.test"'));
+  assert.ok(page.body.includes('Un rapport technique est envoyé à Sentry'));
 });
 
 test('a site page installs its own app, named after it', async () => {
@@ -411,6 +412,13 @@ test('static files are cached by how they are named', async () => {
   assert.match((await request(hashed)).headers['cache-control'], /immutable/);
   assert.equal((await request('/sw-push.js')).headers['cache-control'], 'no-cache');
   assert.match((await request('/favicon.svg')).headers['cache-control'], /immutable/);
+});
+
+test('a script names its source map, for the error tracker to fetch', async () => {
+  const script = /\/assets\/entry\.client[^"]+\.js/.exec((await request('/demo')).body)[0];
+  const map = /\/\/# sourceMappingURL=(\S+)/.exec((await request(script)).body)?.[1];
+  assert.ok(map, 'no source map named in the script');
+  assert.equal((await request(`/assets/${map}`)).status, 200);
 });
 
 test('a site page is rendered by the server, with its title, its dishes and its JSON-LD', async () => {

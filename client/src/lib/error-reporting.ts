@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react';
 
-/** The links whose token opens an account or a subscription, in the pages and in the API. */
+// Each of these tokens is enough to act for the person it was sent to.
 const LINK_TOKEN =
   /\/(activate|reset-password|unsubscribe|check-activation|check-reset|weekly-emails)\/[^/?#"\\\s]+/g;
 
@@ -10,14 +10,20 @@ function withoutLinkTokens(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
   return { ...event, ...JSON.parse(text.replace(LINK_TOKEN, '/$1/[token]')) };
 }
 
-/** Off unless the deployment sets `SENTRY_DSN`. */
 export function initErrorReporting() {
-  const { SENTRY_DSN, SENTRY_ENVIRONMENT } = window.__RUNTIME_CONFIG__ ?? {};
+  const { SENTRY_DSN, SENTRY_ENVIRONMENT, APP_VERSION } = window.__RUNTIME_CONFIG__ ?? {};
   if (!SENTRY_DSN) return;
   Sentry.init({
     dsn: SENTRY_DSN,
     environment: SENTRY_ENVIRONMENT ?? 'production',
+    release: APP_VERSION,
     tracesSampleRate: 0,
+    // A session is sent on every page view, error or not. The label of a pressed button may
+    // name a device, or a favourite restaurant.
+    integrations: (defaults) => [
+      ...defaults.filter(({ name }) => name !== 'BrowserSession'),
+      Sentry.breadcrumbsIntegration({ dom: false }),
+    ],
     // Every category left out is collected.
     dataCollection: {
       userInfo: false,
