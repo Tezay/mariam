@@ -5,6 +5,7 @@ from flask import Flask
 from flask_cors import CORS
 
 from .converters import IsoDateConverter
+from .error_reporting import init_error_reporting
 from .extensions import db, migrate
 from .models import (
     AuditLog,
@@ -120,20 +121,7 @@ def create_app(config_class=None):
     # A session by default; a route open to anyone says `security=[]`.
     app.config['API_SPEC_OPTIONS'] = {'security': [{'bearer': []}, {'session': []}]}
     
-    sentry_dsn = os.environ.get('SENTRY_DSN')
-    if sentry_dsn:
-        import sentry_sdk
-        from sentry_sdk.integrations.flask import FlaskIntegration
-        sentry_sdk.init(
-            dsn=sentry_dsn,
-            integrations=[FlaskIntegration()],
-            environment=os.environ.get('SENTRY_ENVIRONMENT', 'production'),
-            release=os.environ.get('APP_VERSION'),
-            traces_sample_rate=float(os.environ.get('SENTRY_TRACES_SAMPLE_RATE', '0')),
-            send_default_pii=False,
-            # Bodies hold passwords and codes under names the scrubber does not know.
-            max_request_body_size='never',
-        )
+    init_error_reporting()
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -431,4 +419,4 @@ def _start_scheduler(app):
         app.logger.info('Scheduler started (%d jobs)', len(scheduler.get_jobs()))
 
     except Exception as e:
-        app.logger.error(f"Scheduler failed to start: {e}")
+        app.logger.error('Scheduler failed to start: %s', e)

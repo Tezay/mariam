@@ -1,7 +1,7 @@
 import { StrictMode, startTransition } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { HydratedRouter } from 'react-router/dom';
-import * as Sentry from '@sentry/react';
+import { initErrorReporting } from './lib/error-reporting';
 import { workerScope } from './lib/worker-scope';
 
 async function registerServiceWorker() {
@@ -22,14 +22,7 @@ async function registerServiceWorker() {
 }
 
 function bootstrap() {
-  const sentryDsn = window.__RUNTIME_CONFIG__?.SENTRY_DSN;
-  if (sentryDsn) {
-    Sentry.init({
-      dsn: sentryDsn,
-      environment: window.__RUNTIME_CONFIG__?.SENTRY_ENVIRONMENT ?? 'production',
-      tracesSampleRate: 0,
-    });
-  }
+  initErrorReporting();
 
   const { UMAMI_SCRIPT_URL, UMAMI_WEBSITE_ID } = window.__RUNTIME_CONFIG__ ?? {};
   if (UMAMI_SCRIPT_URL && UMAMI_WEBSITE_ID) {
