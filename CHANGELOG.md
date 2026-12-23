@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Redis refuses writes when full instead of evicting keys**, so a spent single-use code can never serve again.
+
 ## [0.24.0] - 2026-12-21
 
 ### Security

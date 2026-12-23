@@ -198,10 +198,10 @@ curl -s https://<domain>/health/ready | jq .checks
 The data is ephemeral by design, everything carries a TTL: losing the volume costs at worst a few
 minutes of view counters and the current day's unique visitors. Two things to know:
 
-- `maxmemory-policy volatile-ttl` means that under memory pressure Redis evicts keys with a TTL,
-  **spent single-use tokens included**, which would let one serve again within its few minutes.
-  The 256 MB ceiling is far above real usage; watch `redis-cli info memory` if the number of
-  sites grows sharply.
+- `maxmemory-policy noeviction`: full, Redis refuses writes rather than evict a spent single-use
+  token, which could then serve again. Caches are recomputed; rate limits and sign-ins fail
+  closed until keys expire. The 256 MB ceiling is far above real usage; watch
+  `redis-cli info memory` if the number of sites grows sharply.
 - Losing Redis's data signs nobody out. While Redis is unreachable, the rate limiter refuses
   requests and sign-ins that spend a single-use token fail closed; nobody signs in again once it
   is back. `restart: unless-stopped` and the healthcheck cover the normal case.

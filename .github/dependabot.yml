@@ -9,7 +9,7 @@ updates:
     # A release waits a week: a compromised version is mostly pulled within days.
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 10
     labels: [dependencies, frontend]
     commit-message:
       prefix: chore
@@ -58,7 +58,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 10
     labels: [dependencies, backend]
     commit-message:
       prefix: chore
