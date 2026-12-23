@@ -119,9 +119,9 @@ services:
     logging: *default-logging
     mem_limit: 320m
     cpus: 0.5
-    # Every key we store carries a TTL; volatile-ttl evicts the oldest of those
-    # under pressure, where allkeys-* could drop a lock or a revoked token.
-    command: redis-server --maxmemory 256mb --maxmemory-policy volatile-ttl
+    # Full, Redis refuses writes rather than evict: an evicted spent single-use
+    # token would serve again.
+    command: redis-server --maxmemory 256mb --maxmemory-policy noeviction
     volumes:
       - redis_data:/data
     healthcheck:
