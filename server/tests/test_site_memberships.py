@@ -1,7 +1,7 @@
 """An account holds a role per site, in any organization, and may supervise organizations."""
 from app.extensions import db
 from app.models import Organization, Restaurant, User
-from conftest import join_site, make_restaurant, make_user, site_path, supervise
+from conftest import join_site, make_restaurant, make_user, site_path
 from tests.auth_support import confirmed_headers, session_headers
 
 
@@ -100,34 +100,6 @@ class TestTheAccount:
             'organization': {'slug': 'crous-site', 'name': 'Crous-Site'},
         }]
         assert body['organizations'] == [{'slug': 'crous-acc', 'name': 'Crous-Acc'}]
-
-    def test_the_previous_release_reads_its_oldest_place(self, app, client):
-        org = _org('crous-old')
-        first, second = _site('RU_FIRST', org), _site('RU_SECOND', org)
-        uid = make_user(None, email='two@mariam.app', role='editor', restaurant_id=first)
-        join_site(uid, second, 'admin')
-        admin = make_user(None, email='admin@mariam.app', role='admin', restaurant_id=first)
-
-        res = client.delete(
-            f'{site_path(first)}/members/{uid}', headers=confirmed_headers(client, admin)
-        )
-
-        user = db.session.get(User, uid)
-        assert res.status_code == 204
-        assert (user.role, user.restaurant_id, user.organization_id) == ('admin', second, org)
-
-    def test_a_place_copied_without_a_date_stays_the_oldest(self, app, client):
-        org = _org('crous-undated')
-        uid = make_user(
-            None, email='undated@mariam.app', role='editor', restaurant_id=_site('RU_U', org)
-        )
-        user = db.session.get(User, uid)
-        user.memberships[0].created_at = None
-        db.session.commit()
-
-        supervise(uid, org)
-
-        assert (user.role, user.restaurant_id) == ('editor', user.memberships[0].restaurant_id)
 
     def test_its_last_place_taken_deletes_it(self, app, client):
         site = _site('RU_LAST', _org('crous-last'))

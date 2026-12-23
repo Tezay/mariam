@@ -68,6 +68,7 @@ class TestSecondFactor:
         user = db.session.get(User, uid)
         user.mfa_enabled = True
         db.session.commit()
+        token = issue_session(uid)
 
         result = _run(app, 'reset-2fa', 'reset@mariam.app')
 
@@ -75,7 +76,7 @@ class TestSecondFactor:
         user = db.session.get(User, uid)
         assert user.mfa_enabled is False
         assert user.passkeys.count() == 0
-        assert user.tokens_valid_after is not None
+        assert sessions.find(token) is None
 
     def test_a_targeted_reset_leaves_the_other_method_alone(self, app):
         uid = make_user(app, email='partial@mariam.app')
@@ -144,11 +145,12 @@ class TestEdit:
         link = ActivationLink.create_password_reset_link('moving@mariam.app')
         db.session.add(link)
         db.session.commit()
+        token = issue_session(uid)
 
         result = _run(app, 'set-email', 'moving@mariam.app', 'moved@mariam.app')
 
         assert result.exit_code == 0
-        assert db.session.get(User, uid).tokens_valid_after is not None
+        assert sessions.find(token) is None
         assert db.session.get(ActivationLink, link.id).used_at is not None
         entry = AuditLog.query.filter_by(action=AuditLog.ACTION_EMAIL_CHANGE, target_id=uid).one()
         assert entry.get_details()['old'] == 'moving@mariam.app'
@@ -331,7 +333,6 @@ class TestEndSessions:
         assert declined.exit_code != 0 and kept
         assert '2 session(s) ended' in result.output
         assert sessions.find(first) is None and sessions.find(second) is None
-        assert User.query.filter(User.tokens_valid_after.is_(None)).count() == 0
 
     def test_an_account_or_everyone_not_both(self, app):
         make_user(app)

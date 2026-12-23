@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.extensions import db
 from app.models import ActivationLink, AuditLog, Organization, User
 from app.utils.time import utc_now_naive
-from conftest import join_site, make_restaurant, make_user, site_path
+from conftest import join_site, make_restaurant, make_user, membership_of, site_path
 from tests.auth_support import (
     confirmed_headers,
     enable_totp,
@@ -17,7 +17,7 @@ from tests.auth_support import (
 
 def _site_admin(app):
     admin = make_user(app)
-    return admin, site_path(db.session.get(User, admin).restaurant_id)
+    return admin, site_path(membership_of(admin).restaurant_id)
 
 
 def _org(slug='crous-test', name='Crous Créteil'):
@@ -52,7 +52,7 @@ class TestSiteMembers:
 
     def test_only_an_admin_lists_them(self, app, client):
         editor = make_user(app, role='editor')
-        path = site_path(db.session.get(User, editor).restaurant_id)
+        path = site_path(membership_of(editor).restaurant_id)
 
         res = client.get(f'{path}/members', headers=session_headers(editor))
 
@@ -89,7 +89,7 @@ class TestSiteMembers:
         )
 
         assert res.get_json()['role'] == 'admin'
-        assert db.session.get(User, target).role == 'admin'
+        assert membership_of(target).role == 'admin'
 
     def test_a_role_outside_those_of_a_site_is_refused(self, app, client):
         admin, path = _site_admin(app)
@@ -100,7 +100,7 @@ class TestSiteMembers:
                 f'{path}/members/{target}', json={'role': role}, headers=session_headers(admin)
             )
             assert res.status_code == 422
-        assert db.session.get(User, target).role == 'editor'
+        assert membership_of(target).role == 'editor'
 
     def test_an_admin_cannot_rename_another_account(self, app, client):
         admin, path = _site_admin(app)
@@ -137,7 +137,7 @@ class TestSiteMembers:
         ]
 
         assert [res.get_json()['code'] for res in answers] == ['own_account'] * 3
-        assert db.session.get(User, admin).role == 'admin'
+        assert membership_of(admin).role == 'admin'
 
     def test_a_deletion_needs_a_confirmed_session(self, app, client):
         admin, path = _site_admin(app)
@@ -254,7 +254,7 @@ class TestInvitations:
 
         assert res.status_code == 201
         assert res.get_json()['email'] is None
-        assert ActivationLink.query.one().restaurant_id == db.session.get(User, admin).restaurant_id
+        assert ActivationLink.query.one().restaurant_id == membership_of(admin).restaurant_id
 
     def test_it_needs_a_confirmed_session(self, app, client):
         admin, path = _site_admin(app)
@@ -267,7 +267,7 @@ class TestInvitations:
 
     def test_it_needs_an_admin(self, app, client):
         editor = make_user(app, role='editor')
-        path = site_path(db.session.get(User, editor).restaurant_id)
+        path = site_path(membership_of(editor).restaurant_id)
 
         res = client.post(
             f'{path}/invitations', json={'role': 'editor'}, headers=confirmed_headers(client, editor)
@@ -322,7 +322,7 @@ class TestInvitations:
 
     def test_the_list_holds_only_pending_invitations(self, app, client):
         admin, path = _site_admin(app)
-        rid = db.session.get(User, admin).restaurant_id
+        rid = membership_of(admin).restaurant_id
         now = utc_now_naive()
         pending = _site_link(rid, created_by_id=admin)
         _site_link(rid, used_at=now)
@@ -336,7 +336,7 @@ class TestInvitations:
 
     def test_revoking_stops_the_link_and_is_audited(self, app, client):
         admin, path = _site_admin(app)
-        link_id = _site_link(db.session.get(User, admin).restaurant_id)
+        link_id = _site_link(membership_of(admin).restaurant_id)
         token = db.session.get(ActivationLink, link_id).token
 
         res = client.delete(f'{path}/invitations/{link_id}', headers=session_headers(admin))
@@ -348,7 +348,7 @@ class TestInvitations:
 
     def test_a_spent_invitation_cannot_be_revoked(self, app, client):
         admin, path = _site_admin(app)
-        link_id = _site_link(db.session.get(User, admin).restaurant_id, used_at=utc_now_naive())
+        link_id = _site_link(membership_of(admin).restaurant_id, used_at=utc_now_naive())
 
         res = client.delete(f'{path}/invitations/{link_id}', headers=session_headers(admin))
 
@@ -518,7 +518,7 @@ class TestSecondFactorReset:
 
         entry = AuditLog.query.filter_by(action=AuditLog.ACTION_MFA_DISABLED).one()
         assert (entry.user_id, entry.target_id) == (admin, target)
-        assert entry.restaurant_id == db.session.get(User, admin).restaurant_id
+        assert entry.restaurant_id == membership_of(admin).restaurant_id
         assert entry.get_details() == {'totp_removed': True, 'passkeys_removed': 1}
 
     def test_it_needs_a_confirmed_session(self, app, client):
@@ -560,7 +560,7 @@ class TestEndSessions:
         assert db.session.get(User, target).is_active is True
         entry = AuditLog.query.filter_by(action=AuditLog.ACTION_SESSIONS_END).one()
         assert (entry.user_id, entry.target_id, entry.get_details()) == (admin, target, {'ended': 2})
-        assert entry.restaurant_id == db.session.get(User, admin).restaurant_id
+        assert entry.restaurant_id == membership_of(admin).restaurant_id
         assert smtp.sent[0]['To'] == 'target@mariam.app'
 
     def test_it_needs_a_confirmed_session(self, app, client):

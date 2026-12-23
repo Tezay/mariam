@@ -125,7 +125,6 @@ class TestItsAccounts:
         assert db.session.get(User, only) is None
         kept = db.session.get(User, both)
         assert [m.restaurant_id for m in kept.memberships] == [other]
-        assert kept.restaurant_id == other
         assert db.session.get(User, supervisor) is not None
 
     def test_the_organization_keeps_a_trace_of_it(self, app, site):

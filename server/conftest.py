@@ -339,7 +339,6 @@ def make_user(
     `restaurant_id`, or `org_admin` over `organization_id`.
     """
     from app.models import OrgSupervision, Restaurant, SiteMembership, User
-    from app.services.access import mirror_first_place
     if restaurant_id is _AUTO_RESTAURANT:
         restaurant = Restaurant.query.order_by(Restaurant.id).first()
         restaurant_id = restaurant.id if restaurant else make_restaurant(app, 'RU Test Auto', 'RU_AUTO')
@@ -347,7 +346,6 @@ def make_user(
         email=email,
         password_hash=TEST_PASSWORD_HASH,
         username=email.split('@')[0],
-        role=role,
         is_active=True,
         mfa_enabled=False,
     )
@@ -358,7 +356,6 @@ def make_user(
         user.memberships.append(
             SiteMembership(restaurant=_db.session.get(Restaurant, restaurant_id), role=role)
         )
-    mirror_first_place(user)
     _db.session.add(user)
     _db.session.commit()
     return user.id
@@ -367,22 +364,24 @@ def make_user(
 def join_site(user_id, restaurant_id, role):
     """Another site for the account, with its role there."""
     from app.models import Restaurant, SiteMembership, User
-    from app.services.access import mirror_first_place
     user = _db.session.get(User, user_id)
     user.memberships.append(
         SiteMembership(restaurant=_db.session.get(Restaurant, restaurant_id), role=role)
     )
-    mirror_first_place(user)
     _db.session.commit()
+
+
+def membership_of(user_id):
+    """The account's place on its only site."""
+    from app.models import SiteMembership
+    return SiteMembership.query.filter_by(user_id=user_id).one()
 
 
 def supervise(user_id, organization_id):
     """Another organization for the account to supervise."""
     from app.models import OrgSupervision, User
-    from app.services.access import mirror_first_place
     user = _db.session.get(User, user_id)
     user.supervisions.append(OrgSupervision(organization_id=organization_id))
-    mirror_first_place(user)
     _db.session.commit()
 
 

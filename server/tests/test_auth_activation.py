@@ -99,7 +99,6 @@ class TestActivation:
 
         assert res.status_code == 201
         user = User.query.filter_by(email='new@mariam.app').one()
-        assert user.role == 'editor'
         assert not user.mfa_enabled
         assert ActivationLink.query.filter_by(token=token).one().used_at is not None
         setup = res.get_json()['mfa_setup']
@@ -208,8 +207,8 @@ class TestActivation:
 
         _activate(client, link.token, role='admin', restaurant_id=rid + 1)
 
-        user = User.query.one()
-        assert (user.role, user.restaurant_id) == ('editor', rid)
+        (place,) = User.query.one().memberships
+        assert (place.role, place.restaurant_id) == ('editor', rid)
 
     def test_the_audit_entry_ties_the_account_to_its_invitation(self, app, client):
         inviter = make_user(app)

@@ -96,8 +96,8 @@ def test_the_text_of_an_error_loses_the_values_it_quotes(app, reports):
 
     def insert_half_a_row():
         db.session.execute(
-            text('INSERT INTO users (email, password_hash) VALUES (:email, :hash)'),
-            {'email': address, 'hash': 'hash-value'},
+            text('INSERT INTO users (email, username) VALUES (:email, :name)'),
+            {'email': address, 'name': 'Someone Named'},
         )
 
     def refuse_a_recipient():
@@ -115,5 +115,5 @@ def test_the_text_of_an_error_loses_the_values_it_quotes(app, reports):
     assert refused_row['exception']['values'][-1]['type'] == 'IntegrityError'
     assert 'violates not-null constraint' in _text(refused_row)
     assert refused_recipient['logentry']['message'] == 'Email to %s failed'
-    for value in (address, 'hash-value'):
+    for value in (address, 'Someone Named'):
         assert value not in _text(reports)

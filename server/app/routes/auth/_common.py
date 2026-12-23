@@ -72,7 +72,6 @@ def complete_login(user: User, *, method: str, persistent: bool) -> dict:
     if not user.is_active:
         raise account_disabled()
 
-    user.update_last_login()
     # A password alone, on an account still without a second factor, confirms nothing.
     confirmed = method != SignInMethod.PASSWORD
     session, confirmation = open_session(

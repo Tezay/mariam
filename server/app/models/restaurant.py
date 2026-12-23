@@ -118,7 +118,6 @@ class Restaurant(db.Model):
     )
     menus = db.relationship('Menu', backref='restaurant', lazy='dynamic', cascade='all, delete-orphan')
     events = db.relationship('Event', backref='restaurant', lazy='dynamic', cascade='all, delete-orphan')
-    users = db.relationship('User', backref='restaurant', lazy='dynamic')
     menu_categories = db.relationship(
         'MenuCategory',
         backref='restaurant',

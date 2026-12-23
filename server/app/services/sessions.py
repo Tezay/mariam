@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 
 from ..extensions import db
 from ..models import User, UserSession
-from ..utils.time import PARIS_TZ, utc_now_naive
+from ..utils.time import PARIS_TZ
 
 IDLE = timedelta(days=30)
 PERSISTENT_MAX = timedelta(days=365)
@@ -120,12 +120,10 @@ def end_others(user: User, keep: UserSession) -> int:
 
 
 def end_all(user: User) -> int:
-    user.tokens_valid_after = utc_now_naive()
     return UserSession.query.filter_by(user_id=user.id).delete(synchronize_session=False)
 
 
 def end_everyone() -> int:
-    User.query.update({User.tokens_valid_after: utc_now_naive()}, synchronize_session=False)
     return UserSession.query.delete(synchronize_session=False)
 
 

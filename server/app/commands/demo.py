@@ -44,7 +44,6 @@ from ..models.subscription import SubscriptionPeriod
 from ..models.telemetry import PageViewRollup, VisitorDailyUnique
 from ..models.user import User
 from ..routes.helpers import get_or_create_dish
-from ..services.access import mirror_first_place
 from ..services.votes import vote_dish_groups
 from ..utils.time import PARIS_TZ, paris_today
 from ..utils.urls import frontend_base_url
@@ -339,7 +338,6 @@ def _ensure_demo_user(password: str, restaurant_id: int) -> User:
         user.memberships.append(
             SiteMembership(restaurant=db.session.get(Restaurant, restaurant_id), role='admin')
         )
-    mirror_first_place(user)
     user.notification_preferences = {
         **user.get_notification_preferences(), 'weekly_digest': True
     }
@@ -549,7 +547,6 @@ def _ensure_demo_director(password: str, organization_id: int) -> User:
     user.mfa_enabled = False
     if not any(s.organization_id == organization_id for s in user.supervisions):
         user.supervisions.append(OrgSupervision(organization_id=organization_id))
-    mirror_first_place(user)
     user.notification_preferences = {
         **user.get_notification_preferences(), 'weekly_digest': True
     }

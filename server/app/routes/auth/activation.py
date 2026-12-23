@@ -143,7 +143,7 @@ def activate_account(body):
     if User.query.filter_by(email=email).first():
         raise _email_taken()
 
-    user = User(email=email, username=body['username'], role=link.role)
+    user = User(email=email, username=body['username'])
     if link.restaurant_id is not None and site_is_full(link.restaurant_id):
         raise member_limit()
     grant_invitation(user, link)

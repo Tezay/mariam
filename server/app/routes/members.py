@@ -36,7 +36,6 @@ from ..services import email_service, sessions
 from ..services.access import (
     ADMIN,
     SUPERVISOR,
-    mirror_first_place,
     reach_of,
     site_is_full,
     supervises,
@@ -177,7 +176,6 @@ def _patch(user, body: dict, restaurant: Restaurant | None, org: Organization) -
         user.is_active = body['is_active']
     if membership and 'role' in body:
         membership.role = body['role']
-        mirror_first_place(user)
     audit(
         AuditLog.ACTION_USER_UPDATE, restaurant, org,
         target_type='user', target_id=user.id, details={'changes': body},
@@ -191,7 +189,6 @@ def _remove(user, restaurant: Restaurant | None, org: Organization) -> None:
     place = _place(user, restaurant, org)
     if len(user.memberships) + len(user.supervisions) > 1:
         (user.memberships if restaurant else user.supervisions).remove(place)
-        mirror_first_place(user)
         audit(
             AuditLog.ACTION_MEMBER_REMOVE, restaurant, org,
             target_type='user', target_id=user.id, details={'email': user.email},

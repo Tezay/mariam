@@ -27,7 +27,7 @@ code on failure.
 | Command | What it does |
 | --- | --- |
 | `user list [--role] [--site] [--org] [--all]` | Accounts with their places and second factor |
-| `user show EMAIL` | Full state: places, TOTP, passkeys, last login and active day, open sessions |
+| `user show EMAIL` | Full state: places, TOTP, passkeys, last active day, open sessions |
 | `user invite EMAIL --role R [--restaurant S] [--org O]` | Activation link for a new account |
 | `user grant EMAIL ROLE [--restaurant S] [--org O]` | Gives an existing account a site with its role, or an organization to supervise; on a site it holds, changes its role |
 | `user revoke EMAIL [--restaurant S] [--org O]` | Takes a site or a supervision from an account, never its last one |
