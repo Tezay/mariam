@@ -3,6 +3,7 @@ import os
 import re
 
 import sentry_sdk
+from sentry_sdk.integrations.argv import ArgvIntegration
 from sentry_sdk.integrations.flask import FlaskIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 
@@ -22,6 +23,8 @@ def init_error_reporting() -> None:
             FlaskIntegration(),
             LoggingIntegration(level=None, event_level=logging.ERROR),
         ],
+        # The commands take an email address, and a password for the demo.
+        disabled_integrations=[ArgvIntegration],
         # Every category left out is collected. Variables hold request bodies, passwords
         # included, under names the scrubber does not know.
         data_collection={
