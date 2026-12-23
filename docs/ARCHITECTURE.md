@@ -6,7 +6,7 @@ Technical reference for the deployed system.
 
 | Component | Technology | Role |
 |---|---|---|
-| Frontend | React 18, React Router 7, Node 22 | User interface and the server that answers it, port 3000 internally |
+| Frontend | React 19, React Router 8, Node 22 | User interface and the server that answers it, port 3000 internally |
 | Proxy | Nginx | One origin for the frontend and the API, port 80 |
 | Backend | Flask, Gunicorn | REST API and authentication, port 5000 internally |
 | Scheduler | Flask, APScheduler | Scheduled jobs, its own container |
