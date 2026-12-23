@@ -7,7 +7,7 @@ import { addDays, parisToday } from '@/lib/date-utils';
 import { getServiceStatus } from '@/lib/service-utils';
 import { capacityState } from '@/lib/capacity-state';
 import { CapacityGauge } from '@/components/CapacityGauge';
-import type { MapTiles } from '@/lib/runtime-config';
+import type { FooterLinks, MapTiles } from '@/lib/runtime-config';
 import { trackPageView } from '@/lib/telemetry';
 import { useNow } from '@/lib/use-now';
 import { ClosureSection } from '../menu/ClosureSection';
@@ -41,7 +41,7 @@ interface SitePageProps {
   quality: Quality | null;
   serverNow: number;
   mapTiles: MapTiles | null;
-  legalNoticeUrl: string;
+  footerLinks: FooterLinks;
 }
 
 export function SitePage({
@@ -53,7 +53,7 @@ export function SitePage({
   quality,
   serverNow,
   mapTiles,
-  legalNoticeUrl,
+  footerLinks,
 }: SitePageProps) {
   const now = useNow(serverNow);
   const today = parisToday(new Date(serverNow));
@@ -163,7 +163,7 @@ export function SitePage({
         </div>
       </main>
 
-      <PublicFooter legalNoticeUrl={legalNoticeUrl}>
+      <PublicFooter links={footerLinks}>
         <NotificationsButton onClick={openNotifications} className="w-full lg:hidden" />
       </PublicFooter>
 

@@ -9,6 +9,7 @@ export default [
   route('config.js', 'routes/runtime-config.ts'),
   route('robots.txt', 'routes/robots.ts'),
   route('sitemap.xml', 'routes/sitemap.ts'),
+  route('.well-known/security.txt', 'routes/security-txt.ts'),
   route('app.webmanifest', 'routes/app-manifest.ts'),
   index('pages/public/home-route.tsx', { id: 'home' }),
   route('privacy', 'pages/public/privacy-route.tsx'),

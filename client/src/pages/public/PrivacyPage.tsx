@@ -138,8 +138,8 @@ export function PrivacyPage({
           <Section title="Vos réglages d’affichage">
             <p>
               Le thème, le contraste, la taille du texte, l’espacement et la police que vous
-              choisissez dans «&nbsp;Affichage et accessibilité&nbsp;» restent dans le stockage de
-              votre navigateur, sur cet appareil seulement. Ils ne nous sont jamais envoyés.
+              choisissez dans «&nbsp;Affichage&nbsp;» restent dans le stockage de votre navigateur,
+              sur cet appareil seulement. Ils ne nous sont jamais envoyés.
             </p>
           </Section>
 

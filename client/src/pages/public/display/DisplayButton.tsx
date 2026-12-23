@@ -82,11 +82,7 @@ export function DisplayButton({
           className
         )}
       >
-        {variant === 'icon' ? (
-          <Type aria-hidden className="h-5 w-5" />
-        ) : (
-          'Affichage et accessibilité'
-        )}
+        {variant === 'icon' ? <Type aria-hidden className="h-5 w-5" /> : TITLE}
       </button>
       <DisplayPanel open={open} onOpenChange={setOpen} />
     </>

@@ -30,6 +30,11 @@ export const DOCUMENT_URLS = {
   sourceLicense: config?.SOURCE_LICENSE_URL || '',
 };
 
+export interface FooterLinks {
+  legalNotice: string;
+  accessibility: string;
+}
+
 export interface MapTiles {
   url: string;
   attribution: string;

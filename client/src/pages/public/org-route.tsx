@@ -7,7 +7,7 @@ import {
   fetchSiteSearch,
 } from '@/lib/api/public.server';
 import { parisToday } from '@/lib/date-utils';
-import { legalNoticeUrl, mapTiles } from '@/lib/runtime-config.server';
+import { footerLinks, mapTiles } from '@/lib/runtime-config.server';
 import { trackPageView } from '@/lib/telemetry';
 import { NewsSection } from './menu/NewsSection';
 import { PublicFooter } from './PublicFooter';
@@ -55,7 +55,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     news,
     everywhere: organizations.length > 1,
     tiles: mapTiles(),
-    legalNoticeUrl: legalNoticeUrl(),
+    footerLinks: footerLinks(),
     now: Date.now(),
   };
 }
@@ -120,7 +120,7 @@ export default function OrgRoute({ loaderData }: Route.ComponentProps) {
           <NewsSection news={news} today={today(now)} title="Actualités des restaurants" />
         </div>
       </main>
-      <PublicFooter legalNoticeUrl={loaderData.legalNoticeUrl} />
+      <PublicFooter links={loaderData.footerLinks} />
     </div>
   );
 }

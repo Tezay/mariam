@@ -1,4 +1,4 @@
-import type { MapTiles } from './runtime-config';
+import type { FooterLinks, MapTiles } from './runtime-config';
 
 type Env = Record<string, string | undefined>;
 
@@ -36,6 +36,10 @@ export function supportEmail(env: Env = process.env): string {
 
 export function legalNoticeUrl(env: Env = process.env): string {
   return httpsUrl(env.LEGAL_NOTICE_URL);
+}
+
+export function footerLinks(env: Env = process.env): FooterLinks {
+  return { legalNotice: legalNoticeUrl(env), accessibility: httpsUrl(env.ACCESSIBILITY_URL) };
 }
 
 export function operatorName(env: Env = process.env): string {

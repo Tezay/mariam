@@ -149,6 +149,7 @@ services:
       API_TERMS_URL: ${API_TERMS_URL:-}
       SOURCE_LICENSE_URL: ${SOURCE_LICENSE_URL:-}
       LEGAL_NOTICE_URL: ${LEGAL_NOTICE_URL:-https://example.org/mentions-legales}
+      ACCESSIBILITY_URL: ${ACCESSIBILITY_URL:-https://example.org/accessibilite}
       OPERATOR_NAME: ${OPERATOR_NAME:-}
     volumes:
       - ./client:/app

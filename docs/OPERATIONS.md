@@ -274,13 +274,13 @@ SUPPORT_EMAIL=contact@example.org                # where replies go, named in th
 
 The digest leaves from the scheduler and the address alert from the backend: both need these
 variables. The frontend reads `SUPPORT_EMAIL` too, and names it on the sign-in page, the account
-page, the privacy notice and the subscription page. The digest's unsubscribe link points to the
-API, at `FRONTEND_URL/v1` unless `API_URL` says otherwise: when the API has a host of its own,
-give the backend and the scheduler the `API_URL` the front end is given.
+page, the privacy notice, the subscription page and in `/.well-known/security.txt`. The digest's
+unsubscribe link points to the API, at `FRONTEND_URL/v1` unless `API_URL` says otherwise: when the
+API has a host of its own, give the backend and the scheduler the `API_URL` the front end is given.
 
 The frontend names the operator from `OPERATOR_NAME` and links its documents, kept outside the
-code, from `LEGAL_NOTICE_URL`, `DPA_URL` (host and sub-processors), `TERMS_URL`, `API_TERMS_URL`,
-`SOURCE_LICENSE_URL` and `STATUS_PAGE_URL`, https only.
+code, from `LEGAL_NOTICE_URL`, `ACCESSIBILITY_URL`, `DPA_URL` (host and sub-processors),
+`TERMS_URL`, `API_TERMS_URL`, `SOURCE_LICENSE_URL` and `STATUS_PAGE_URL`, https only.
 
 Check it without waiting for the weekly run:
 
