@@ -49,7 +49,7 @@ analytics views serve both, scoped by role.
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, TypeScript, Vite, Tailwind, shadcn/ui, Recharts, TanStack Query |
+| Frontend | React 19, TypeScript, Vite, Tailwind, shadcn/ui, Recharts, TanStack Query |
 | Backend | Flask 3, flask-smorest, SQLAlchemy 2, Alembic, Gunicorn |
 | Data | PostgreSQL 17, Redis 8, S3-compatible object storage |
 | Infrastructure | Docker Compose, Nginx, GitHub Actions |

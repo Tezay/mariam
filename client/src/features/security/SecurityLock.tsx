@@ -22,8 +22,7 @@ export function SecurityLock({ children }: { children: ReactNode }) {
           'space-y-3 transition-[filter,opacity] duration-200',
           !confirmed && 'pointer-events-none select-none opacity-70 blur-sm'
         )}
-        // As a string: React 18 drops the attribute when given a boolean.
-        {...(!confirmed && { inert: '' })}
+        inert={!confirmed}
       >
         {children}
       </div>

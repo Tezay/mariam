@@ -29,7 +29,7 @@ curl http://localhost:5000/health
 
 ```
 server/   Flask 3 backend (uv, pyproject.toml, Alembic)
-client/   React 18 + Vite + Tailwind + shadcn/ui (Bun)
+client/   React 19 + Vite + Tailwind + shadcn/ui (Bun)
 deploy/   Production Docker Compose and Nginx
 docs/     Technical documentation
 ```
