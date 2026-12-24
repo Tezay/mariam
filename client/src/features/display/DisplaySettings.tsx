@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 
 type Key = keyof DisplayPrefs;
 
+type Tone = 'public' | 'dashboard';
+
 interface Option {
   value: string;
   label: string;
@@ -27,7 +29,14 @@ interface Setting {
   label: string;
   help?: string;
   options: Option[];
+  phoneOptions?: Record<Tone, Option[]>;
 }
+
+const TEXT_SIZES: Option[] = [
+  { value: 'standard', label: 'Standard', sample: { fontSize: '0.8rem' } },
+  { value: 'large', label: 'Grande', sample: { fontSize: '1rem' } },
+  { value: 'larger', label: 'Très grande', sample: { fontSize: '1.2rem' } },
+];
 
 const SETTINGS: Setting[] = [
   {
@@ -52,11 +61,16 @@ const SETTINGS: Setting[] = [
   {
     key: 'textSize',
     label: 'Taille du texte',
-    options: [
-      { value: 'standard', label: 'Standard', sample: { fontSize: '0.8rem' } },
-      { value: 'large', label: 'Grande', sample: { fontSize: '1rem' } },
-      { value: 'larger', label: 'Très grande', sample: { fontSize: '1.2rem' } },
-    ],
+    options: TEXT_SIZES,
+    phoneOptions: {
+      public: [{ value: 'small', label: 'Petite', sample: { fontSize: '0.7rem' } }, ...TEXT_SIZES],
+      // The standard size of the dashboard is already the large one there (index.css).
+      dashboard: [
+        { value: 'small', label: 'Petite', sample: { fontSize: '0.8rem' } },
+        { value: 'standard', label: 'Standard', sample: { fontSize: '1rem' } },
+        { value: 'larger', label: 'Grande', sample: { fontSize: '1.2rem' } },
+      ],
+    },
   },
   {
     key: 'spacing',
@@ -91,7 +105,7 @@ const DEFAULTS: Required<DisplayPrefs> = {
   font: 'default',
 };
 
-const TONES = {
+const TONES: Record<Tone, Record<'label' | 'help' | 'option' | 'reset', string>> = {
   public: {
     label: 'text-site-text',
     help: 'text-site-subtle',
@@ -114,15 +128,22 @@ export function DisplaySettings({
   compact = false,
 }: {
   only?: Key[];
-  tone: keyof typeof TONES;
+  tone: Tone;
   compact?: boolean;
 }) {
   const { prefs, change, reset } = useDisplayPrefs();
   const systemContrast = useMediaQuery('(prefers-contrast: more)');
-  const shown = SETTINGS.filter((setting) => !only || only.includes(setting.key));
+  const phone = useMediaQuery('(max-width: 639px)');
+  const shown = SETTINGS.filter((setting) => !only || only.includes(setting.key)).map(
+    ({ phoneOptions, ...setting }) => ({
+      ...setting,
+      options: (phone && phoneOptions?.[tone]) || setting.options,
+    })
+  );
   const styles = TONES[tone];
-  const current = (key: Key) =>
-    prefs[key] ?? (key === 'contrast' && systemContrast ? 'more' : DEFAULTS[key]);
+  const current = ({ key, options }: Setting) =>
+    options.find(({ value }) => value === prefs[key])?.value ??
+    (key === 'contrast' && systemContrast ? 'more' : DEFAULTS[key]);
 
   return (
     <div className={compact ? 'space-y-3' : 'space-y-6'}>
@@ -151,7 +172,7 @@ export function DisplaySettings({
                   type="radio"
                   name={`display-${setting.key}`}
                   value={option.value}
-                  checked={current(setting.key) === option.value}
+                  checked={current(setting) === option.value}
                   onChange={() => change({ [setting.key]: option.value })}
                   className="peer sr-only"
                 />

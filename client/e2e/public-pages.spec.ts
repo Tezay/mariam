@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { devices, expect, test, type APIRequestContext } from '@playwright/test';
 import { addDays, parisToday, weekdayOf } from '../src/lib/date-utils';
 import { API, at, collectErrors, collectPolicyViolations, proxyApi } from './support';
 
@@ -172,3 +172,24 @@ test('« Autour de moi » finds the visitor and gives the distances', async ({ p
 
   await expect(page.getByText(/\d\skm/).first()).toBeVisible();
 });
+
+const { userAgent, isMobile, hasTouch } = devices['Pixel 7'];
+for (const [screen, options] of Object.entries({
+  'a small phone': { viewport: { width: 375, height: 550 }, userAgent, isMobile, hasTouch },
+  'a low window': { viewport: { width: 1280, height: 600 } },
+})) {
+  test.describe(`on ${screen}`, () => {
+    test.use(options);
+
+    test('signing in fits without scrolling, whatever the text size chosen', async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem('mariam-display', JSON.stringify({ textSize: 'larger' }))
+      );
+      await page.goto(at('/login'));
+      await expect(page.getByText('Rester connecté sur cet appareil')).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+      ).toBe(0);
+    });
+  });
+}

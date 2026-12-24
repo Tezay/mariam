@@ -48,7 +48,7 @@ export default function SecurityPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 px-6 py-12">
+    <div className="auth-page flex min-h-screen flex-col items-center justify-center gap-8 px-6 py-12">
       <Logo className="h-20 w-auto" />
 
       <div className="w-full max-w-md space-y-6 rounded-lg border border-border bg-card p-8 shadow-lg">
