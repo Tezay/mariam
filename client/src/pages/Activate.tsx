@@ -149,7 +149,7 @@ export function Activate() {
 
   if (step === 'invalid') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="auth-page flex min-h-screen items-center justify-center bg-background px-4">
         <div className="w-full max-w-md text-center">
           <div className="rounded-lg border border-border bg-card p-8 shadow-lg">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
@@ -167,7 +167,7 @@ export function Activate() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+    <div className="auth-page flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-md space-y-8">
         <div className="flex flex-col items-center text-center">
           <Logo className="h-20 w-auto" />

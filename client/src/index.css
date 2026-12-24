@@ -122,12 +122,21 @@
 /* ========================================
    READING SETTINGS, set on <html> by src/theme-init.js
    ======================================== */
+html[data-text-size='small'] {
+  --text-scale: 1;
+}
+
 html[data-text-size='large'] {
   --text-scale: 1.125;
 }
 
 html[data-text-size='larger'] {
   --text-scale: 1.25;
+}
+
+/* After the choices it overrides: signing in must fit a small screen without scrolling. */
+html:has(.auth-page) {
+  --text-scale: 1;
 }
 
 html[data-font='atkinson'] {
@@ -226,9 +235,21 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* On a phone, the dashboard is larger and the public pages are not. `:where` keeps this
+   default below the size chosen. */
 @media (max-width: 639px) {
-  html {
+  html:where(:not(:has(.public-page))) {
+    --text-scale: 1.125;
     font-size: calc(106.25% * var(--text-scale, 1));
+  }
+
+  html[data-text-size='small']:has(.public-page) {
+    --text-scale: 0.9;
+  }
+
+  /* iOS zooms into a field written smaller than 16px. */
+  html[data-text-size='small']:has(.public-page) :is(input, select, textarea) {
+    font-size: 16px;
   }
 }
 

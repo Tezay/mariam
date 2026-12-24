@@ -349,28 +349,20 @@ function VoteNudge({
   target: RefObject<HTMLElement | null>;
   preset: RatingPreset;
 }) {
-  const [inView, setInView] = useState(true);
-  const [scrolled, setScrolled] = useState(false);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
-    const element = target.current;
-    if (!element) return;
     // A card barely peeking above the bottom edge still goes unnoticed.
-    const observer = new IntersectionObserver(
-      ([entry]) => setInView(entry.intersectionRatio >= 0.5),
-      { threshold: [0, 0.5] }
-    );
-    observer.observe(element);
-    const onScroll = () => setScrolled(window.scrollY > 240);
+    const onScroll = () => {
+      if (!target.current) return;
+      const { top, height } = target.current.getBoundingClientRect();
+      setShown(window.scrollY > 240 && top + height / 2 > window.innerHeight);
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', onScroll);
-    };
+    return () => window.removeEventListener('scroll', onScroll);
   }, [target]);
 
-  const shown = scrolled && !inView;
   return (
     <button
       type="button"
@@ -382,7 +374,7 @@ function VoteNudge({
       }}
       className={cn(
         'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-site-brand-solid py-2.5 pl-3.5 pr-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition-all duration-300',
-        shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'
+        shown ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-16 opacity-0'
       )}
     >
       <RatingIcons preset={preset} value={2} className="h-4 w-4" />

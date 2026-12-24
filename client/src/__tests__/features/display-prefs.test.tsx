@@ -7,12 +7,13 @@ import { DisplaySettings } from '@/features/display/DisplaySettings';
 const script = fs.readFileSync(path.resolve(import.meta.dirname, '../../theme-init.js'), 'utf8');
 const root = document.documentElement;
 
-function load(pathname: string, { dark = false, moreContrast = false } = {}) {
+function load(pathname: string, { dark = false, moreContrast = false, phone = false } = {}) {
   window.history.pushState({}, '', pathname);
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches:
       (query.includes('prefers-color-scheme: dark') && dark) ||
-      (query.includes('prefers-contrast: more') && moreContrast),
+      (query.includes('prefers-contrast: more') && moreContrast) ||
+      (query.includes('max-width') && phone),
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
@@ -109,6 +110,28 @@ describe('the reading settings panel', () => {
 
     expect(root.hasAttribute('data-text-size')).toBe(false);
     expect(localStorage.getItem('mariam-display')).toBeNull();
+  });
+
+  it.each([
+    ['public', false, ['Standard', 'Grande', 'Très grande']],
+    ['dashboard', false, ['Standard', 'Grande', 'Très grande']],
+    ['public', true, ['Petite', 'Standard', 'Grande', 'Très grande']],
+    ['dashboard', true, ['Petite', 'Standard', 'Grande']],
+  ] as const)('offers the text sizes of the %s pages, on a phone: %s', (tone, phone, labels) => {
+    load('/crous/nord', { phone });
+    render(<DisplaySettings tone={tone} only={['textSize']} />);
+
+    expect(screen.getAllByRole('radio')).toHaveLength(labels.length);
+    for (const name of labels)
+      expect(screen.getByRole('radio', { name })).toHaveProperty('checked', name === 'Standard');
+  });
+
+  it('shows the large size as the standard one on the dashboard of a phone, which it equals', () => {
+    localStorage.setItem('mariam-display', JSON.stringify({ textSize: 'large' }));
+    load('/admin/account', { phone: true });
+    render(<DisplaySettings tone="dashboard" only={['textSize']} />);
+
+    expect(screen.getByRole('radio', { name: 'Standard' })).toHaveProperty('checked', true);
   });
 
   it('shows only the settings asked for', () => {

@@ -6,7 +6,7 @@
   var tv = /^\/[^/]+\/[^/]+\/tv\/?$/;
   var root = document.documentElement;
   var CHOICES = {
-    textSize: ['large', 'larger'],
+    textSize: ['small', 'large', 'larger'],
     spacing: ['airy'],
     font: ['atkinson', 'opendyslexic'],
   };

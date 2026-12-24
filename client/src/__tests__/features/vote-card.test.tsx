@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 const api = vi.hoisted(() => ({ getVote: vi.fn(), putVote: vi.fn() }));
@@ -21,13 +21,6 @@ const dish = {
   crowd_favourite: null,
 };
 const categories = [{ id: 3, label: 'Plats', is_highlighted: true, order: 0, items: [{ dish }] }];
-
-beforeAll(() => {
-  window.IntersectionObserver = class {
-    observe() {}
-    disconnect() {}
-  } as unknown as typeof IntersectionObserver;
-});
 
 function opens() {
   api.getVote.mockResolvedValue({
@@ -87,5 +80,31 @@ describe('the vote', () => {
 
     expect(await screen.findByRole('button', { name: /Modifier ma réponse/ })).toBeDefined();
     expect(screen.queryByText('repas notés')).toBeNull();
+  });
+
+  it('points down to the card only while it is still below', async () => {
+    opens();
+    render(
+      <VoteCard
+        today="2026-12-07"
+        org="crous"
+        siteSlug="mail"
+        iconPreset="thumbs"
+        categories={categories}
+      />
+    );
+    await screen.findByRole('button', { name: /J'ai adoré/ });
+    const position = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    const nudgeAt = (top: number) => {
+      position.mockReturnValue(new DOMRect(0, top, 300, 200));
+      window.scrollY = 1000;
+      fireEvent.scroll(window);
+      return screen.queryByRole('button', { name: 'Votre avis sur ce menu' });
+    };
+
+    expect(nudgeAt(window.innerHeight)).not.toBeNull();
+    expect(nudgeAt(window.innerHeight - 200)).toBeNull();
+    expect(nudgeAt(-500)).toBeNull();
+    position.mockRestore();
   });
 });

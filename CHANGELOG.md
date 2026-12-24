@@ -26,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependencies updated**: React 19, React Router 8, marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, TipTap 3.35, Radix UI, SimpleWebAuthn 14, Lucide 1, Framer Motion 15 and the Sentry SDKs.
 - **The public API names its fields for good**: `pmr_access`, `?pmr=` and `pmr_count` become `wheelchair_access`, `?wheelchair_access=` and `wheelchair_access_count`, `logo_filename` becomes the full `logo_url`, and `vote_disabled` becomes `voting_disabled`.
 - **The compatibility promise covers the public reads**; the other routes serve the dashboard and may change with any release.
-- **Phones show everything a little larger**, dish photos sit inside their coloured box, and a dish name takes two lines before it is cut.
+- **The dashboard is larger on phones**, and « Petite » joins the text sizes there, public pages included. Signing in keeps the smallest one, to fit the screen.
+- **On phones**, dish photos sit inside their coloured box, and a dish name takes two lines before it is cut.
 - **Statistics compare whole weeks**, a Monday with Mondays: today is left out of the change, and a week with a closure shows none for its visits.
 - **News and closure reminders leave from 8 a.m.**, no longer at midnight.
 - **The dish search shows each site's menus as far ahead as its own page does**, no longer thirty days everywhere.
@@ -62,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The activity log names every action**, and its search finds them by that name.
 - **The dashboard works with a keyboard**: table rows, file drops and address suggestions, and a closed dialog gives the focus back.
 - **The public page and the TV screen move to the new day at midnight**, show no menu on a closed day, and no longer say closed on a day opened exceptionally.
+- **« Votre avis sur ce menu » leaves the screen** once the visitor has scrolled past the rating card.
 - **A public page stays up when its news or suggestions cannot be read**, and a failed search says so.
 - **`robots.txt` no longer hides an organization whose address starts with "org".**
 - **A dish being edited keeps its unsaved fields** when its photo changes.

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 export interface DisplayPrefs {
   theme?: 'system' | 'light' | 'dark';
   contrast?: 'standard' | 'more';
-  textSize?: 'standard' | 'large' | 'larger';
+  textSize?: 'small' | 'standard' | 'large' | 'larger';
   spacing?: 'standard' | 'airy';
   font?: 'default' | 'atkinson' | 'opendyslexic';
 }
