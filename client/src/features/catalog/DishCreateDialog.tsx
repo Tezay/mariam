@@ -40,6 +40,8 @@ export function DishCreateDialog({
   const [categoryId, setCategoryId] = useState<number | ''>('');
   const [duplicate, setDuplicate] = useState<DuplicateDish | null>(null);
 
+  const complete = name.trim() !== '' && categoryId !== '';
+
   const create = useMutation({
     mutationFn: () =>
       dishesApi.create(site, { name: name.trim(), category_id: Number(categoryId) }),
@@ -81,7 +83,7 @@ export function DishCreateDialog({
                 setDuplicate(null);
               }}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && name.trim()) create.mutate();
+                if (event.key === 'Enter' && complete && !create.isPending) create.mutate();
               }}
               className="h-10"
             />
@@ -102,7 +104,7 @@ export function DishCreateDialog({
               }}
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-base text-foreground md:text-sm"
             >
-              <option value="">Aucune catégorie</option>
+              <option value="">Choisir une catégorie</option>
               {leafCategories(categories).map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.label}
@@ -117,7 +119,7 @@ export function DishCreateDialog({
           <Button variant="ghost" onClick={onClose} disabled={create.isPending}>
             Annuler
           </Button>
-          <Button onClick={() => create.mutate()} disabled={!name.trim() || create.isPending}>
+          <Button onClick={() => create.mutate()} disabled={!complete || create.isPending}>
             {create.isPending ? 'Création…' : 'Créer'}
           </Button>
         </DialogFooter>

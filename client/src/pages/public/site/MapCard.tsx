@@ -3,7 +3,7 @@ import { Navigation } from 'lucide-react';
 import type { Map as LeafletMap } from 'leaflet';
 import type { MapTiles } from '@/lib/runtime-config';
 import { cn } from '@/lib/utils';
-import type { RestaurantPublic } from '../menu-types';
+import type { Site } from '@/lib/api/sites';
 import { addressLines, directionsUrl } from './address';
 
 const PIN = `<svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor" stroke="#fff" stroke-width="1.5" class="text-site-brand-solid" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3" fill="#fff"/></svg>`;
@@ -54,7 +54,7 @@ function SiteMap({ lat, lon, tiles }: { lat: number; lon: number; tiles: MapTile
   return (
     <div
       ref={element}
-      role="img"
+      role="region"
       aria-label="Carte de l'emplacement du restaurant"
       className="relative isolate h-[180px] w-full bg-site-placeholder lg:h-[220px]"
     />
@@ -78,7 +78,7 @@ function Directions({ href, className }: { href: string; className: string }) {
   );
 }
 
-export function MapCard({ site, tiles }: { site: RestaurantPublic; tiles: MapTiles | null }) {
+export function MapCard({ site, tiles }: { site: Site; tiles: MapTiles | null }) {
   const address = addressLines(site);
   const directions = directionsUrl(site);
   if (!address && !site.access_info) return null;

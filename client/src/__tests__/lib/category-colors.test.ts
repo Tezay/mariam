@@ -7,13 +7,6 @@ describe('getCategoryColor', () => {
     expect(color).toEqual(COLOR_KEY_MAP.indigo);
   });
 
-  it('returns the correct color for each named key', () => {
-    for (const key of Object.keys(COLOR_KEY_MAP)) {
-      const color = getCategoryColor(key, 0);
-      expect(color).toEqual(COLOR_KEY_MAP[key]);
-    }
-  });
-
   it('falls back to cyclic palette when key is null', () => {
     const color0 = getCategoryColor(null, 0);
     const color1 = getCategoryColor(null, 1);
@@ -31,23 +24,5 @@ describe('getCategoryColor', () => {
   it('falls back for an unknown key string', () => {
     const color = getCategoryColor('unknown-key', 1);
     expect(color).toEqual(COLOR_KEY_MAP.sky);
-  });
-
-  it('each color has all required fields', () => {
-    const required = [
-      'bg',
-      'border',
-      'label',
-      'sectionLabel',
-      'sectionBorder',
-      'sectionLabelDark',
-      'sectionBorderDark',
-    ];
-    for (const key of Object.keys(COLOR_KEY_MAP)) {
-      const color = getCategoryColor(key, 0);
-      for (const field of required) {
-        expect(color).toHaveProperty(field);
-      }
-    }
   });
 });

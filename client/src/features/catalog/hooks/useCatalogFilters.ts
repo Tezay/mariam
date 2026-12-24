@@ -20,7 +20,6 @@ export interface CatalogFilters {
   order: 'asc' | 'desc' | null;
 }
 
-const PERIODS: CatalogPeriod[] = ['all', '7d', '30d', '90d', '12m'];
 const IDLE_PERIODS: IdlePeriod[] = ['1m', '3m', '6m'];
 
 export const IDLE_LABELS: Record<IdlePeriod, string> = {
@@ -56,7 +55,7 @@ function numbers(raw: string | null): number[] {
   return csv(raw).map(Number).filter(Number.isInteger);
 }
 
-export function useCatalogFilters(defaultSort: string) {
+export function useCatalogFilters() {
   const [params, setParams] = useSearchParams();
 
   const filters: CatalogFilters = useMemo(() => {
@@ -72,11 +71,11 @@ export function useCatalogFilters(defaultSort: string) {
       rated: params.get('rated') === '1',
       noPhoto: params.get('photo') === 'missing',
       idle: idle && IDLE_PERIODS.includes(idle) ? idle : null,
-      period: period && PERIODS.includes(period) ? period : 'all',
-      sort: params.get('sort') ?? defaultSort,
+      period: period && PERIOD_ORDER.includes(period) ? period : 'all',
+      sort: params.get('sort') ?? 'usage',
       order: order === 'asc' || order === 'desc' ? order : null,
     };
-  }, [params, defaultSort]);
+  }, [params]);
 
   const patch = useCallback(
     (next: Partial<CatalogFilters>) => {

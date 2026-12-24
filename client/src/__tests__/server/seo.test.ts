@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import type { SiteResult } from '@/lib/api/sites';
+import type { Site, SiteResult } from '@/lib/api/sites';
 import { menuDescription, organizationJsonLd, restaurantJsonLd } from '@/pages/public/seo/jsonld';
 import { pageMeta } from '@/pages/public/seo/meta';
-import type { DisplayCategory, RestaurantPublic } from '@/pages/public/menu-types';
+import type { DisplayCategory } from '@/pages/public/menu-types';
 
 function category(
   label: string,
@@ -23,11 +23,11 @@ function category(
 }
 
 function day(categories: DisplayCategory[]) {
-  return { date: '2026-10-15', menu: { date: '2026-10-15', by_category: categories } };
+  return { date: '2026-10-15', menu: { by_category: categories } };
 }
 
-function site(fields: Partial<RestaurantPublic> = {}): RestaurantPublic {
-  const base = {
+function site(fields: Partial<Site> = {}): Site {
+  return {
     slug: 'alpha',
     name: 'Alpha',
     tagline: null,
@@ -58,9 +58,7 @@ function site(fields: Partial<RestaurantPublic> = {}): RestaurantPublic {
     certifications: [],
     menu_window: { from: '2026-09-15', to: '2026-10-22' },
     ...fields,
-  } satisfies Omit<RestaurantPublic, 'config'>;
-  const { service_days, dietary_tags, certifications } = base;
-  return { ...base, config: { service_days, dietary_tags, certifications } };
+  };
 }
 
 const ORG = { name: 'Crous Démo', url: 'https://demo.test/crous' };

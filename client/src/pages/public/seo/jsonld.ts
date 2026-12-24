@@ -1,9 +1,7 @@
 import { SERVICES } from '@/lib/site-profile';
-import type { SiteResult } from '@/lib/api/sites';
+import type { Site, SiteResult } from '@/lib/api/sites';
 import { addressLines } from '../site/address';
-import type { DisplayCategory, MenuData, RestaurantPublic } from '../menu-types';
-
-type Day = Pick<MenuData, 'date' | 'menu'>;
+import type { DisplayCategory, MenuDay } from '../menu-types';
 
 interface MenuSection {
   name: string;
@@ -23,7 +21,7 @@ function frenchDate(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
-export function menuDescription(siteName: string, orgName: string, day: Day | null) {
+export function menuDescription(siteName: string, orgName: string, day: MenuDay | null) {
   const dishes = sections(day?.menu?.by_category ?? [])
     .flatMap((section) => section.dishes)
     .slice(0, 4);
@@ -43,7 +41,7 @@ const SCHEMA_DAYS = [
   'Sunday',
 ].map((day) => `https://schema.org/${day}`);
 
-function openingHours(site: RestaurantPublic) {
+function openingHours(site: Site) {
   return site.service_days
     .filter((day) => site.service_hours[String(day)])
     .map((day) => ({
@@ -55,17 +53,16 @@ function openingHours(site: RestaurantPublic) {
 }
 
 interface JsonLdInput {
-  site: RestaurantPublic;
+  site: Site;
   url: string;
   organization: { name: string; url: string };
-  day: Day | null;
+  day: MenuDay | null;
 }
 
 export function siteName(organization: string): string {
   return `${organization} · Mariam`;
 }
 
-// Read by search engines on a host's home page only.
 export function restaurantJsonLd({
   site,
   url,

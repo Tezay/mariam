@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { robotsTxt } from '@/pages/public/seo/robots';
-import { stubLocalStorage } from '../session-fixtures';
 
 const script = readFileSync(path.resolve(import.meta.dirname, '../../theme-init.js'), 'utf8');
 
@@ -21,7 +20,7 @@ function themeAt(
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
 
-beforeEach(stubLocalStorage);
+beforeEach(() => localStorage.clear());
 
 describe('theme-init.js', () => {
   it('follows the system on the public pages, whatever the dashboard saved', () => {
@@ -37,7 +36,7 @@ describe('theme-init.js', () => {
 
   it("applies the dashboard's saved choice on every private page", () => {
     const privatePaths = [
-      ...robotsTxt('https://x.test').matchAll(/^Disallow: (\/\w[\w-]*)$/gm),
+      ...robotsTxt('https://x.test').matchAll(/^Disallow: (\/\w[\w-]*)\$$/gm),
     ].map((match) => match[1]);
     expect(privatePaths.length).toBeGreaterThan(3);
     for (const privatePath of privatePaths) {

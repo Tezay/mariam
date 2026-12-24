@@ -64,8 +64,6 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content={app.title} />
-        <meta name="msapplication-TileColor" content="#093EAA" />
-        <meta name="msapplication-config" content="/browserconfig.xml" />
         <meta name="theme-color" content="#093EAA" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)" />
         <Meta />

@@ -33,10 +33,9 @@ vi.mock('@/lib/api/dishes', () => ({
 
 import { SiteProvider } from '@/contexts/SiteContext';
 import { CatalogView } from '@/features/catalog/CatalogView';
-import { stubLocalStorage } from '../session-fixtures';
 
 beforeAll(() => {
-  stubLocalStorage();
+  localStorage.clear();
   window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,

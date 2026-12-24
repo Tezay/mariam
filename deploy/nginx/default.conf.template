@@ -2,7 +2,7 @@
 
 server {
     listen 80 default_server;
-    # Any host: the services behind resolve the organization from it.
+    # Any host: the frontend server decides the redirections between hosts.
     server_name _;
 
     # Names are looked up at each request: a recreated container may come back on

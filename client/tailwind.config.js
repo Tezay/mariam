@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class'],
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  content: ['./src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       fontFamily: {
@@ -67,19 +67,6 @@ export default {
             'placeholder',
           ].map((name) => [name, `rgb(var(--site-${name}) / <alpha-value>)`])
         ),
-        // mariam.blue is the primary
-        mariam: {
-          blue: '#093EAA',
-          white: '#FFFFFF',
-          gray: {
-            50: '#f6f6f6',
-            100: '#eeeeee',
-            200: '#dddddd',
-            500: '#666666',
-            700: '#3a3a3a',
-            900: '#161616',
-          },
-        },
       },
       // A border or a focus-ring offset written without a colour follows the theme,
       // not Tailwind's light grey and white.
@@ -99,14 +86,6 @@ export default {
       },
       screens: {
         sidebar: '1024px',
-        tv: '1920px',
-        '4k': '2560px',
-      },
-      fontSize: {
-        'tv-sm': ['1.25rem', { lineHeight: '1.5' }],
-        'tv-base': ['1.75rem', { lineHeight: '1.5' }],
-        'tv-lg': ['2.5rem', { lineHeight: '1.3' }],
-        'tv-xl': ['4rem', { lineHeight: '1.2' }],
       },
     },
   },

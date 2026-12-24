@@ -1,37 +1,10 @@
-import { TagIcon } from '@/components/TagIcon';
 import type { CertificationItem, DietaryTag } from '@/lib/api/taxonomy';
 import type { MenuCategory } from '@/lib/api/categories';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 import { leafCategories } from '../categories';
 import type { DishDraft } from '../dish-draft';
-
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        'flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition-colors',
-        active
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-muted text-muted-foreground hover:border-primary/40'
-      )}
-    >
-      {children}
-    </button>
-  );
-}
+import { CertificationPicker, TagPicker } from './LabelPicker';
 
 export function DishFields({
   draft,
@@ -46,9 +19,6 @@ export function DishFields({
   allTags: DietaryTag[];
   allCerts: CertificationItem[];
 }) {
-  const toggle = (list: string[], id: string) =>
-    list.includes(id) ? list.filter((value) => value !== id) : [...list, id];
-
   return (
     <div className="space-y-5">
       <div>
@@ -90,36 +60,22 @@ export function DishFields({
       {allTags.length > 0 && (
         <div>
           <Label className="mb-2 block text-xs text-muted-foreground">Labels alimentaires</Label>
-          <div className="flex flex-wrap gap-2">
-            {allTags.map((tag) => (
-              <Chip
-                key={tag.id}
-                active={draft.tagIds.includes(tag.id)}
-                onClick={() => onChange({ ...draft, tagIds: toggle(draft.tagIds, tag.id) })}
-              >
-                {tag.icon && <TagIcon name={tag.icon} className="h-3.5 w-3.5 shrink-0" />}
-                {tag.label}
-              </Chip>
-            ))}
-          </div>
+          <TagPicker
+            items={allTags}
+            selected={draft.tagIds}
+            onChange={(tagIds) => onChange({ ...draft, tagIds })}
+          />
         </div>
       )}
 
       {allCerts.length > 0 && (
         <div>
           <Label className="mb-2 block text-xs text-muted-foreground">Certifications</Label>
-          <div className="flex flex-wrap gap-2">
-            {allCerts.map((cert) => (
-              <Chip
-                key={cert.id}
-                active={draft.certIds.includes(cert.id)}
-                onClick={() => onChange({ ...draft, certIds: toggle(draft.certIds, cert.id) })}
-              >
-                <img src={cert.logo_url} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" />
-                {cert.name}
-              </Chip>
-            ))}
-          </div>
+          <CertificationPicker
+            items={allCerts}
+            selected={draft.certIds}
+            onChange={(certIds) => onChange({ ...draft, certIds })}
+          />
         </div>
       )}
     </div>

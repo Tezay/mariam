@@ -47,7 +47,6 @@ describe('shouldOfferOnLaunch', () => {
     installed: true,
     supported: true,
     permission: 'default' as NotificationPermission,
-    subscribed: false,
     offered: false,
   };
 
@@ -56,9 +55,8 @@ describe('shouldOfferOnLaunch', () => {
     expect(shouldOfferOnLaunch({ ...launch, offered: true })).toBe(false);
   });
 
-  it('stays closed in the browser, for a subscriber, and once notifications are refused', () => {
+  it('stays closed in the browser, and once notifications are refused', () => {
     expect(shouldOfferOnLaunch({ ...launch, installed: false })).toBe(false);
-    expect(shouldOfferOnLaunch({ ...launch, subscribed: true })).toBe(false);
     expect(shouldOfferOnLaunch({ ...launch, permission: 'denied' })).toBe(false);
   });
 });

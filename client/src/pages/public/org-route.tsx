@@ -41,8 +41,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     [overview, results, news, organizations] = await Promise.all([
       fetchOrgOverview(request, organization.slug),
       fetchSiteSearch(request, query),
-      fetchOrgNews(request, organization.slug),
-      fetchOrgs(request),
+      // The page stands without these two.
+      fetchOrgNews(request, organization.slug).catch(() => []),
+      fetchOrgs(request).catch(() => []),
     ]);
   } catch (error) {
     console.error(error);
@@ -69,11 +70,13 @@ export const meta: Route.MetaFunction = ({ matches, loaderData }) => {
   const org = tenant.organization.name;
   const { overview } = loaderData;
   const url = `${tenant.origin}/${tenant.organization.slug}`;
+  const restaurants =
+    overview.site_count === 1 ? 'du restaurant' : `des ${overview.site_count} restaurants`;
   const where = overview.cities.length > 0 ? `, à ${overview.cities.join(', ')}` : '';
   return [
     ...pageMeta({
       title: `Menus ${org} : les restaurants et leur menu du jour`,
-      description: `Menu du jour, horaires et infos pratiques des ${overview.site_count} restaurants de ${org}${where}.`,
+      description: `Menu du jour, horaires et infos pratiques ${restaurants} de ${org}${where}.`,
       url,
       siteName: siteName(org),
       image: overview.sites.find((site) => site.cover_url)?.cover_url,

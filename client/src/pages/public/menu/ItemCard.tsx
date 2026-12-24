@@ -1,22 +1,10 @@
-import { useState } from 'react';
 import { Check, Heart } from 'lucide-react';
 import type { MenuItemData } from '../menu-types';
 import type { CategoryColor } from '@/lib/category-colors';
 import { TagIcon } from '@/components/TagIcon';
 import { formatParisTime } from '@/lib/date-utils';
+import { tagColor } from '@/lib/tag-colors';
 import { cn } from '@/lib/utils';
-
-const TAG_ICON_COLOR: Record<string, { text: string; bg: string }> = {
-  green: { text: 'text-green-600', bg: 'bg-green-50' },
-  teal: { text: 'text-teal-600', bg: 'bg-teal-50' },
-  orange: { text: 'text-orange-500', bg: 'bg-orange-50' },
-  blue: { text: 'text-blue-600', bg: 'bg-blue-50' },
-  indigo: { text: 'text-indigo-600', bg: 'bg-indigo-50' },
-  amber: { text: 'text-amber-500', bg: 'bg-amber-50' },
-  cyan: { text: 'text-cyan-600', bg: 'bg-cyan-50' },
-  red: { text: 'text-red-600', bg: 'bg-red-50' },
-  purple: { text: 'text-purple-600', bg: 'bg-purple-50' },
-};
 
 interface ItemCardProps {
   item: MenuItemData;
@@ -65,17 +53,14 @@ function BadgesBubble({
   return (
     <span className="absolute bottom-0 right-2 z-20 flex translate-y-1/3 items-center gap-1 rounded-full border border-gray-200 bg-white px-1 py-1.5 shadow-sm">
       {tags.slice(0, 4).map((tag) => {
-        const colors = TAG_ICON_COLOR[tag.color] ?? {
-          text: 'text-gray-500',
-          bg: 'bg-gray-50',
-        };
+        const color = tagColor(tag.color);
         return (
           <span
             key={tag.id}
             title={tag.label}
-            className={`flex h-4 w-4 items-center justify-center rounded-full ${colors.bg}`}
+            className={`flex h-4 w-4 items-center justify-center rounded-full ${color.disc}`}
           >
-            <TagIcon name={tag.icon} className={`h-2.5 w-2.5 ${colors.text}`} />
+            <TagIcon name={tag.icon} className={`h-2.5 w-2.5 ${color.icon}`} />
           </span>
         );
       })}
@@ -109,8 +94,6 @@ export function ItemCard({
   selected,
   onTap,
 }: ItemCardProps) {
-  const [imgLoaded, setImgLoaded] = useState(false);
-
   const isOutOfStock = item.is_out_of_stock ?? false;
   const dishName = item.dish?.name ?? '';
   const certs = item.dish?.certifications ?? [];
@@ -136,21 +119,14 @@ export function ItemCard({
           style={box}
         >
           {dishImage && (
-            <span className="relative h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl">
-              {!imgLoaded && (
-                <span className="absolute inset-0 animate-pulse bg-site-placeholder" />
+            <img
+              src={dishImage}
+              alt=""
+              className={cn(
+                'h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl bg-site-placeholder object-cover',
+                isOutOfStock && 'grayscale'
               )}
-              <img
-                src={dishImage}
-                alt=""
-                className={cn(
-                  'h-full w-full object-cover transition-opacity duration-200',
-                  imgLoaded ? 'opacity-100' : 'opacity-0',
-                  isOutOfStock && 'grayscale'
-                )}
-                onLoad={() => setImgLoaded(true)}
-              />
-            </span>
+            />
           )}
           <span
             className={cn(

@@ -9,13 +9,13 @@ import {
   onSessionEnd,
   setConfirmation,
 } from '@/lib/api/session';
-import { stubCookies, stubLocalStorage } from '../session-fixtures';
+import { stubCookies } from '../session-fixtures';
 
 const NOW = Date.parse('2026-10-06T10:00:00Z');
 const TEN_MINUTES = 10 * 60 * 1000;
 
 beforeEach(() => {
-  stubLocalStorage();
+  localStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
 });

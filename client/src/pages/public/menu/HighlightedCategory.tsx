@@ -5,25 +5,13 @@ import { ItemCard } from './ItemCard';
 import { colorOf } from './menu-colors';
 import { SECTION_LABEL, SECTION_RULE, sectionColors } from './section-colors';
 import { StandardCategory } from './StandardCategory';
+import { substitutionCards } from './substitution-cards';
 
 interface HighlightedCategoryProps {
   category: DisplayCategory;
   onItemTap: (item: MenuItemData) => void;
   colors: Map<number, CategoryColor>;
   substitutions?: Record<string, CategorySubstitutionData[]>;
-}
-
-function substitutionCards(
-  category: DisplayCategory,
-  substitutions?: Record<string, CategorySubstitutionData[]>
-): MenuItemData[] {
-  const items = category.items ?? [];
-  if (!items.some((i) => i.is_out_of_stock)) return [];
-  return (substitutions?.[category.id] ?? []).map((s) => ({
-    dish: s.dish,
-    category_id: category.id,
-    is_out_of_stock: false,
-  }));
 }
 
 const HIGHLIGHTED_GRID =

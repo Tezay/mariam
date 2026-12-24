@@ -36,10 +36,10 @@ function Purchases({ declaration }: { declaration: NonNullable<QualityView['decl
   );
 }
 
-function MenuShares({ lines }: { lines: QualityView['menuLines'] }) {
+function MenuShares({ days, lines }: NonNullable<QualityView['menus']>) {
   return (
     <div className={`${CARD} gap-2.5`}>
-      <h3 className="text-base font-bold">Dans nos menus, ces 30 derniers jours</h3>
+      <h3 className="text-base font-bold">Dans nos menus, ces {days} derniers jours</h3>
       <dl className="flex flex-col gap-2.5">
         {lines.map(({ label, share }) => (
           <div key={label} className="flex justify-between gap-3">
@@ -84,7 +84,7 @@ export function QualitySection({ view }: { view: QualityView }) {
       </h2>
       <div className="grid gap-3 lg:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-4">
         {view.declaration && <Purchases declaration={view.declaration} />}
-        {view.menuLines.length > 0 && <MenuShares lines={view.menuLines} />}
+        {view.menus && <MenuShares {...view.menus} />}
         {view.labels.length > 0 && <Labels labels={view.labels} />}
         {view.commitments && (
           <div className={`${CARD} gap-2`}>

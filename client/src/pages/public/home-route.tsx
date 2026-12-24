@@ -31,7 +31,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   try {
     [organizations, popular, results] = await Promise.all([
       fetchOrgs(request),
-      fetchSiteSearch(request, POPULAR),
+      // The page stands without its suggestions.
+      fetchSiteSearch(request, POPULAR).catch(() => null),
       isFiltered(filters) ? fetchSiteSearch(request, query) : null,
     ]);
   } catch (error) {
@@ -42,7 +43,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (organizations.length === 1) throw redirect(`/${organizations[0].slug}${url.search}`);
   return {
     organizations,
-    popular: popular.items,
+    popular: popular?.items ?? [],
     first: results && { query: query.toString(), results },
     tiles: mapTiles(),
     footerLinks: footerLinks(),

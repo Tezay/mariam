@@ -1,17 +1,17 @@
 import type { Closure } from '@/lib/api/closures';
 import type { Site } from '@/lib/api/sites';
-import { addDays } from '@/lib/date-utils';
-import { jsDayToMariamDay } from '@/lib/service-utils';
+import { addDays, weekdayOf } from '@/lib/date-utils';
+import { capitalized } from '@/lib/utils';
 
 const STRIP_SIZE = 4;
 
-function weekday(date: string): number {
-  return jsDayToMariamDay(new Date(`${date}T12:00:00Z`).getUTCDay());
-}
-
 /** A site without service days set serves every day, as its status reads. */
 export function isServed(day: string, serviceDays: number[]): boolean {
-  return serviceDays.length === 0 || serviceDays.includes(weekday(day));
+  return serviceDays.length === 0 || serviceDays.includes(weekdayOf(day));
+}
+
+export function closureOn(day: string, closures: Closure[]): Closure | null {
+  return closures.find(({ start_date, end_date }) => start_date <= day && day <= end_date) ?? null;
 }
 
 export function openDays(
@@ -21,10 +21,20 @@ export function openDays(
 ): string[] {
   const days: string[] = [];
   for (let day = window.from; day <= window.to; day = addDays(day, 1)) {
-    const closed = closures.some((closure) => closure.start_date <= day && day <= closure.end_date);
-    if (isServed(day, serviceDays) && !closed) days.push(day);
+    if (isServed(day, serviceDays) && !closureOn(day, closures)) days.push(day);
   }
   return days;
+}
+
+/** The first day of service after `day`; null for a site closed all year. */
+export function nextServiceDay(
+  day: string,
+  serviceDays: number[],
+  closures: Closure[]
+): string | null {
+  return (
+    openDays({ from: addDays(day, 1), to: addDays(day, 366) }, serviceDays, closures)[0] ?? null
+  );
 }
 
 export function dayHref(day: string, today: string): string {
@@ -80,10 +90,6 @@ const NAME = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'UTC'
 const SHORT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const WEEKDAY_SHORT = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', timeZone: 'UTC' });
 
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 export interface DayLabel {
   name: string;
   /** Under the name, on a phone. */
@@ -105,16 +111,4 @@ export function dayLabel(day: string, today: string): DayLabel {
     date,
     compact: `${capitalized(weekdayShort)} ${at.getUTCDate()}`,
   };
-}
-
-const LONG = new Intl.DateTimeFormat('fr-FR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC',
-});
-
-/** "mardi 13 octobre". */
-export function longDay(day: string): string {
-  return LONG.format(new Date(`${day}T12:00:00Z`));
 }

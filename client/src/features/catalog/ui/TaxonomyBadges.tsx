@@ -19,19 +19,17 @@ export function CertificationLogo({
   );
 }
 
-/** Icons only: the table and the identity card have no room for the names. */
+/** Icons only: the table and the cards have no room for the names. */
 export function TaxonomyBadges({
   tags,
   certifications,
-  className,
 }: {
   tags: DietaryTag[];
   certifications: CertificationItem[];
-  className?: string;
 }) {
   if (tags.length === 0 && certifications.length === 0) return null;
   return (
-    <span className={cn('flex flex-wrap items-center gap-1.5', className)}>
+    <span className="flex flex-wrap items-center gap-1.5">
       {tags.map((tag) =>
         tag.icon ? (
           <TagIcon

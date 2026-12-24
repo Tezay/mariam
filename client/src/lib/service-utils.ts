@@ -1,4 +1,4 @@
-import { parisNow } from './date-utils';
+import { parisNow, parisToday, weekdayOf } from './date-utils';
 
 export interface ServiceHourEntry {
   open: string; // "HH:MM"
@@ -9,12 +9,6 @@ export interface ServiceStatus {
   label: string;
   isOpen: boolean;
   color: 'green' | 'amber' | 'gray';
-}
-
-export function jsDayToMariamDay(jsDay: number): number {
-  // JS: 0=Sun, 1=Mon, ..., 6=Sat
-  // MARIAM: 0=Mon, ..., 4=Fri, 5=Sat, 6=Sun
-  return jsDay === 0 ? 6 : jsDay - 1;
 }
 
 function parseTime(hhmm: string): number {
@@ -29,7 +23,7 @@ export function getServiceStatus(
   at?: Date
 ): ServiceStatus {
   const now = parisNow(at);
-  const mariamDay = jsDayToMariamDay(now.getDay());
+  const mariamDay = weekdayOf(parisToday(at));
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
   if (!serviceDays.includes(mariamDay)) {

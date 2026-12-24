@@ -1,7 +1,6 @@
 import { data } from 'react-router';
 import { fetchLiveStatus, fetchSitePage } from '@/lib/api/public.server';
 import { addDays, parisToday } from '@/lib/date-utils';
-import { publicMenuData } from './public-menu-data';
 import { tenantOf } from './tenant';
 import { siteFor, sitePath, tenantContext } from './tenant.server';
 import { TvScreen } from './tv/TvScreen';
@@ -37,7 +36,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return {
     organization: tenant.organization,
     siteSlug: site.slug,
-    menu: publicMenuData(page, new Date(now)),
+    page,
     live,
     now,
     pageUrl: `${tenant.origin}${sitePath(tenant, site.slug)}`,
@@ -49,7 +48,7 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
   const tenant = tenantOf(matches);
   const title =
     tenant && loaderData
-      ? `Menu ${loaderData.menu.restaurant.name} — ${tenant.organization.name}`
+      ? `Menu ${loaderData.page.site.name} — ${tenant.organization.name}`
       : 'Mariam';
   return [{ title }, { name: 'robots', content: 'noindex' }];
 };
@@ -60,7 +59,7 @@ export default function TvRoute({ loaderData }: Route.ComponentProps) {
       <TvScreen
         organization={loaderData.organization}
         siteSlug={loaderData.siteSlug}
-        initial={loaderData.menu}
+        initial={loaderData.page}
         initialLive={loaderData.live}
         serverNow={loaderData.now}
         pageUrl={loaderData.pageUrl}

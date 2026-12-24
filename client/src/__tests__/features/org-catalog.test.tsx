@@ -32,10 +32,9 @@ vi.mock('@/lib/api/org', () => ({
 }));
 
 import { CatalogView } from '@/features/catalog/CatalogView';
-import { stubLocalStorage } from '../session-fixtures';
 
 beforeAll(() => {
-  stubLocalStorage();
+  localStorage.clear();
   window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,

@@ -2,7 +2,7 @@ import { Building2, ImageOff } from 'lucide-react';
 import type { MenuCategory } from '@/lib/api/categories';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCategoryColor } from '@/lib/category-colors';
-import { formatNumber } from '@/features/analytics/format';
+import { formatNumber, plural } from '@/features/analytics/format';
 import { cn } from '@/lib/utils';
 import type { CatalogRow, CatalogScope } from '../catalog-row';
 import { categoryPath } from '../categories';
@@ -72,7 +72,7 @@ export function DishCards({
                   {scope === 'org' && missingPhotos > 0 && (
                     <span
                       className="flex shrink-0 items-center gap-1 text-[0.6875rem] text-muted-foreground"
-                      title={`${missingPhotos} sites sans photo`}
+                      title={`${missingPhotos} ${plural(missingPhotos, 'site')} sans photo`}
                     >
                       <ImageOff className="h-3 w-3" aria-hidden />
                       {missingPhotos}

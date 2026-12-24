@@ -21,7 +21,6 @@ export type CatalogScope = 'site' | 'org';
  */
 export interface CatalogRow {
   key: string;
-  id?: number;
   categoryId?: number | null;
   name: string;
   imageUrl: string | null;
@@ -41,7 +40,6 @@ export interface CatalogRow {
 export function rowFromDish(dish: Dish): CatalogRow {
   return {
     key: String(dish.id),
-    id: dish.id,
     categoryId: dish.category_id,
     name: dish.name,
     imageUrl: dish.image_url,

@@ -1,6 +1,5 @@
 /**
- * The shapes the public menu and the display screen were written against, built
- * from the API's resources by publicMenuData(). An item may be a substitute the
+ * Views of the API's resources, built by publicMenuData(). An item may be a substitute the
  * view assembles itself, hence its optional fields.
  */
 import type { Menu } from '@/lib/api/menus';
@@ -14,11 +13,9 @@ type PublicDish = Schemas['PublicDish'];
 
 export interface MenuItemData {
   id?: number;
-  category_id?: number;
   dish?: PublicDish;
   is_out_of_stock?: boolean;
   out_of_stock_at?: string | null;
-  order?: number;
 }
 
 export interface CategorySubstitutionData {
@@ -36,34 +33,26 @@ export interface DisplayCategory {
   subcategories?: DisplayCategory[];
 }
 
-export interface MenuResponse {
-  date: string;
+export interface DayMenu {
   by_category: DisplayCategory[];
   chef_note?: string | null;
   substitutions?: Record<string, CategorySubstitutionData[]>;
 }
 
-export type RestaurantPublic = Site & {
-  config: Pick<Site, 'service_days' | 'dietary_tags' | 'certifications'>;
-};
-
-export interface MenuData {
+export interface MenuDay {
   date: string;
-  day_name: string;
-  menu: MenuResponse | null;
-  restaurant: RestaurantPublic;
+  /** Null on a day the site is closed, whatever was published. */
+  menu: DayMenu | null;
 }
 
 export interface PublicMenuData {
-  today: MenuData | null;
-  tomorrow: MenuData | null;
-  day: MenuData;
-  news: News[];
+  today: MenuDay;
+  tomorrow: MenuDay;
+  day: MenuDay;
   todayEvent: DatedNews | null;
   upcomingEvents: DatedNews[];
   activeClosure: Closure | null;
   upcomingClosures: Closure[];
-  restaurant: RestaurantPublic;
 }
 
 export interface SitePage {

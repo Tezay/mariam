@@ -1,7 +1,5 @@
-import { addDays } from '@/lib/date-utils';
-import { jsDayToMariamDay } from '@/lib/service-utils';
 import { SCREEN_QR } from '@/lib/telemetry';
-import type { CategorySubstitutionData, DisplayCategory, MenuResponse } from '../menu-types';
+import type { CategorySubstitutionData, DayMenu, DisplayCategory } from '../menu-types';
 
 type Dish = CategorySubstitutionData['dish'];
 
@@ -63,7 +61,7 @@ function displayed(category: DisplayCategory, substitutes: CategorySubstitutionD
   };
 }
 
-export function tvCategories(menu: MenuResponse): TvCategory[] {
+export function tvCategories(menu: DayMenu): TvCategory[] {
   const substitutes = menu.substitutions ?? {};
   return menu.by_category
     .flatMap((category) =>
@@ -88,20 +86,11 @@ export function menuDensity(categories: TvCategory[], portrait: boolean): number
 
 export type TvMain = 'closed' | 'no-service' | 'pending' | 'menu';
 
-/** What the main area shows: a day without service is not a menu still to come. */
+/** A menu published on a day usually without service is an exceptional opening. */
 export function tvMain(closed: boolean, served: boolean, hasMenu: boolean): TvMain {
   if (closed) return 'closed';
-  if (!served) return 'no-service';
-  return hasMenu ? 'menu' : 'pending';
-}
-
-export function reopeningDay(end: string, serviceDays: number[]): string | null {
-  for (let offset = 1; offset <= 14; offset += 1) {
-    const day = addDays(end, offset);
-    if (serviceDays.includes(jsDayToMariamDay(new Date(`${day}T12:00:00Z`).getUTCDay())))
-      return day;
-  }
-  return null;
+  if (hasMenu) return 'menu';
+  return served ? 'pending' : 'no-service';
 }
 
 export function rotationOf(value: string | null): 0 | 90 | 270 {

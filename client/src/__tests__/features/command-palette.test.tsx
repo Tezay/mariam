@@ -16,15 +16,6 @@ vi.mock('@/lib/api/sites', () => ({ sitesApi: { todo } }));
 const { GlobalSearch } = await import('@/components/layout/GlobalSearch');
 
 beforeAll(() => {
-  // cmdk measures its list; jsdom has no ResizeObserver nor scrollIntoView.
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
   Element.prototype.scrollIntoView = () => {};
 });
 

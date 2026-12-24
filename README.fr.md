@@ -50,7 +50,7 @@ deux rôles, avec un périmètre résolu par le rôle.
 
 | Couche | Technologies |
 |---|---|
-| Frontend | React 18, TypeScript, Vite, Tailwind, shadcn/ui, Recharts, TanStack Query |
+| Frontend | React 19, TypeScript, Vite, Tailwind, shadcn/ui, Recharts, TanStack Query |
 | Backend | Flask 3, flask-smorest, SQLAlchemy 2, Alembic, Gunicorn |
 | Données | PostgreSQL 17, Redis 8, stockage objet compatible S3 |
 | Infrastructure | Docker Compose, Nginx, GitHub Actions |
@@ -60,6 +60,7 @@ deux rôles, avec un périmètre résolu par le rôle.
 ```bash
 git clone https://github.com/Tezay/mariam
 cd mariam
+mkdir -p certs && mkcert -install && mkcert -key-file certs/dev-key.pem -cert-file certs/dev.pem localhost
 docker compose up -d --build
 make db-upgrade   # le serveur de développement n'applique pas les migrations au démarrage
 make db-demo      # facultatif : un site de démonstration, son administrateur et une semaine de menus

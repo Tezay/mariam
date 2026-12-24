@@ -28,11 +28,13 @@ def create_app(config_class=None):
     )
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     
+    # A connection for each thread of the worker, two of them kept open.
+    threads = int(os.environ.get('GUNICORN_THREADS', 4))
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        'pool_size': int(os.environ.get('DB_POOL_SIZE', 2)),
-        'max_overflow': int(os.environ.get('DB_MAX_OVERFLOW', 2)),
+        'pool_size': 2,
+        'max_overflow': max(threads - 2, 0),
         'pool_pre_ping': True,
-        'pool_recycle': int(os.environ.get('DB_POOL_RECYCLE', 1800)),
+        'pool_recycle': 1800,
     }
     
     app.config['JWT_SECRET_KEY'] = os.environ.get('JWT_SECRET_KEY', 'jwt-secret-key-change-in-production')

@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Scale } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Scale } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
-import { dishesApi, type CatalogPeriod, type DishStats } from '@/lib/api/dishes';
+import { dishesApi, type DishStats } from '@/lib/api/dishes';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/dashboard/EmptyState';
@@ -15,7 +15,7 @@ import { formatDayLabel, formatNumber, formatPercent } from '@/features/analytic
 import { RatingDistribution } from '@/features/analytics/ui/RatingDistribution';
 import { DishThumb } from './ui/DishThumb';
 
-const SERIES_COLORS = ['#093EAA', '#F5A524', '#6FC3A5'];
+const SERIES_COLORS = ['hsl(var(--primary))', '#F5A524', '#6FC3A5'];
 const SPARSE_SERIES = 10;
 
 function Figure({ label, value }: { label: string; value: string }) {
@@ -31,7 +31,6 @@ export function CompareView() {
   const navigate = useNavigate();
   const sitePage = useSitePage();
   const [params] = useSearchParams();
-  const period = (params.get('period') as CatalogPeriod | null) ?? 'all';
   const ids = useMemo(
     () =>
       (params.get('ids') ?? '')
@@ -50,9 +49,9 @@ export function CompareView() {
   });
 
   const { data: stats } = useQuery({
-    queryKey: ['catalogue', 'compare-stats', ids, period],
+    queryKey: ['catalogue', 'compare-stats', ids],
     queryFn: async () =>
-      new Map((await dishesApi.compare(site, ids, period)).map((entry) => [entry.dish_id, entry])),
+      new Map((await dishesApi.compare(site, ids)).map((entry) => [entry.dish_id, entry])),
     enabled: ids.length > 0,
   });
 
@@ -111,9 +110,15 @@ export function CompareView() {
             <Skeleton key={id} className="h-64 rounded-xl" />
           ))}
         </div>
+      ) : !dishes ? (
+        <EmptyState
+          icon={AlertTriangle}
+          title="Comparaison indisponible"
+          description="Un des plats n'a pas pu être chargé. Il a peut-être été supprimé."
+        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {(dishes ?? []).map((dish, index) => {
+          {dishes.map((dish, index) => {
             const entry: DishStats | undefined = stats?.get(dish.id);
             return (
               <section

@@ -9,7 +9,6 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import type { MenuCategory } from '@/lib/api/categories';
-import { Skeleton } from '@/components/ui/skeleton';
 import { getCategoryColor } from '@/lib/category-colors';
 import {
   formatDayLabel,
@@ -40,7 +39,6 @@ interface Column {
 export function DishTable({
   rows,
   scope,
-  loading,
   sort,
   ascending,
   onSort,
@@ -50,7 +48,6 @@ export function DishTable({
 }: {
   rows: CatalogRow[];
   scope: CatalogScope;
-  loading?: boolean;
   sort: string;
   ascending: boolean;
   onSort: (sort: string) => void;
@@ -67,7 +64,13 @@ export function DishTable({
         <div className="flex items-center gap-3">
           <DishThumb url={row.imageUrl} name={row.name} className="h-8 w-8 text-sm" />
           <div className="min-w-0">
-            <p className="truncate font-medium text-foreground">{row.name}</p>
+            {/* For the keyboard: its click bubbles up to the row. */}
+            <button
+              type="button"
+              className="block max-w-full truncate rounded text-left font-medium text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {row.name}
+            </button>
             <TaxonomyBadges tags={row.tags} certifications={row.certifications} />
           </div>
         </div>
@@ -165,16 +168,6 @@ export function DishTable({
         ]
       : []),
   ];
-
-  if (loading) {
-    return (
-      <div className="space-y-2 rounded-xl border border-border bg-card p-4">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <Skeleton key={index} className="h-9 w-full" />
-        ))}
-      </div>
-    );
-  }
 
   return (
     <div className="overflow-x-auto rounded-xl border border-border">

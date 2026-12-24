@@ -25,22 +25,22 @@ build/
 .idea/
 
 # ========================================
-# CERTIFICATS HTTPS (dev)
+# HTTPS CERTIFICATES (dev)
 # ========================================
 certs/
 
 # ========================================
-# SCRIPTS DEV
+# DEV SCRIPTS
 # ========================================
 /scripts/
 
 # ========================================
-# FICHIERS TEMPORAIRES
+# TEMPORARY FILES
 # ========================================
 *.timestamp-*.mjs
 
 # ========================================
-# TESTS / COUVERTURE
+# TESTS / COVERAGE
 # ========================================
 server/.coverage*
 server/htmlcov/
@@ -53,7 +53,7 @@ client/test-results/
 # ========================================
 # DOCKER
 # ========================================
-# Montages locaux temporaires
+# Temporary local mounts
 postgres_data/
 
 # ========================================

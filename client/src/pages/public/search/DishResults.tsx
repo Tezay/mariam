@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import type { Serving, ServingList } from '@/lib/api/servings';
 import { getCategoryColor } from '@/lib/category-colors';
 import { addDays, longDate, parisToday } from '@/lib/date-utils';
-import { cn } from '@/lib/utils';
+import { capitalized, cn } from '@/lib/utils';
 import { ItemCard } from '../menu/ItemCard';
 import { ItemDetailSheet } from '../menu/ItemDetailSheet';
 import type { MenuItemData } from '../menu-types';
@@ -14,8 +14,7 @@ const DATES_SHOWN = 3;
 function dayTitle(day: string, today: string): string {
   if (day === today) return "Aujourd'hui";
   if (day === addDays(today, 1)) return 'Demain';
-  const label = longDate(day);
-  return label[0].toUpperCase() + label.slice(1);
+  return capitalized(longDate(day));
 }
 
 function groupBy(servings: Serving[], key: (serving: Serving) => string): Serving[][] {

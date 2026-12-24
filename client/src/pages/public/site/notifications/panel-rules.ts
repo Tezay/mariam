@@ -29,14 +29,12 @@ export function shouldOfferOnLaunch({
   installed,
   supported,
   permission,
-  subscribed,
   offered,
 }: {
   installed: boolean;
   supported: boolean;
   permission: NotificationPermission;
-  subscribed: boolean;
   offered: boolean;
 }): boolean {
-  return installed && supported && permission === 'default' && !subscribed && !offered;
+  return installed && supported && permission === 'default' && !offered;
 }

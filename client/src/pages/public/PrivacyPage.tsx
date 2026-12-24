@@ -27,7 +27,7 @@ export function PrivacyPage({
 }) {
   return (
     <div className="public-page min-h-screen">
-      <div className="mx-auto max-w-2xl px-5 py-10">
+      <main className="mx-auto max-w-2xl px-5 py-10">
         <Link
           to="/"
           className="mb-8 inline-flex items-center gap-1.5 text-sm text-site-subtle transition-colors hover:text-site-text"
@@ -50,10 +50,11 @@ export function PrivacyPage({
           <Section title="Ce que nous mesurons">
             <p>
               Nous comptons les consultations des pages de menu, par site, par jour, par heure et
-              selon le type de page consultée (menu du jour, semaine, écran d’affichage). Ces
-              compteurs sont agrégés et ne contiennent aucune donnée vous concernant. Rien n’est
-              déposé sur votre appareil (sauf écran d’affichage TV : il garde un identifiant
-              aléatoire, renouvelé chaque année, qui sert seulement à compter les écrans).
+              selon le type de page consultée (menu du jour, d’un autre jour, écran d’affichage,
+              arrivée par QR code). Ces compteurs sont agrégés et ne contiennent aucune donnée vous
+              concernant. Rien n’est déposé sur votre appareil (sauf écran d’affichage TV : il garde
+              un identifiant aléatoire, renouvelé chaque année, qui sert seulement à compter les
+              écrans).
             </p>
             <p>
               Pour estimer le nombre de visiteurs distincts, votre adresse IP et votre navigateur
@@ -269,9 +270,9 @@ export function PrivacyPage({
         </div>
 
         <p className="mt-10 border-t border-site-line pt-5 text-xs text-site-subtle">
-          Dernière mise à jour : 23 décembre 2026
+          Dernière mise à jour : 24 décembre 2026
         </p>
-      </div>
+      </main>
     </div>
   );
 }

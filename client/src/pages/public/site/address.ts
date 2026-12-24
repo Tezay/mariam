@@ -16,7 +16,7 @@ export function addressLines(site: Address): { street: string; locality: string 
   return { street: label, locality: '' };
 }
 
-/** A universal link: it opens the device's own maps app. */
+/** Google Maps' universal link: it opens the app where it is installed. */
 export function directionsUrl(site: Address): string | null {
   const destination =
     site.address_lat != null && site.address_lon != null

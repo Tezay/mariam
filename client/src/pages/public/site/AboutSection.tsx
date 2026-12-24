@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import type { RestaurantPublic } from '../menu-types';
+import type { Site } from '@/lib/api/sites';
 import { Gallery } from './Gallery';
 
 function paragraphs(text: string | null): string[] {
@@ -7,7 +7,7 @@ function paragraphs(text: string | null): string[] {
 }
 
 /** On a wide screen the cover and the tagline sit in the header instead. */
-export function AboutSection({ site }: { site: RestaurantPublic }) {
+export function AboutSection({ site }: { site: Site }) {
   const description = paragraphs(site.description);
   const wide = description.length > 0 || site.photos.length > 0;
   if (!wide && !site.cover_url && !site.tagline) return null;

@@ -47,7 +47,7 @@ export function DishGroupPanel({
             <>
               <div className="grid grid-cols-3 gap-3">
                 <Figure label="Sites" value={formatNumber(group.site_count)} />
-                <Figure label="Servis 90 j" value={formatNumber(group.usage_count)} />
+                <Figure label="Servis" value={formatNumber(group.usage_count)} />
                 <Figure label="Ont aimé" value={formatPercent(group.adjusted)} />
               </div>
 
@@ -80,7 +80,7 @@ export function DishGroupPanel({
                         {site.site_name}
                       </span>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {formatNumber(site.usage_count)} servis
+                        {formatNumber(site.usage_count)} {plural(site.usage_count, 'servi')}
                       </span>
                       <span className="w-12 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
                         {formatPercent(site.adjusted)}

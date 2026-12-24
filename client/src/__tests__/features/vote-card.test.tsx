@@ -45,7 +45,15 @@ describe('the vote', () => {
     api.putVote
       .mockResolvedValueOnce({ rating: 3, dish_ids: [], updated_at: null })
       .mockResolvedValueOnce({ rating: 3, dish_ids: [7], updated_at: null });
-    render(<VoteCard org="crous" siteSlug="mail" iconPreset="thumbs" categories={categories} />);
+    render(
+      <VoteCard
+        today="2026-12-07"
+        org="crous"
+        siteSlug="mail"
+        iconPreset="thumbs"
+        categories={categories}
+      />
+    );
 
     fireEvent.click(await screen.findByRole('button', { name: /J'ai adoré/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Gratin/ }));
@@ -64,7 +72,15 @@ describe('the vote', () => {
     localStorage.clear();
     opens();
     api.putVote.mockResolvedValue({ rating: 2, dish_ids: [], updated_at: null });
-    render(<VoteCard org="crous" siteSlug="mail" iconPreset="thumbs" categories={categories} />);
+    render(
+      <VoteCard
+        today="2026-12-07"
+        org="crous"
+        siteSlug="mail"
+        iconPreset="thumbs"
+        categories={categories}
+      />
+    );
 
     fireEvent.click(await screen.findByRole('button', { name: /J'ai aimé/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Passer' }));

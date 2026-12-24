@@ -1,22 +1,14 @@
 import type { News } from '@/lib/api/news';
-import { formatParisDate } from '@/lib/date-utils';
-
-function dayLabel(date: string): string {
-  const label = new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
+import { longDate, parisToday } from '@/lib/date-utils';
+import { capitalized } from '@/lib/utils';
 
 export function newsLabel(item: News, today: string): string {
   let when = '';
   if (item.date) {
-    when = item.date === today ? "Aujourd'hui" : dayLabel(item.date);
+    when = item.date === today ? "Aujourd'hui" : capitalized(longDate(item.date));
   } else if (item.published_at) {
-    const day = formatParisDate(item.published_at, { day: 'numeric', month: 'long' });
-    when = `Publiée le ${day}`;
+    const day = parisToday(new Date(item.published_at));
+    when = `Publiée le ${longDate(day, { weekday: false })}`;
   }
   return [item.pinned && 'À la une', when].filter(Boolean).join(' · ');
 }

@@ -117,13 +117,7 @@ export default function NotificationsContent({ site }: { site: SiteRef }) {
           title="Connexion non sécurisée"
           tone="warning"
         >
-          <p>
-            Les notifications push nécessitent une connexion sécurisée (HTTPS). En production, ce
-            panneau fonctionnera automatiquement.
-          </p>
-          <p className="mt-2 text-xs opacity-75">
-            En développement, accédez via <strong>localhost</strong> au lieu d'une adresse IP.
-          </p>
+          Les notifications nécessitent une connexion sécurisée (HTTPS).
         </Notice>
       )}
 

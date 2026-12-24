@@ -376,7 +376,7 @@ campus behind a single address rather than for one visitor.
 | `POST` | `/v1/orgs/{org}/page-views` | Count one view of a public page (`page_kind`, `site` for a site's page, `screen` for its TV display); always `204` |
 
 ```bash
-curl https://crous-example.mariam.app/v1/orgs/crous-example/sites/sciences/menus/2026-10-16
+curl https://api.mariam.app/v1/orgs/crous-example/sites/sciences/menus/2026-10-16
 ```
 
 The vote is anonymous and capped at one per device, organization and day — a
@@ -432,7 +432,7 @@ published menu (`menu_today`, three at most) and its state in Paris time: `statu
 `next_service` (the next day it serves, within 60 days) when closed.
 
 ```bash
-curl 'https://crous-example.mariam.app/v1/sites?q=cafet+creteil&open_now=true'
+curl 'https://api.mariam.app/v1/sites?q=cafet+creteil&open_now=true'
 ```
 
 ### Other public endpoints
@@ -474,7 +474,7 @@ it to the catalog. Every item goes to a category of the site that has no subcate
 (`422 category_invalid`). A menu saved without items goes back to draft.
 
 ```bash
-curl -X PUT https://crous-example.mariam.app/v1/orgs/crous-example/sites/sciences/menus/2026-10-19 \
+curl -X PUT https://api.mariam.app/v1/orgs/crous-example/sites/sciences/menus/2026-10-19 \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"items": [{"category_id": 3, "name": "Poulet rôti"}], "chef_note": null}'
 ```

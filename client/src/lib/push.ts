@@ -81,10 +81,6 @@ function waitForActivation(
     }
 
     worker.addEventListener('statechange', onStateChange);
-
-    if (reg.waiting) {
-      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-    }
   });
 }
 
@@ -133,14 +129,10 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
-function humanizePushSubscribeError(err: unknown, permissionWasGranted: boolean): string {
+function humanizePushSubscribeError(err: unknown): string {
   if (err instanceof DOMException) {
-    if (err.name === 'NotAllowedError' && permissionWasGranted) {
-      return "L'enregistrement push a échoué. Vérifiez que votre navigateur est à jour.";
-    }
-
     if (err.name === 'NotAllowedError') {
-      return 'Vous avez refusé les notifications. Vous pouvez les réactiver dans les paramètres de votre navigateur.';
+      return "L'enregistrement push a échoué. Vérifiez que votre navigateur est à jour.";
     }
 
     if (err.name === 'AbortError' || err.name === 'InvalidStateError') {
@@ -200,7 +192,7 @@ export async function subscribeBrowser(scope: string): Promise<PushSubscription>
     });
   } catch (pushErr) {
     console.error('pushManager.subscribe() failed:', pushErr);
-    throw new Error(humanizePushSubscribeError(pushErr, true), { cause: pushErr });
+    throw new Error(humanizePushSubscribeError(pushErr), { cause: pushErr });
   }
 }
 

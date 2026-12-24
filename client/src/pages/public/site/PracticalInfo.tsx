@@ -4,7 +4,7 @@ import { SiteLinkIcon } from '@/components/SiteLinkIcon';
 import type { MapTiles } from '@/lib/runtime-config';
 import { groupConsecutiveHours } from '@/lib/service-utils';
 import { linkKind, PAYMENT_OPTIONS, SERVICES } from '@/lib/site-profile';
-import type { RestaurantPublic } from '../menu-types';
+import type { Site } from '@/lib/api/sites';
 import { MapCard } from './MapCard';
 
 const CARD = 'rounded-[20px] border border-site-line bg-site-surface p-4 lg:p-5';
@@ -14,7 +14,7 @@ const KICKER = 'text-xs font-semibold uppercase tracking-[0.08em] text-site-subt
 const ROW =
   'flex min-h-12 items-center gap-3 border-b border-site-line font-semibold last:border-b-0';
 
-function HoursCard({ site }: { site: RestaurantPublic }) {
+function HoursCard({ site }: { site: Site }) {
   const hours = groupConsecutiveHours(site.service_hours, site.service_days);
   if (hours.length === 0) return null;
   return (
@@ -33,7 +33,7 @@ function HoursCard({ site }: { site: RestaurantPublic }) {
   );
 }
 
-function AmenitiesCard({ site }: { site: RestaurantPublic }) {
+function AmenitiesCard({ site }: { site: Site }) {
   const payments = PAYMENT_OPTIONS.filter((option) => site.payment_methods?.includes(option.id));
   const services = SERVICES.filter((service) => site.services.includes(service.id));
   const welcome = site.wheelchair_access === true;
@@ -69,19 +69,17 @@ function AmenitiesCard({ site }: { site: RestaurantPublic }) {
       {welcome && (
         <div className="flex flex-col gap-2">
           <h3 className={KICKER}>Accueil</h3>
-          {site.wheelchair_access === true && (
-            <p className="flex items-center gap-2 lg:text-sm">
-              <Accessibility aria-hidden className="h-4 w-4 shrink-0 text-site-brand" />
-              Accessible aux personnes à mobilité réduite
-            </p>
-          )}
+          <p className="flex items-center gap-2 lg:text-sm">
+            <Accessibility aria-hidden className="h-4 w-4 shrink-0 text-site-brand" />
+            Accessible aux personnes à mobilité réduite
+          </p>
         </div>
       )}
     </div>
   );
 }
 
-function ContactCard({ site }: { site: RestaurantPublic }) {
+function ContactCard({ site }: { site: Site }) {
   if (!site.phone && !site.email && site.links.length === 0) return null;
   return (
     <div className={`${CARD} flex flex-col py-1.5 lg:py-2`}>
@@ -119,7 +117,7 @@ export function PracticalInfo({
   mapTiles,
   children,
 }: {
-  site: RestaurantPublic;
+  site: Site;
   mapTiles: MapTiles | null;
   children?: ReactNode;
 }) {

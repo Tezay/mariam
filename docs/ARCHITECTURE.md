@@ -84,8 +84,8 @@ own.
 |---|---|
 | `/config.js` | The deployment's public settings, read from the environment at each request |
 | `/robots.txt` | Crawl rules, pointing at the sitemap of the requested host |
-| `/sitemap.xml` | The organization's active sites, asked from the API |
-| `/app.webmanifest?site=` | The app manifest of a site's page, under the site's name |
+| `/sitemap.xml` | Every active organization and its sites, asked from the API |
+| `/app.webmanifest?org=&site=` | The app manifest of a site's page, under the site's name |
 | `/.well-known/security.txt` | Where to report a vulnerability, from `SUPPORT_EMAIL`; 404 without it |
 | `/healthz` | Liveness, for the container healthcheck |
 
@@ -114,7 +114,7 @@ the proxy: from any other peer it drops it.
 ## Configuration
 
 `deploy/.env.example` is the authoritative list of environment variables, commented one by one.
-[INSTALL.md](INSTALL.md) names the ones the boot guard refuses to start without.
+Compose refuses to start while a required one is empty, and names it.
 
 ## Multi-tenancy, URLs and SEO
 
@@ -218,7 +218,7 @@ dietary_tags                certifications
 dietary_tag_keywords        certification_keywords
     │ N:N                          │ N:N
     ├── restaurant_dietary_tags    ├── restaurant_certifications
-    └── menu_item_dietary_tags     └── menu_item_certifications
+    └── dish_dietary_tags          └── dish_certifications
 ```
 
 To add one: edit `taxonomy.py`, write an Alembic migration inserting the row, run `flask db upgrade`.

@@ -14,4 +14,12 @@ describe('robots.txt', () => {
     expect(await robotsOn('app.example.test')).toBe('User-agent: *\nDisallow: /\n');
     expect(await robotsOn('example.test')).toContain('Sitemap: https://example.test/sitemap.xml');
   });
+
+  it('closes the dashboard pages, not an organization whose slug starts like one', async () => {
+    const rules = (await robotsOn('example.test')).split('\n');
+
+    expect(rules).toContain('Disallow: /org$');
+    expect(rules).toContain('Disallow: /org/');
+    expect(rules).not.toContain('Disallow: /org');
+  });
 });
