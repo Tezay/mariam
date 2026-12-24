@@ -8,7 +8,7 @@ import { useOptionalSiteRef } from '@/contexts/SiteContext';
 import { publicPageUrl } from '@/lib/public-page';
 import { DataTable, type DataTableColumn } from '@/components/dashboard/DataTable';
 import { KpiCard } from './ui/KpiCard';
-import { rateDelta } from './ui/delta';
+import { rateDelta, TONE_CLASS } from './ui/delta';
 import { PeriodSelector } from './ui/PeriodSelector';
 import { SitePicker, type SiteOption } from './ui/SitePicker';
 import { TrafficTrendChart } from './ui/charts/TrafficTrendChart';
@@ -57,9 +57,7 @@ const COLUMNS: DataTableColumn<TrafficSiteRow>[] = [
     render: (row) => {
       const delta = rateDelta(row.delta_pct, formatRelative(row.delta_pct));
       return delta ? (
-        <span className={delta.tone === 'positive' ? 'text-emerald-600' : 'text-red-600'}>
-          {delta.text}
-        </span>
+        <span className={TONE_CLASS[delta.tone]}>{delta.text}</span>
       ) : (
         <span className="text-muted-foreground">{PLACEHOLDER}</span>
       );

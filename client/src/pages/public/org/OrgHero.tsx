@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { CalendarX2, ChevronLeft, Gauge } from 'lucide-react';
 import type { OrgOverview, PublicOrg } from '@/lib/api/sites';
-import { longDate } from '@/lib/date-utils';
+import { longRange } from '@/lib/date-utils';
 import { OrgQuality } from './OrgQuality';
 
 // The nearest only: the site's page lists them all.
@@ -12,11 +12,6 @@ const PILL =
 function cityList(cities: string[]): string {
   if (cities.length < 2) return cities.join('');
   return `${cities.slice(0, -1).join(', ')} et ${cities[cities.length - 1]}`;
-}
-
-function closureDates(start: string, end: string): string {
-  const day = (date: string) => longDate(date, { weekday: false });
-  return start === end ? `le ${day(start)}` : `du ${day(start)} au ${day(end)}`;
 }
 
 export function OrgHero({
@@ -82,7 +77,7 @@ export function OrgHero({
                 <li key={site.slug}>
                   <Link
                     to={`/${org.slug}/${site.slug}`}
-                    className={`${PILL} bg-site-danger text-white`}
+                    className={`${PILL} bg-site-danger-soft text-site-danger`}
                   >
                     <Gauge aria-hidden className="h-4 w-4" />
                     {site.name}&nbsp;: capacité atteinte
@@ -96,7 +91,8 @@ export function OrgHero({
                     className={`${PILL} bg-white/15 hover:bg-white/25`}
                   >
                     <CalendarX2 aria-hidden className="h-4 w-4" />
-                    {closure.site.name} fermé {closureDates(closure.start_date, closure.end_date)}
+                    {closure.site.name} fermé{' '}
+                    {longRange(closure.start_date, closure.end_date, { weekday: false })}
                   </Link>
                 </li>
               ))}

@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router';
 import type { Account } from '@/lib/api/user';
-import { stubLocalStorage } from '../session-fixtures';
 
 const account = {
   sites: [],
@@ -83,7 +82,7 @@ async function continueWith(address: string) {
 }
 
 beforeEach(() => {
-  stubLocalStorage();
+  localStorage.clear();
   vi.stubGlobal('PublicKeyCredential', class {});
   signIn.mockClear();
   registerPasskey.mockReset();

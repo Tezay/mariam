@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { stubLocalStorage } from '../session-fixtures';
 
 const thisDeviceId = vi.fn<() => Promise<string | null>>();
 const enableThisDevice = vi.fn<() => Promise<string>>();
@@ -17,7 +16,7 @@ vi.mock('@/lib/toast', () => ({ notify: { success: vi.fn(), error: vi.fn() } }))
 const { PushOffer } = await import('@/features/notifications/PushOffer');
 
 beforeEach(() => {
-  stubLocalStorage();
+  localStorage.clear();
   vi.stubGlobal('Notification', { permission: 'default' });
   platform.value = 'android';
   thisDeviceId.mockResolvedValue(null);

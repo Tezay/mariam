@@ -9,7 +9,7 @@ import { illustrations } from './vite.illustrations';
 const apiProxyTarget = process.env.API_PROXY_TARGET || 'http://localhost:5000';
 const storageProxyTarget = process.env.STORAGE_PROXY_TARGET || 'http://localhost:9000';
 
-// HTTPS from the mkcert certificates of scripts/generate-dev-certs.sh, when they exist.
+// HTTPS when certs/ holds the mkcert certificates of CONTRIBUTING.md.
 function getDevHttpsConfig() {
   // /certs is the compose.yaml mount; ../certs the repository's folder, for Vite on the host.
   const certPaths = [

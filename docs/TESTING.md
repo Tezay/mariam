@@ -105,12 +105,8 @@ bun run test:coverage   # terminal table plus coverage/lcov.info
 
 ### Suites
 
-| File | Covers |
-|---|---|
-| `__tests__/lib/date-utils.test.ts` | `parisToday()`, `addDays()` |
-| `__tests__/lib/category-colors.test.ts` | `getCategoryColor()`, cyclic palette, named keys |
-| `__tests__/features/catalog-rules.test.ts` | Catalogue rules |
-| `__tests__/features/fuzzy.test.ts` | Typo-tolerant matching, mirroring the backend thresholds |
+One file per subject in `client/src/__tests__/`: `lib/`, `features/`, `components/`, `hooks/`, and
+`server/` for the server's own modules.
 
 ### Writing one
 
@@ -201,7 +197,7 @@ What runs depends on the event and on the paths a change touches:
 
 | Event | Quality | Security |
 |---|---|---|
-| Pull request | the jobs whose paths changed | an audit when its manifest or lockfile changed, the image scan when a `Dockerfile` did, the API scan when `deploy/zap/` did |
+| Pull request | the jobs whose paths changed | an audit when its manifest or lockfile changed, the image scan when a `Dockerfile` did, the API scan when `deploy/zap/` or its script did |
 | Push to `main`, through [`delivery.yml`](../.github/workflows/delivery.yml) | the jobs whose paths changed since the previous commit | none |
 | Version tag, the release gate | everything except the image builds, which the delivery workflow does | none |
 | Manual run from the Actions tab | everything | everything |
@@ -212,18 +208,18 @@ What runs depends on the event and on the paths a change touches:
 - **The end-to-end and API contract jobs** follow `server/` and `client/`.
 - **Image builds** follow the packaging files: `Dockerfile.prod`, the backend's entrypoint, the frontend's `server.js`, `.dockerignore`, the manifest and the lockfile.
 - **Backup and proxy jobs** follow `deploy/backup/` with `deploy/scripts/`, and `deploy/nginx/`.
+- A change to a workflow runs everything that workflow holds.
+- `docs/`, the compose files and the other root files run nothing.
 
 After each deploy, the delivery workflow runs `deploy/scripts/smoke-test.sh BASE_URL VERSION`: it waits
-until `/health` reports the version and `/health/ready` answers `ready`, then checks the home page
-and the API for that host. It runs by hand too, after any deploy.
+until `/health` reports the version and `/health/ready` answers `ready`, then checks that the API
+lists an organization and that its page answers. It runs by hand too, after any deploy.
 
 Then `deploy/scripts/baseline-scan.sh BASE_URL` runs ZAP's passive scan, which fails on a missing
 security header (`deploy/zap/baseline.conf`). Each week, `deploy/scripts/api-scan.sh` runs ZAP's
 active scan of the API, from its OpenAPI description, against a throwaway stack seeded with
 `flask seed-demo`; it fails on an injection (`deploy/zap/api.conf`). CI logs are public, so both
 name rules, never URLs; set `REPORT_DIR` to a directory when running one by hand for the full report.
-- A change to a workflow runs everything that workflow holds.
-- `docs/`, the rest of `deploy/` and the other root files run nothing.
 
 **A green check can mean skipped.** A skipped job was not needed; it did not pass. The summary of
 each workflow's *Detect changes* job lists what ran, what was skipped, and which paths decide it.

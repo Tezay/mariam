@@ -6,12 +6,12 @@ const css = fs.readFileSync(path.resolve(import.meta.dirname, '../../index.css')
 
 /** `:root` and `.dark` open other blocks too: this reads the one declaring `--site-*`. */
 function colours(selector: string): Record<string, number[]> {
-  const block =
-    css
-      .split(`${selector} {`)
-      .slice(1)
-      .map((rest) => rest.slice(0, rest.indexOf('}')))
-      .find((body) => body.includes('--site-')) ?? '';
+  const block = css
+    .split(`${selector} {`)
+    .slice(1)
+    .map((rest) => rest.slice(0, rest.indexOf('}')))
+    .find((body) => body.includes('--site-'));
+  if (!block) throw new Error(`No block of index.css declares --site-* under ${selector}`);
   return Object.fromEntries(
     [...block.matchAll(/--site-([a-z-]+):\s*(\d+) (\d+) (\d+);/g)].map(([, name, ...rgb]) => [
       name,

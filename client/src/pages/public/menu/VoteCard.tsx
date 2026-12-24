@@ -3,7 +3,6 @@ import { ArrowDown, Check, Pencil } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { menusApi, type VoteDishGroup, type VoteState } from '@/lib/api/menus';
 import { getCategoryColor, type CategoryColor } from '@/lib/category-colors';
-import { parisToday } from '@/lib/date-utils';
 import { getDeviceId } from '@/lib/device-id';
 import { deviceFingerprint } from '@/lib/device-fingerprint';
 import { readVoteDays, recordVoteDay, streakOf, MILESTONES } from '@/lib/vote-streak';
@@ -19,25 +18,24 @@ import { RatingStep, VOTE_CARD } from './RatingStep';
 import { voteCopy } from './vote-copy';
 
 /**
- * Rating card for today's menu.
- *
  * An unreachable API hides the card rather than surfacing an error: a student
  * came to read the menu, and a broken counter must never get in the way. A
  * refusal is different — it is the guard working, and it is explained.
  */
 export function VoteCard({
+  today,
   org,
   siteSlug,
   iconPreset,
   categories,
 }: {
+  today: string;
   org: string;
   siteSlug: string;
   iconPreset: string;
   /** Today's menu, whose cards the dish question repeats. */
   categories: DisplayCategory[];
 }) {
-  const today = parisToday();
   const card = useRef<HTMLElement>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [state, setState] = useState<VoteState | null>(null);

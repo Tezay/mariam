@@ -5,6 +5,7 @@ import {
   dayLabel,
   dayStrip,
   menuRange,
+  nextServiceDay,
   onlyTheDayChanged,
   openDays,
 } from '@/pages/public/site/days';
@@ -39,6 +40,15 @@ describe('openDays', () => {
 
   it('opens every day of a site without service days set', () => {
     expect(openDays({ from: '2026-10-24', to: '2026-10-25' }, [], [])).toHaveLength(2);
+  });
+});
+
+describe('nextServiceDay', () => {
+  it('skips the weekend and the closures that follow, however long', () => {
+    expect(nextServiceDay('2026-10-16', WEEKDAYS, [])).toBe('2026-10-19');
+    expect(nextServiceDay('2026-10-18', WEEKDAYS, [closure('2026-10-19', '2026-11-29')])).toBe(
+      '2026-11-30'
+    );
   });
 });
 

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import type { Account } from '@/lib/api/user';
-import { stubLocalStorage } from '../session-fixtures';
 
 const crous = { slug: 'crous', name: 'Crous' };
 const account = {
@@ -39,7 +38,7 @@ function landOn(wide: boolean) {
 
 describe('the landing of an account with several places', () => {
   beforeEach(() => {
-    stubLocalStorage();
+    localStorage.clear();
     localStorage.setItem(
       'mariam-last-place',
       JSON.stringify({ kind: 'site', org: 'crous', site: 'sud' })

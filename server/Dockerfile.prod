@@ -26,9 +26,6 @@ COPY --chown=appuser:appuser . .
 ENV FLASK_APP=run.py
 ENV PYTHONUNBUFFERED=1
 
-COPY --chown=appuser:appuser entrypoint.prod.sh .
-RUN chmod +x entrypoint.prod.sh
-
 # Last on purpose: this changes at every release and would otherwise invalidate
 # the layers above. A variable set at runtime still overrides it.
 ARG APP_VERSION=dev

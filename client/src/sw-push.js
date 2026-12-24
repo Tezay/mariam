@@ -5,23 +5,8 @@
  */
 import { precacheAndRoute } from 'workbox-precaching';
 
-// Takes over at once and, on an update, posts SW_UPDATED so that every open page
-// reloads onto the new build.
-let isUpdate = false;
-self.addEventListener('install', () => {
-  if (self.registration.active) isUpdate = true;
-  self.skipWaiting();
-});
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    self.clients.claim().then(() => {
-      if (!isUpdate) return;
-      return self.clients
-        .matchAll({ type: 'window' })
-        .then((clients) => clients.forEach((c) => c.postMessage({ type: 'SW_UPDATED' })));
-    })
-  );
-});
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 precacheAndRoute(self.__WB_MANIFEST);
 

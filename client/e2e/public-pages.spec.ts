@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { parisToday } from '../src/lib/date-utils';
+import { addDays, parisToday, weekdayOf } from '../src/lib/date-utils';
 import { API, at, collectErrors, collectPolicyViolations, proxyApi } from './support';
 
 interface Site {
@@ -25,10 +25,16 @@ function dishNames(categories: Category[]): string[] {
   ]);
 }
 
-async function dishesOf(request: APIRequestContext, org: string, slug: string) {
-  const response = await request.get(`${API}/v1/orgs/${org}/sites/${slug}/menus/${parisToday()}`);
-  if (response.status() === 404) return [];
+async function dishesOf(request: APIRequestContext, org: string, slug: string, day: string) {
+  const response = await request.get(`${API}/v1/orgs/${org}/sites/${slug}/menus/${day}`);
+  expect(response.ok()).toBe(true);
   return dishNames(((await response.json()) as { categories: Category[] }).categories);
+}
+
+/** The demo publishes no menu at weekends. */
+function latestWeekday(): string {
+  const today = parisToday();
+  return addDays(today, Math.min(0, 4 - weekdayOf(today)));
 }
 
 // A refresh can still be in flight when a test ends.
@@ -46,10 +52,12 @@ test.describe('without JavaScript', () => {
       await expect(list.getByText(site.name, { exact: true })).toBeVisible();
   });
 
-  test('a site page shows the dishes of the day the API returns', async ({ page, request }) => {
+  test('a site page shows the dishes the API returns for the day', async ({ page, request }) => {
     const [site] = await sitesOf(request, 'demo');
-    const dishes = await dishesOf(request, 'demo', site.slug);
-    await page.goto(at(`/demo/${site.slug}`));
+    const day = latestWeekday();
+    const dishes = await dishesOf(request, 'demo', site.slug, day);
+    expect(dishes.length).toBeGreaterThan(0);
+    await page.goto(at(`/demo/${site.slug}${day === parisToday() ? '' : `?date=${day}`}`));
 
     await expect(page.getByRole('heading', { level: 1, name: site.name })).toBeVisible();
     for (const dish of dishes) await expect(page.getByText(dish).first()).toBeVisible();

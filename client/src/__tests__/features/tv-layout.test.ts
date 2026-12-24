@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { qrLine } from '@/features/analytics/format';
-import type { MenuResponse } from '@/pages/public/menu-types';
+import type { DayMenu } from '@/pages/public/menu-types';
 import { qrSource, visitKind } from '@/pages/public/site/visit-kind';
 import {
   menuDensity,
   nextReloadDelay,
-  reopeningDay,
   rotationOf,
   screenQrUrl,
   tvCategories,
@@ -36,8 +35,7 @@ function category(id: number, items: { id: number; out?: boolean }[]) {
 
 describe('the categories on the screen', () => {
   it('opens subcategories, drops empty ones, and adds substitutes only once a dish runs out', () => {
-    const menu: MenuResponse = {
-      date: '2026-11-03',
+    const menu: DayMenu = {
       by_category: [
         {
           ...category(1, []),
@@ -66,7 +64,6 @@ describe('the categories on the screen', () => {
 describe('the menu density', () => {
   const sized = (count: number, dishes: number) =>
     tvCategories({
-      date: '2026-11-03',
       by_category: Array.from({ length: count }, (_, index) =>
         category(
           index,
@@ -102,10 +99,6 @@ describe('the screen settings', () => {
     expect(nextReloadDelay(new Date('2026-11-03T02:00:00Z'))).toBe(30 * 60_000);
     expect(nextReloadDelay(new Date('2026-11-03T02:31:00Z'))).toBe((23 * 60 + 59) * 60_000);
   });
-
-  it('reopens on the next service day', () => {
-    expect(reopeningDay('2026-11-06', [0, 1, 2, 3, 4])).toBe('2026-11-09');
-  });
 });
 
 describe('visits from the screen', () => {
@@ -140,6 +133,10 @@ describe('the main area of the screen', () => {
 
   it('waits for the menu on a day the site serves', () => {
     expect(tvMain(false, isServed('2026-12-11', weekdays), false)).toBe('pending');
+  });
+
+  it('shows a menu published for an exceptional opening', () => {
+    expect(tvMain(false, isServed('2026-12-12', weekdays), true)).toBe('menu');
   });
 
   it('shows the closure before anything else', () => {

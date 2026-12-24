@@ -13,20 +13,14 @@ import { CONTROL, CONTROL_ICON } from './control';
 export function PeriodMenu({
   value,
   onChange,
-  className,
 }: {
   value: CatalogPeriod;
   onChange: (period: CatalogPeriod) => void;
-  className?: string;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Période : ${PERIOD_LABELS[value]}`}
-          className={cn(CONTROL, className)}
-        >
+        <button type="button" aria-label={`Période : ${PERIOD_LABELS[value]}`} className={CONTROL}>
           <CalendarRange className={cn(CONTROL_ICON, 'text-muted-foreground')} />
           <span className="text-muted-foreground">Période ·</span>
           {PERIOD_SHORT[value]}

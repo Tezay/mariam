@@ -1,5 +1,6 @@
 import { TagIcon } from '@/components/TagIcon';
 import type { EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
+import { tagColor } from '@/lib/tag-colors';
 
 export function AdminTagsBubble({ item }: { item: EditorItem }) {
   const tags = item.dish.tags ?? [];
@@ -14,10 +15,9 @@ export function AdminTagsBubble({ item }: { item: EditorItem }) {
         <span
           key={tag.id}
           title={tag.label}
-          className="flex h-4 w-4 items-center justify-center rounded-full"
-          style={{ backgroundColor: tag.color + '22' }}
+          className={`flex h-4 w-4 items-center justify-center rounded-full ${tagColor(tag.color).disc}`}
         >
-          <TagIcon name={tag.icon} className="h-2.5 w-2.5" style={{ color: tag.color }} />
+          <TagIcon name={tag.icon} className={`h-2.5 w-2.5 ${tagColor(tag.color).icon}`} />
         </span>
       ))}
 

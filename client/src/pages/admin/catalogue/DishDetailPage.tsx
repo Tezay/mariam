@@ -3,5 +3,5 @@ import { DishDetailView } from '@/features/catalog/DishDetailView';
 
 export function DishDetailPage() {
   const { id } = useParams<{ id: string }>();
-  return <DishDetailView dishId={Number(id)} />;
+  return <DishDetailView key={id} dishId={Number(id)} />;
 }

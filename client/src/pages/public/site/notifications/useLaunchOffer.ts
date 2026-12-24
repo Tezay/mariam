@@ -20,7 +20,6 @@ export function useLaunchOffer(site: SiteRef, open: () => void) {
       installed: isPwaInstalled(),
       supported: isPushSupported(),
       permission: currentPermission(),
-      subscribed: false,
       offered: readOffered(),
     });
     if (!ready) return;

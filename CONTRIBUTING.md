@@ -12,6 +12,7 @@
 ```bash
 git clone https://github.com/Tezay/mariam
 cd mariam
+mkdir -p certs && mkcert -install && mkcert -key-file certs/dev-key.pem -cert-file certs/dev.pem localhost
 docker compose up -d --build
 make db-upgrade   # the development server does not migrate on start
 make db-demo      # optional: a demo site, its admin and a week of menus

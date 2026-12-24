@@ -1,10 +1,9 @@
 import { Link } from 'react-router';
 import { Bell, ChevronRight, Gauge, MapPin, Search } from 'lucide-react';
 import type { Closure } from '@/lib/api/closures';
-import type { PublicOrg } from '@/lib/api/sites';
+import type { PublicOrg, Site } from '@/lib/api/sites';
 import { cn } from '@/lib/utils';
 import { FavoriteButton } from '../favorites/FavoriteButton';
-import type { RestaurantPublic } from '../menu-types';
 import { addressLines } from './address';
 import { siteStatus, TONE_CLASSES, type SiteStatus } from './site-status';
 import { DisplayButton } from '../display/DisplayButton';
@@ -38,10 +37,11 @@ export function NotificationsButton({
 
 interface SiteHeaderProps {
   organization: PublicOrg;
-  site: RestaurantPublic;
+  site: Site;
   closure: Closure | null;
   now: Date;
   capacityReached: boolean;
+  menuToday: boolean;
   onOpenNotifications: () => void;
   onOpenSearch: () => void;
 }
@@ -52,13 +52,14 @@ export function SiteHeader({
   closure,
   now,
   capacityReached,
+  menuToday,
   onOpenNotifications,
   onOpenSearch,
 }: SiteHeaderProps) {
   const favorite = (
     <FavoriteButton siteKey={`${organization.slug}/${site.slug}`} name={site.name} />
   );
-  const status = siteStatus(site, closure, now, capacityReached);
+  const status = siteStatus(site, closure, now, capacityReached, menuToday);
   const address = addressLines(site);
   const orgName = (
     <Link to={`/${organization.slug}`} className="hover:text-site-text">

@@ -2,7 +2,7 @@ import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { api, publicAxios } from '@/lib/api/client';
 import { onSessionEnd, onWrite } from '@/lib/api/session';
-import { stubCookies, stubLocalStorage } from '../session-fixtures';
+import { stubCookies } from '../session-fixtures';
 
 const SESSION = '__Host-csrf=session-csrf';
 
@@ -26,7 +26,7 @@ let ended: Mock<() => void>;
 let stop: () => void;
 
 beforeEach(() => {
-  stubLocalStorage();
+  localStorage.clear();
   ended = vi.fn<() => void>();
   stop = onSessionEnd(ended);
 });

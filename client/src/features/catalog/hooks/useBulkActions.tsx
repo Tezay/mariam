@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TagIcon } from '@/components/TagIcon';
 import type { SiteRef } from '@/lib/api/client';
 import { dishesApi, type DishBatchDeleteResult } from '@/lib/api/dishes';
 import { type CertificationItem, type DietaryTag } from '@/lib/api/taxonomy';
@@ -27,7 +26,11 @@ import {
 import { downloadBlob } from '@/lib/download';
 import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { plural } from '@/features/analytics/format';
 import { categoryPath, leafCategories, pathLabel } from '../categories';
+import { CertificationPicker, TagPicker } from '../ui/LabelPicker';
+
+const countDishes = (count: number) => `${count} ${plural(count, 'plat')}`;
 
 /**
  * The four actions a dish selection offers, with their dialogs; none without a site.
@@ -74,7 +77,9 @@ export function useBulkActions({
       if (result.kept.length > 0) {
         setKept(result.kept);
       } else {
-        notify.success(`${result.deleted.length} plats supprimés`);
+        notify.success(
+          `${countDishes(result.deleted.length)} ${plural(result.deleted.length, 'supprimé')}`
+        );
         onDone();
       }
     },
@@ -89,9 +94,9 @@ export function useBulkActions({
       setMoving(false);
       setTarget('');
       notify.success(
-        `${updated.length} plats déplacés`,
+        `${countDishes(updated.length)} ${plural(updated.length, 'déplacé')}`,
         kept.length > 0
-          ? `${kept.length} conservés : un plat de même nom occupe déjà la catégorie`
+          ? `${kept.length} ${plural(kept.length, 'conservé')} : un plat de même nom occupe déjà la catégorie`
           : undefined
       );
       onDone();
@@ -113,7 +118,7 @@ export function useBulkActions({
       setLabelling(false);
       setTagIds([]);
       setCertIds([]);
-      notify.success(`${updated.length} plats mis à jour`);
+      notify.success(`${countDishes(updated.length)} mis à jour`);
       onDone();
     },
     onError: () => notify.error('La mise à jour des labels a échoué'),
@@ -129,17 +134,12 @@ export function useBulkActions({
     }
   };
 
-  const toggle = (list: string[], id: string) =>
-    list.includes(id) ? list.filter((value) => value !== id) : [...list, id];
-
   const dialogs = (
     <>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Supprimer {ids.length} plat{ids.length > 1 ? 's' : ''} ?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Supprimer {countDishes(ids.length)} ?</AlertDialogTitle>
             <AlertDialogDescription>
               Les plats déjà servis dans un menu sont conservés. Cette action est définitive.
             </AlertDialogDescription>
@@ -206,7 +206,10 @@ export function useBulkActions({
           <DialogHeader>
             <DialogTitle>Changer de catégorie</DialogTitle>
             <DialogDescription>
-              Les {ids.length} plats sélectionnés rejoindront la catégorie choisie.
+              {ids.length > 1
+                ? `Les ${ids.length} plats sélectionnés rejoindront`
+                : 'Le plat sélectionné rejoindra'}{' '}
+              la catégorie choisie.
             </DialogDescription>
           </DialogHeader>
           <select
@@ -238,7 +241,9 @@ export function useBulkActions({
           <DialogHeader>
             <DialogTitle>Labels et certifications</DialogTitle>
             <DialogDescription>
-              Appliquer une modification aux {ids.length} plats sélectionnés.
+              {ids.length > 1
+                ? `Appliquer une modification aux ${ids.length} plats sélectionnés.`
+                : 'Appliquer une modification au plat sélectionné.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -259,42 +264,8 @@ export function useBulkActions({
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {allTags.map((tag) => (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() => setTagIds(toggle(tagIds, tag.id))}
-                aria-pressed={tagIds.includes(tag.id)}
-                className={cn(
-                  'flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition-colors',
-                  tagIds.includes(tag.id)
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-muted text-muted-foreground hover:border-primary/40'
-                )}
-              >
-                {tag.icon && <TagIcon name={tag.icon} className="h-3.5 w-3.5 shrink-0" />}
-                {tag.label}
-              </button>
-            ))}
-            {allCerts.map((cert) => (
-              <button
-                key={cert.id}
-                type="button"
-                onClick={() => setCertIds(toggle(certIds, cert.id))}
-                aria-pressed={certIds.includes(cert.id)}
-                className={cn(
-                  'flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition-colors',
-                  certIds.includes(cert.id)
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-muted text-muted-foreground hover:border-primary/40'
-                )}
-              >
-                <img src={cert.logo_url} alt="" className="h-3.5 w-3.5 shrink-0 object-contain" />
-                {cert.name}
-              </button>
-            ))}
-          </div>
+          <TagPicker items={allTags} selected={tagIds} onChange={setTagIds} />
+          <CertificationPicker items={allCerts} selected={certIds} onChange={setCertIds} />
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setLabelling(false)}>

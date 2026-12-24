@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Heart } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
@@ -11,24 +11,30 @@ import {
 import { TagIcon } from '@/components/TagIcon';
 import type { Closure } from '@/lib/api/closures';
 import type { News } from '@/lib/api/news';
-import { sitesApi, type FavouriteDish, type LiveStatus, type PublicOrg } from '@/lib/api/sites';
+import {
+  sitesApi,
+  type FavouriteDish,
+  type LiveStatus,
+  type PublicOrg,
+  type Site,
+} from '@/lib/api/sites';
 import { capacityState, capacityText, type CapacityState } from '@/lib/capacity-state';
 import { getCategoryColor } from '@/lib/category-colors';
-import { formatParisTime, parisToday } from '@/lib/date-utils';
+import { formatParisTime, longDate, parisToday } from '@/lib/date-utils';
 import { getServiceStatus } from '@/lib/service-utils';
 import { trackPageView } from '@/lib/telemetry';
 import { screenId } from './screen-id';
 import { useNow } from '@/lib/use-now';
-import { cn } from '@/lib/utils';
+import { capitalized, cn } from '@/lib/utils';
 import { newsLabel } from '../menu/news-label';
-import type { PublicMenuData, RestaurantPublic } from '../menu-types';
-import { isServed } from '../site/days';
+import type { SitePage } from '../menu-types';
+import { publicMenuData } from '../public-menu-data';
+import { isServed, nextServiceDay } from '../site/days';
 import { siteStatus, type SiteStatus } from '../site/site-status';
 import { useLiveStatus } from '../site/use-live-status';
 import { usePublicMenu } from '../use-public-menu';
 import {
   menuDensity,
-  reopeningDay,
   screenQrUrl,
   tvCategories,
   tvMain,
@@ -50,16 +56,6 @@ const TONES: Record<SiteStatus['tone'], string> = {
   danger: 'border-site-danger-line bg-site-danger-soft text-site-danger',
 };
 
-function dayOf(date: string, weekday = true): string {
-  const label = new Date(`${date}T12:00:00Z`).toLocaleDateString('fr-FR', {
-    timeZone: 'UTC',
-    weekday: weekday ? 'long' : undefined,
-    day: 'numeric',
-    month: 'long',
-  });
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
 function Kicker({ children }: { children: string }) {
   return (
     <span
@@ -79,7 +75,7 @@ function TvHeader({
   updatedAt,
 }: {
   organization: PublicOrg;
-  site: RestaurantPublic;
+  site: Site;
   status: SiteStatus | null;
   now: Date;
   updatedAt: number;
@@ -132,7 +128,7 @@ function TvHeader({
           {formatParisTime(now)}
         </span>
         <span className="font-medium text-site-subtle" style={{ fontSize: u(22), marginTop: u(6) }}>
-          {dayOf(parisToday(now))}
+          {capitalized(longDate(parisToday(now)))}
         </span>
         {stale && (
           <span
@@ -312,8 +308,7 @@ function TvNext({ children }: { children: string }) {
   );
 }
 
-function TvClosure({ closure, serviceDays }: { closure: Closure; serviceDays: number[] }) {
-  const reopening = reopeningDay(closure.end_date, serviceDays);
+function TvClosure({ closure, reopening }: { closure: Closure; reopening: string | null }) {
   return (
     <TvNotice
       illustration={<ClosuresIllustration className={NOTICE_ILLUSTRATION} />}
@@ -324,19 +319,18 @@ function TvClosure({ closure, serviceDays }: { closure: Closure; serviceDays: nu
           {closure.reason}
         </p>
       )}
-      {reopening && <TvNext>{`Réouverture ${dayOf(reopening).toLowerCase()}`}</TvNext>}
+      {reopening && <TvNext>{`Réouverture ${longDate(reopening)}`}</TvNext>}
     </TvNotice>
   );
 }
 
-function TvNoService({ today, serviceDays }: { today: string; serviceDays: number[] }) {
-  const next = reopeningDay(today, serviceDays);
+function TvNoService({ next }: { next: string | null }) {
   return (
     <TvNotice
       illustration={<NoServiceIllustration className={NOTICE_ILLUSTRATION} />}
       title="Pas de service aujourd'hui"
     >
-      {next && <TvNext>{`Prochain service ${dayOf(next).toLowerCase()}`}</TvNext>}
+      {next && <TvNext>{`Prochain service ${longDate(next)}`}</TvNext>}
     </TvNotice>
   );
 }
@@ -548,7 +542,7 @@ export function TvScreen({
 }: {
   organization: PublicOrg;
   siteSlug: string;
-  initial: PublicMenuData;
+  initial: SitePage;
   initialLive: LiveStatus | null;
   serverNow: number;
   pageUrl: string;
@@ -560,11 +554,11 @@ export function TvScreen({
   }, [organization.slug, siteSlug]);
 
   const now = useNow(serverNow, 15_000);
-  const query = usePublicMenu(organization.slug, siteSlug, {
-    initial: { data: initial, fetchedAt: serverNow },
-  });
-  const menu = query.data ?? initial;
-  const site = menu.restaurant;
+  const today = parisToday(now);
+  const query = usePublicMenu(organization.slug, siteSlug, { data: initial, fetchedAt: serverNow });
+  const page = query.data ?? initial;
+  const { site } = page;
+  const menu = useMemo(() => publicMenuData(page, today), [page, today]);
   const closure = menu.activeClosure;
   const inService = !closure && getServiceStatus(site.service_hours, site.service_days, now).isOpen;
   const live = useLiveStatus(organization.slug, siteSlug, {
@@ -574,9 +568,13 @@ export function TvScreen({
   });
   const reached = live ? live.capacity_reached : null;
 
-  const today = parisToday(now);
-  const categories = menu.today?.menu ? tvCategories(menu.today.menu) : [];
+  // Kept while nothing changes: a new list makes the menu fit its area again.
+  const categories = useMemo(
+    () => (menu.today.menu ? tvCategories(menu.today.menu) : []),
+    [menu.today.menu]
+  );
   const main = tvMain(!!closure, isServed(today, site.service_days), categories.length > 0);
+  const nextOpen = nextServiceDay(closure?.end_date ?? today, site.service_days, page.closures);
   const favourites = useQuery({
     queryKey: ['tv-favourites', organization.slug, siteSlug],
     queryFn: () => sitesApi.listFavourites({ org: organization.slug, site: siteSlug }),
@@ -587,7 +585,7 @@ export function TvScreen({
   const todayItem = closure ? null : menu.todayEvent;
   const next = menu.upcomingEvents[0] ?? null;
   const tomorrow =
-    !closure && menu.tomorrow?.menu
+    !closure && menu.tomorrow.menu
       ? tvCategories(menu.tomorrow.menu)
           .filter((category) => category.highlighted)
           .flatMap((category) => category.dishes.filter((entry) => !entry.substitute))
@@ -615,21 +613,21 @@ export function TvScreen({
       <TvHeader
         organization={organization}
         site={site}
-        status={siteStatus(site, closure, now, reached === true)}
+        status={siteStatus(site, closure, now, reached === true, categories.length > 0)}
         now={now}
         updatedAt={query.dataUpdatedAt || serverNow}
       />
       <div className="tv-body" style={bodyStyle}>
         {closure ? (
-          <TvClosure closure={closure} serviceDays={site.service_days} />
+          <TvClosure closure={closure} reopening={nextOpen} />
         ) : main === 'no-service' ? (
-          <TvNoService today={today} serviceDays={site.service_days} />
+          <TvNoService next={nextOpen} />
         ) : main === 'pending' ? (
           <TvMenuPending favourites={favourites.data ?? []} />
         ) : (
           <TvMenu
             categories={categories}
-            note={menu.today?.menu?.chef_note}
+            note={menu.today.menu?.chef_note}
             portrait={rotation !== 0}
           />
         )}

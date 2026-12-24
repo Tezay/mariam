@@ -56,6 +56,7 @@ beforeAll(() => {
 let queryClient: QueryClient;
 
 beforeEach(() => {
+  updateUiPreferences.mockClear();
   Object.assign(stored, {
     tour_done: false,
     tour_catalog_done: false,

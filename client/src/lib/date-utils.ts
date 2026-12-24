@@ -96,6 +96,12 @@ export function longDate(day: string, { weekday = true, year = false } = {}): st
   return parts.map((p) => (p.type === 'day' && p.value === '1' ? '1er' : p.value)).join('');
 }
 
+/** "le mardi 13 octobre", or "du mardi 13 octobre au jeudi 15 octobre". */
+export function longRange(start: string, end: string, options?: { weekday?: boolean }): string {
+  if (start === end) return `le ${longDate(start, options)}`;
+  return `du ${longDate(start, options)} au ${longDate(end, options)}`;
+}
+
 /** The Paris day, and hour if asked for, of an instant. */
 export function formatParisDate(
   value: string | Date,

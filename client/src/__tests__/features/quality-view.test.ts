@@ -8,7 +8,7 @@ describe('qualityView', () => {
   it('leaves out the menu lines at zero or unknown', () => {
     const view = qualityView({ declaration: null, menus: MENUS, labels: [] }, null);
 
-    expect(view?.menuLines.map((line) => line.label)).toEqual([
+    expect(view?.menus?.lines.map((line) => line.label)).toEqual([
       'Plats portant un label',
       'Produits locaux',
       'Produits de saison',

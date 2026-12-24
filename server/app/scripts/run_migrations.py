@@ -10,25 +10,31 @@ from sqlalchemy import create_engine, text
 
 from app import create_app
 
+LOCK_ID = 93458231
+LOCK_TIMEOUT_SECONDS = 60
+LOCK_RETRY_SECONDS = 2
 
-def acquire_lock(conn, lock_id: int, timeout: int, interval: int) -> None:
+
+def acquire_lock(conn) -> None:
     start = time.time()
     while True:
         acquired = conn.execute(
             text("SELECT pg_try_advisory_lock(:id)"),
-            {"id": lock_id},
+            {"id": LOCK_ID},
         ).scalar()
         if acquired:
             print("Migration lock acquired")
             return
-        if time.time() - start > timeout:
-            print(f"Could not acquire migration lock after {timeout}s", file=sys.stderr)
+        if time.time() - start > LOCK_TIMEOUT_SECONDS:
+            print(
+                f"Could not acquire migration lock after {LOCK_TIMEOUT_SECONDS}s", file=sys.stderr
+            )
             sys.exit(1)
-        time.sleep(interval)
+        time.sleep(LOCK_RETRY_SECONDS)
 
 
-def release_lock(conn, lock_id: int) -> None:
-    conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": lock_id})
+def release_lock(conn) -> None:
+    conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": LOCK_ID})
     print("Migration lock released")
 
 
@@ -88,22 +94,18 @@ def main() -> None:
         print("DATABASE_URL is not set", file=sys.stderr)
         sys.exit(1)
 
-    lock_id = int(os.environ.get("MARIAM_MIGRATION_LOCK_ID", "93458231"))
-    timeout = int(os.environ.get("MARIAM_MIGRATION_LOCK_TIMEOUT", "60"))
-    interval = int(os.environ.get("MARIAM_MIGRATION_LOCK_RETRY", "2"))
-
     engine = create_engine(db_url, pool_pre_ping=True)
 
     with engine.connect() as conn:
         conn = conn.execution_options(isolation_level="AUTOCOMMIT")
-        acquire_lock(conn, lock_id, timeout, interval)
+        acquire_lock(conn)
 
         try:
             app = create_app()
             with app.app_context():
                 migrate(conn)
         finally:
-            release_lock(conn, lock_id)
+            release_lock(conn)
 
 
 if __name__ == "__main__":

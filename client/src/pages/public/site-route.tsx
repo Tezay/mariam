@@ -80,11 +80,11 @@ export const meta: Route.MetaFunction = ({ loaderData, matches, location }) => {
   const { page, url, now } = loaderData;
   const today = parisToday(new Date(now));
   const date = new URLSearchParams(location.search).get('date') ?? today;
-  const menu = publicMenuData(page, new Date(now), date);
-  const site = menu.restaurant;
+  const { site } = page;
+  const { day } = publicMenuData(page, today, date);
   const tags = pageMeta({
     title: `${site.name} – ${org} : menu du jour, horaires et accès`,
-    description: site.tagline ?? menuDescription(site.name, org, menu.day),
+    description: site.tagline ?? menuDescription(site.name, org, day),
     url,
     siteName: siteName(org),
     image: site.cover_url ?? site.logo_url,
@@ -97,7 +97,7 @@ export const meta: Route.MetaFunction = ({ loaderData, matches, location }) => {
       site,
       url,
       organization: { name: org, url: `${tenant.origin}/${tenant.organization.slug}` },
-      day: menu.day,
+      day,
     }),
   });
   return tags;

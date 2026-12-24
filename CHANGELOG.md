@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The dish search shows each site's menus as far ahead as its own page does**, no longer thirty days everywhere.
 - **The activity log records the chef's note and replacement dishes** of a published menu, and a site's export holds them.
 - **A release rolled back starts on the newer database**, whose schema it can read, instead of refusing to start.
+- **The deployment example leaves its secrets empty**, so a forgotten one stops the start, and the database pool follows `GUNICORN_THREADS`.
 
 ### Removed
 
@@ -59,6 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Holidays turned into closures** cover the school year chosen, and a creation cut short can resume without doubles.
 - **The activity log names every action**, and its search finds them by that name.
 - **The dashboard works with a keyboard**: table rows, file drops and address suggestions, and a closed dialog gives the focus back.
+- **The public page and the TV screen move to the new day at midnight**, show no menu on a closed day, and no longer say closed on a day opened exceptionally.
+- **A public page stays up when its news or suggestions cannot be read**, and a failed search says so.
+- **`robots.txt` no longer hides an organization whose address starts with "org".**
+- **A dish being edited keeps its unsaved fields** when its photo changes.
 
 ## [0.24.0] - 2026-12-21
 

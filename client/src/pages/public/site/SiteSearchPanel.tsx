@@ -157,6 +157,10 @@ export function SiteSearchPanel({ open, onOpenChange, org }: SiteSearchPanelProp
             <div className="flex justify-center py-8">
               <Spinner className="h-6 w-6 text-site-brand" />
             </div>
+          ) : search.failed && search.sites.length === 0 && servings.items.length === 0 ? (
+            <p role="status" className="py-8 text-center font-bold">
+              La recherche est indisponible pour le moment. Réessayez dans un instant.
+            </p>
           ) : nothing ? (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <p className="font-bold">

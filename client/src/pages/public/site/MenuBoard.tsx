@@ -10,14 +10,11 @@ import { TodayEvent } from '../menu/NewsSection';
 import { ItemDetailSheet } from '../menu/ItemDetailSheet';
 import { VoteCard } from '../menu/VoteCard';
 import type { News } from '@/lib/api/news';
-import type { MenuData, MenuItemData, RestaurantPublic } from '../menu-types';
+import type { Site } from '@/lib/api/sites';
+import { longDate, longRange } from '@/lib/date-utils';
+import type { MenuDay, MenuItemData } from '../menu-types';
 import { DayNav } from './DayNav';
-import { dayHref, dayLabel, isServed, longDay, type DayStrip } from './days';
-
-function closureRange(closure: Closure): string {
-  if (closure.start_date === closure.end_date) return `le ${longDay(closure.start_date)}`;
-  return `du ${longDay(closure.start_date)} au ${longDay(closure.end_date)}`;
-}
+import { dayHref, dayLabel, isServed, type DayStrip } from './days';
 
 function DayMessage({
   date,
@@ -29,7 +26,7 @@ function DayMessage({
 }: {
   date: string;
   today: string;
-  site: RestaurantPublic;
+  site: Site;
   closure: Closure | null;
   nextOpen: string | null;
   onNotify: () => void;
@@ -41,7 +38,9 @@ function DayMessage({
         <p className="text-lg font-bold text-site-danger">
           {closure.reason ?? 'Fermeture exceptionnelle'}
         </p>
-        <p className="text-sm text-site-subtle">Le restaurant est fermé {closureRange(closure)}.</p>
+        <p className="text-sm text-site-subtle">
+          Le restaurant est fermé {longRange(closure.start_date, closure.end_date)}.
+        </p>
         {closure.description && (
           <p className="w-full whitespace-pre-line border-t border-site-danger-line pt-4 text-left text-sm">
             {closure.description}
@@ -99,8 +98,8 @@ function DayMessage({
 
 interface MenuBoardProps {
   org: string;
-  site: RestaurantPublic;
-  day: MenuData;
+  site: Site;
+  day: MenuDay;
   today: string;
   strip: DayStrip;
   pending: boolean;
@@ -136,7 +135,7 @@ export function MenuBoard({
           id="menu-title"
           className="sr-only lg:not-sr-only lg:text-2xl lg:font-bold lg:tracking-tight"
         >
-          Menu du {longDay(day.date)}
+          Menu du {longDate(day.date)}
         </h2>
         <DayNav strip={strip} today={today} selected={day.date} />
       </div>
@@ -178,6 +177,8 @@ export function MenuBoard({
 
       {isToday && menu && (
         <VoteCard
+          key={today}
+          today={today}
           org={org}
           siteSlug={site.slug}
           iconPreset={site.vote_icon_preset}

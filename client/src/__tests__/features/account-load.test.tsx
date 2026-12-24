@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { userApi, type Account } from '@/lib/api/user';
-import { stubCookies, stubLocalStorage } from '../session-fixtures';
+import { stubCookies } from '../session-fixtures';
 
 const account = { email: 'eliot@example.org' } as Account;
 
@@ -31,7 +31,7 @@ async function load() {
 
 describe('reading the account of a session', () => {
   beforeEach(() => {
-    stubLocalStorage();
+    localStorage.clear();
     stubCookies('__Host-csrf=value');
   });
   afterEach(() => {

@@ -30,7 +30,7 @@ exec gunicorn \
   --worker-class gthread \
   --workers "${GUNICORN_WORKERS:-3}" \
   --threads "${GUNICORN_THREADS:-4}" \
-  --timeout "${GUNICORN_TIMEOUT:-60}" \
+  --timeout 60 \
   --graceful-timeout 30 \
   --max-requests 1000 \
   --max-requests-jitter 100 \

@@ -14,7 +14,6 @@ export type RatingValue = 1 | 2 | 3;
 export interface RatingLevel {
   value: RatingValue;
   label: string;
-  /** Chart colour; the widget stays on the brand palette. */
   color: string;
 }
 
@@ -75,8 +74,4 @@ export const DEFAULT_PRESET_ID = RATING_PRESETS[0].id;
 
 export function ratingPreset(id: string | undefined): RatingPreset {
   return RATING_PRESETS.find((preset) => preset.id === id) ?? RATING_PRESETS[0];
-}
-
-export function ratingLevel(value: number | null | undefined): RatingLevel | undefined {
-  return RATING_LEVELS.find((level) => level.value === value);
 }

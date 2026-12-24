@@ -51,7 +51,7 @@ export function ChefNote({ note }: ChefNoteProps) {
   return (
     <div
       ref={scrollRef}
-      className="flex shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-site-note-line bg-site-note px-4 py-2.5 text-site-note-text lg:rounded-[14px] lg:border lg:py-3 [&::-webkit-scrollbar]:hidden"
+      className="flex shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-site-note-line bg-site-note px-4 py-2.5 text-site-note-text motion-reduce:whitespace-normal lg:rounded-[14px] lg:border lg:py-3 [&::-webkit-scrollbar]:hidden"
     >
       <ChefHat aria-hidden className="h-4 w-4 shrink-0" />
       <p className="text-sm italic">Note du chef : « {note} »</p>

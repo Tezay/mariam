@@ -2,13 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useIdentityConfirmed } from '@/hooks/useStepUp';
 import { setConfirmation } from '@/lib/api/session';
-import { stubLocalStorage } from '../session-fixtures';
 
 const NOW = Date.parse('2026-10-06T10:00:00Z');
 const MINUTE = 60 * 1000;
 
 beforeEach(() => {
-  stubLocalStorage();
+  localStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
 });

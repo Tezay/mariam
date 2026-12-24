@@ -3,6 +3,7 @@ import type { CategoryColor } from '@/lib/category-colors';
 import { cn } from '@/lib/utils';
 import { ItemCard } from './ItemCard';
 import { SECTION_LABEL, SECTION_RULE, sectionColors } from './section-colors';
+import { substitutionCards } from './substitution-cards';
 
 interface StandardCategoryProps {
   category: DisplayCategory;
@@ -39,14 +40,7 @@ export function StandardCategory({
 
   const orderedItems = reorderForGrid(items);
 
-  const oosPresent = items.some((i) => i.is_out_of_stock);
-  const subCards: MenuItemData[] = oosPresent
-    ? (substitutions?.[category.id] ?? []).map((s) => ({
-        dish: s.dish,
-        category_id: category.id,
-        is_out_of_stock: false,
-      }))
-    : [];
+  const subCards = substitutionCards(category, substitutions);
 
   const total = orderedItems.length + subCards.length;
   const isOdd = total % 2 === 1;

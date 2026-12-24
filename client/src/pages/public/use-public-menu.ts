@@ -1,45 +1,44 @@
-/**
- * Refreshed every five minutes, for the screens nobody reloads; the data stays on
- * screen through a failed refresh.
- */
 import { useQuery } from '@tanstack/react-query';
 import { menusApi } from '@/lib/api/menus';
 import { closuresApi } from '@/lib/api/closures';
 import { newsApi } from '@/lib/api/news';
 import { sitesApi } from '@/lib/api/sites';
-import { addDays, nowInstant, parisToday } from '@/lib/date-utils';
-import { publicMenuData } from './public-menu-data';
-import type { PublicMenuData } from './menu-types';
+import { addDays, parisToday } from '@/lib/date-utils';
+import type { SitePage } from './menu-types';
+
+const REFRESH_MS = 5 * 60 * 1000;
 
 export const PUBLIC_REFRESH = {
-  refetchInterval: 5 * 60 * 1000,
-  refetchIntervalInBackground: true,
-  staleTime: 5 * 60 * 1000,
-  // ~20s of resilience before surfacing an error on the initial load.
+  refetchInterval: REFRESH_MS,
+  refetchOnWindowFocus: true,
+  staleTime: REFRESH_MS,
+  // A day just chosen waits behind a spinner: keep trying.
   retry: 10,
   retryDelay: 2000,
 };
 
+/** What the TV display shows; it stays on screen through a failed refresh. */
 export function usePublicMenu(
   org: string,
   site: string,
-  { initial }: { initial?: { data: PublicMenuData; fetchedAt: number } } = {}
+  initial: { data: SitePage; fetchedAt: number }
 ) {
-  return useQuery<PublicMenuData>({
+  return useQuery<SitePage>({
     queryKey: ['public-menu', org, site],
     queryFn: async () => {
-      const now = nowInstant();
-      const today = parisToday(now);
+      const today = parisToday();
       const [details, menus, news, closures] = await Promise.all([
         sitesApi.get(org, site),
         menusApi.listPublished({ org, site }, today, addDays(today, 1)),
         newsApi.listUpcoming({ org, site }, 'tv', today),
         closuresApi.listPublished({ org, site }),
       ]);
-      return publicMenuData({ site: details, menus, news, closures }, now);
+      return { site: details, menus, news, closures };
     },
-    initialData: initial?.data,
-    initialDataUpdatedAt: initial?.fetchedAt,
+    initialData: initial.data,
+    initialDataUpdatedAt: initial.fetchedAt,
     ...PUBLIC_REFRESH,
+    // A screen nobody touches may report its page as hidden.
+    refetchIntervalInBackground: true,
   });
 }

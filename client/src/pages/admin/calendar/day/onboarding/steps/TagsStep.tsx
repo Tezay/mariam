@@ -1,6 +1,7 @@
 import { ChevronRight, Loader2 } from 'lucide-react';
 import { TagIcon } from '@/components/TagIcon';
 import { Button } from '@/components/ui/button';
+import { tagColor } from '@/lib/tag-colors';
 import { cn } from '@/lib/utils';
 import type { UseOnboardingStateReturn } from '../useOnboardingState';
 
@@ -42,24 +43,15 @@ export function TagsStep({ state }: { state: UseOnboardingStateReturn }) {
                         key={tag.id}
                         type="button"
                         onClick={() => state.togglePendingTag(tag)}
-                        className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-all active:scale-[0.97]"
-                        style={{
-                          backgroundColor: tag.color + (selected ? '33' : '11'),
-                          color: tag.color,
-                          borderColor: tag.color + (selected ? 'AA' : '44'),
-                          ...(selected
-                            ? {
-                                outline: `2px solid ${tag.color}`,
-                                outlineOffset: '1px',
-                              }
-                            : {}),
-                        }}
+                        aria-pressed={selected}
+                        className={cn(
+                          'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-all active:scale-[0.97]',
+                          selected
+                            ? `${tagColor(tag.color).chip} outline outline-2 outline-offset-1 outline-current`
+                            : 'border-border bg-muted/50 text-muted-foreground'
+                        )}
                       >
-                        <TagIcon
-                          name={tag.icon}
-                          className="h-3.5 w-3.5"
-                          style={{ color: tag.color }}
-                        />
+                        <TagIcon name={tag.icon} className="h-3.5 w-3.5" />
                         {tag.label}
                       </button>
                     );
@@ -81,6 +73,7 @@ export function TagsStep({ state }: { state: UseOnboardingStateReturn }) {
                         key={cert.id}
                         type="button"
                         onClick={() => state.togglePendingCert(cert)}
+                        aria-pressed={selected}
                         className={cn(
                           'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-all active:scale-[0.97]',
                           selected

@@ -23,6 +23,8 @@ venv/
 *.zip
 
 # Tests & Coverage
+tests/
+conftest.py
 .pytest_cache/
 .coverage
 htmlcov/

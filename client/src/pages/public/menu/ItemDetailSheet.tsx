@@ -3,26 +3,14 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/u
 import type { MenuItemData } from '../menu-types';
 import type { DietaryTag, CertificationItem } from '@/lib/api/taxonomy';
 import { TagIcon } from '@/components/TagIcon';
+import { tagColor } from '@/lib/tag-colors';
 
-const TAG_COLOR_CLASSES: Record<string, string> = {
-  green:
-    'bg-green-100 text-green-700 border-green-200 dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30',
-  teal: 'bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30',
-  orange:
-    'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30',
-  blue: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30',
-  indigo:
-    'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
-  amber:
-    'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
-  cyan: 'bg-cyan-100 text-cyan-700 border-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/30',
-};
-
+/** Keyed by the categories of server/app/data/taxonomy.py. */
 const TAG_CATEGORY_NAMES: Record<string, string> = {
-  regime: 'Régime alimentaire',
-  allergenes: 'Allergènes',
-  preparation: 'Mode de préparation',
-  gout: 'Goût',
+  regime_composition: 'Régime alimentaire',
+  exclusions: 'Allergènes et exclusions',
+  preparation: 'Préparation',
+  taste_profile: 'Goût',
 };
 
 const JURISDICTION_LABELS: Record<string, string> = {
@@ -39,7 +27,7 @@ const SCHEME_LABELS: Record<string, string> = {
 function TagChip({ tag }: { tag: DietaryTag }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${TAG_COLOR_CLASSES[tag.color] || 'border-site-line bg-site-raised text-site-text'}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${tagColor(tag.color).chip}`}
     >
       <TagIcon name={tag.icon} className="h-3 w-3 shrink-0" />
       {tag.label}

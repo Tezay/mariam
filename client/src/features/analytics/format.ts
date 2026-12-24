@@ -9,11 +9,11 @@ export function formatNumber(value: number | null | undefined): string {
   return numberFormatter.format(value);
 }
 
-export function formatPercent(value: number | null | undefined, fractionDigits = 0): string {
+export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined) return PLACEHOLDER;
   return new Intl.NumberFormat('fr-FR', {
     style: 'percent',
-    maximumFractionDigits: fractionDigits,
+    maximumFractionDigits: 0,
   }).format(value);
 }
 

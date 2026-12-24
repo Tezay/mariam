@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/sheet';
 import { DisplaySettings } from '@/features/display/DisplaySettings';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { cn } from '@/lib/utils';
 
 const TITLE = 'Affichage';
 const DESCRIPTION = 'Thème, contraste et lecture. Ces réglages restent sur cet appareil.';
@@ -61,13 +60,7 @@ function DisplayPanel({
   );
 }
 
-export function DisplayButton({
-  variant,
-  className,
-}: {
-  variant: 'icon' | 'link';
-  className?: string;
-}) {
+export function DisplayButton({ variant }: { variant: 'icon' | 'link' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -75,12 +68,11 @@ export function DisplayButton({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={variant === 'icon' ? 'Affichage et accessibilité' : undefined}
-        className={cn(
+        className={
           variant === 'icon'
             ? 'flex h-11 w-11 items-center justify-center rounded-full text-site-subtle transition-colors hover:bg-site-raised hover:text-site-text'
-            : 'py-3 hover:text-site-text',
-          className
-        )}
+            : 'py-3 hover:text-site-text'
+        }
       >
         {variant === 'icon' ? <Type aria-hidden className="h-5 w-5" /> : TITLE}
       </button>

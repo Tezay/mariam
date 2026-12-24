@@ -2,7 +2,6 @@ import { RATING_LEVELS, ratingPreset } from '@/features/rating/scale';
 import { RatingIcons } from '@/features/rating/RatingIcons';
 import { formatNumber, formatPercent } from '../format';
 
-/** Horizontal breakdown of the three levels, rendered from the shared scale. */
 export function RatingDistribution({
   counts,
   presetId,

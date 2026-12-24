@@ -23,13 +23,11 @@ export function SortMenu({
   value,
   ascending,
   onSort,
-  className,
 }: {
   options: SortOption[];
   value: string;
   ascending: boolean;
   onSort: (value: string) => void;
-  className?: string;
 }) {
   const Arrow = ascending ? ArrowUpNarrowWide : ArrowDownNarrowWide;
   const current = options.find((option) => option.value === value) ?? options[0];
@@ -40,7 +38,7 @@ export function SortMenu({
         <button
           type="button"
           aria-label={`Trier par ${current.label.toLowerCase()}, ordre ${ascending ? 'croissant' : 'décroissant'}`}
-          className={cn(CONTROL, className)}
+          className={CONTROL}
         >
           <Arrow className={cn(CONTROL_ICON, 'text-muted-foreground')} />
           {current.label}

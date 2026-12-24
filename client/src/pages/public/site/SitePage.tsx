@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import type { Closure } from '@/lib/api/closures';
 import type { Quality } from '@/lib/api/quality';
 import type { LiveStatus, PublicOrg } from '@/lib/api/sites';
 import { addDays, parisToday } from '@/lib/date-utils';
@@ -16,7 +15,7 @@ import { PublicFooter } from '../PublicFooter';
 import type { SitePage as SitePageData } from '../menu-types';
 import { publicMenuData } from '../public-menu-data';
 import { AboutSection } from './AboutSection';
-import { dayStrip, menuRange, openDays } from './days';
+import { closureOn, dayStrip, menuRange, openDays } from './days';
 import { MenuBoard } from './MenuBoard';
 import { PracticalInfo } from './PracticalInfo';
 import { QualitySection } from './QualitySection';
@@ -56,7 +55,7 @@ export function SitePage({
   footerLinks,
 }: SitePageProps) {
   const now = useNow(serverNow);
-  const today = parisToday(new Date(serverNow));
+  const today = parisToday(now);
   const [params] = useSearchParams();
   const date = params.get('date') ?? today;
   const details = useSiteDetails(organization.slug, siteSlug, initial, serverNow);
@@ -71,8 +70,8 @@ export function SitePage({
     serverNow
   );
   const pending = !held || date < held.from || date > held.to;
-  const menu = publicMenuData({ ...details, menus: held?.items ?? [] }, now, date);
-  const site = menu.restaurant;
+  const { site, news, closures } = details;
+  const menu = publicMenuData({ news, closures, menus: held?.items ?? [] }, today, date);
   const inService =
     !menu.activeClosure && getServiceStatus(site.service_hours, site.service_days, now).isOpen;
   const live = useLiveStatus(organization.slug, siteSlug, {
@@ -102,9 +101,6 @@ export function SitePage({
     }
   }, [date, today, organization.slug, siteSlug]);
 
-  const closures = [menu.activeClosure, ...menu.upcomingClosures].filter(
-    (closure): closure is Closure => closure !== null
-  );
   const soonClosures = menu.upcomingClosures
     .filter((closure) => closure.start_date <= addDays(today, CLOSURES_AHEAD_DAYS))
     .slice(0, CLOSURES_SHOWN);
@@ -118,6 +114,7 @@ export function SitePage({
         closure={menu.activeClosure}
         now={now}
         capacityReached={reached === true}
+        menuToday={menu.today.menu !== null}
         onOpenNotifications={openNotifications}
         onOpenSearch={() => setSearchOpen(true)}
       />
@@ -131,16 +128,16 @@ export function SitePage({
             today={today}
             strip={strip}
             pending={pending}
-            closure={closures.find((c) => c.start_date <= date && date <= c.end_date) ?? null}
+            closure={closureOn(date, closures)}
             nextOpen={open.find((day) => day > date) ?? null}
             todayEvent={menu.todayEvent}
             onNotify={openNotifications}
           />
         </div>
 
-        {(menu.news.length > 0 || soonClosures.length > 0) && (
+        {(news.length > 0 || soonClosures.length > 0) && (
           <div className="flex flex-col gap-8 px-4 lg:col-start-1 lg:row-start-2 lg:px-0">
-            <NewsSection news={menu.news} today={today} />
+            <NewsSection news={news} today={today} />
             <ClosureSection closures={soonClosures} />
           </div>
         )}

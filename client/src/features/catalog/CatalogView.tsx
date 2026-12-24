@@ -49,7 +49,7 @@ export function CatalogView({ scope }: { scope: CatalogScope }) {
   const navigate = useNavigate();
   const base = site ? sitePath(site) : LANDING_PATH;
   const queryClient = useQueryClient();
-  const { filters, patch, activeCount, clear } = useCatalogFilters('usage');
+  const { filters, patch, activeCount, clear } = useCatalogFilters();
   const query = useDebounce(filters.q, 300);
 
   const [view, setView] = useState<'cards' | 'list'>(

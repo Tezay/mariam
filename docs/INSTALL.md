@@ -30,8 +30,8 @@ names it. Generate random values with `openssl rand -hex 32`.
 - `WEBAUTHN_ORIGIN` is the dashboard's address. `WEBAUTHN_RP_ID` is its host or a parent domain: a
   passkey is sealed to the value used when it was registered. Another installation under the same
   domain (demo, staging) takes its own host, so a device never mixes the passkeys of two databases.
-- `MFA_ENCRYPTION_KEY` encrypts the stored TOTP secrets; see [OPERATIONS.md](OPERATIONS.md) to
-  generate it, and keep a copy offline.
+- `MFA_ENCRYPTION_KEY` encrypts the stored TOTP secrets: `.env.example` gives the command that makes
+  one. Keep a copy offline.
 - `S3_PUBLIC_URL` is the public address of the media bucket: images are served from it directly.
 - `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` come from `npx web-push generate-vapid-keys`. Changing
   the pair later forces every user to subscribe again. `VAPID_CONTACT_EMAIL` goes with them.

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ImagePlus, Pencil, Scale, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ImagePlus, Pencil, Scale, Trash2 } from 'lucide-react';
 import { TagIcon } from '@/components/TagIcon';
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
@@ -25,7 +25,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/
 import type { ChartConfig } from '@/components/ui/chart';
 import { notify } from '@/lib/toast';
 import { getCategoryColor } from '@/lib/category-colors';
-import { getApiErrorMessage } from '@/lib/api/errors';
+import { getApiErrorMessage, getErrorType } from '@/lib/api/errors';
 import { formatDayLabel, formatNumber } from '@/features/analytics/format';
 import { ReviewPanel } from './ui/ReviewPanel';
 import { metricsOf } from './metrics';
@@ -84,9 +84,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
   const navigate = useNavigate();
   const sitePage = useSitePage();
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<DishDraft | null>(null);
-  const [baseline, setBaseline] = useState<DishDraft | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [duplicate, setDuplicate] = useState<DuplicateDish | null>(null);
   const [period, setPeriod] = useState<CatalogPeriod>('all');
@@ -103,13 +101,6 @@ export function DishDetailView({ dishId }: { dishId: number }) {
 
   const dish = dishQuery.data;
 
-  useEffect(() => {
-    if (!dish) return;
-    const next = draftOf(dish);
-    setDraft(next);
-    setBaseline(next);
-  }, [dish]);
-
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['dish', dishId] });
     queryClient.invalidateQueries({ queryKey: ['catalogue'] });
@@ -123,9 +114,9 @@ export function DishDetailView({ dishId }: { dishId: number }) {
         tag_ids: next.tagIds,
         certification_ids: next.certIds,
       }),
-    onSuccess: (updated) => {
-      setBaseline(draftOf(updated));
-      setEditing(false);
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['dish', dishId], saved);
+      setDraft(null);
       setDuplicate(null);
       invalidate();
       notify.success('Plat enregistré');
@@ -168,13 +159,19 @@ export function DishDetailView({ dishId }: { dishId: number }) {
     );
   }
 
-  if (!dish || !draft || !baseline) {
+  if (!dish) {
+    const missing = getErrorType(dishQuery.error) === 'notfound';
     return (
       <Page>
         <EmptyState
-          illustration={<NotFoundIllustration />}
-          title="Plat introuvable"
-          description="Il a peut-être été supprimé du catalogue."
+          illustration={missing ? <NotFoundIllustration /> : undefined}
+          icon={missing ? undefined : AlertTriangle}
+          title={missing ? 'Plat introuvable' : 'Plat indisponible'}
+          description={
+            missing
+              ? 'Il a peut-être été supprimé du catalogue.'
+              : "Le plat n'a pas pu être chargé. Réessayez dans un instant."
+          }
           action={
             <Button onClick={() => navigate(sitePage('/catalogue'))}>Retour au catalogue</Button>
           }
@@ -184,11 +181,11 @@ export function DishDetailView({ dishId }: { dishId: number }) {
   }
 
   const stats = statsQuery.data;
-  const changes = countChanges(draft, baseline);
+  const changes = draft ? countChanges(draft, draftOf(dish)) : 0;
   const path = categoryPath(meta?.categories ?? [], dish.category_id);
   const color = path ? getCategoryColor(path.leaf.color_key, path.leaf.order) : null;
   const history = (stats?.history ?? []).slice(-26);
-  const missingCategory = draft.categoryId === null;
+  const missingCategory = draft?.categoryId === null;
   const served = dish.usage_count > 0;
 
   return (
@@ -248,7 +245,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
           </div>
 
           <div className="min-w-0 flex-1 p-5">
-            {editing ? (
+            {draft ? (
               <>
                 <DishFields
                   draft={draft}
@@ -276,17 +273,11 @@ export function DishDetailView({ dishId }: { dishId: number }) {
                   disabled={missingCategory}
                   onSave={() => save.mutate(draft)}
                   onCancel={() => {
-                    setDraft(baseline);
-                    setEditing(false);
+                    setDraft(null);
                   }}
                 />
                 {changes === 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="mt-4"
-                    onClick={() => setEditing(false)}
-                  >
+                  <Button variant="ghost" size="sm" className="mt-4" onClick={() => setDraft(null)}>
                     Terminer
                   </Button>
                 )}
@@ -319,7 +310,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
                       <Scale className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">Comparer</span>
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                    <Button variant="outline" size="sm" onClick={() => setDraft(draftOf(dish))}>
                       <Pencil className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">Modifier</span>
                     </Button>
