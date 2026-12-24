@@ -124,7 +124,7 @@ export function DishResults({
           Plats à venir
         </h2>
         <p className="text-sm text-site-subtle">
-          Dans les menus publiés des 30 prochains jours
+          Dans les menus déjà publiés
           {servings.total_count > servings.items.length && ', les plus proches'}
         </p>
       </div>

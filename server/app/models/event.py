@@ -52,7 +52,6 @@ class EventImage(db.Model):
     )
     storage_key = db.Column(db.String(500), nullable=False)
     url = db.Column(db.String(500), nullable=False)
-    filename = db.Column(db.String(255), nullable=True)  # As uploaded
     order = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=utc_now_naive)
 

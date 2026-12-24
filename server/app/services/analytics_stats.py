@@ -4,8 +4,10 @@ Every query groups by site so their number stays constant as sites are added.
 """
 import hashlib
 import json
+import math
 import os
 import statistics
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -13,7 +15,6 @@ from ..extensions import db
 from ..models import (
     DishCatalog,
     Menu,
-    MenuCategory,
     MenuItem,
     MenuVote,
     PageViewRollup,
@@ -27,7 +28,7 @@ from ..utils.time import PARIS_TZ, paris_today, utc_naive_to_paris
 from .dish_stats import last_served
 from .ratings import dish_reading, liked_count, share, threshold, to_watch
 from .redis_client import get_redis
-from .service_calendar import closures_by_site
+from .service_calendar import closures_by_site, is_closed, open_days_by_site
 from .telemetry import live_screens, live_uniques
 
 PERIODS = {'1d': 1, '7d': 7, '30d': 30, '90d': 90}
@@ -46,22 +47,22 @@ class Scope:
     site_ids: list[int]
     start: date
     end: date
-    prev_start: date
-    prev_end: date
 
     @property
     def days(self) -> int:
         return (self.end - self.start).days + 1
 
-    def previous(self) -> 'Scope':
-        span = self.days
-        return Scope(
-            site_ids=self.site_ids,
-            start=self.prev_start,
-            end=self.prev_end,
-            prev_start=self.prev_start - timedelta(days=span),
-            prev_end=self.prev_start - timedelta(days=1),
-        )
+    def compared(self) -> tuple['Scope', 'Scope'] | None:
+        """The finished days of the period, and the same weekdays whole weeks before.
+
+        None for today alone: a day in progress says nothing against a full one.
+        """
+        end = min(self.end, paris_today() - timedelta(days=1))
+        if end < self.start:
+            return None
+        finished = Scope(self.site_ids, self.start, end)
+        shift = timedelta(weeks=math.ceil(finished.days / 7))
+        return finished, Scope(self.site_ids, self.start - shift, end - shift)
 
 
 def resolve_scope(site_ids, query: dict) -> Scope:
@@ -74,17 +75,7 @@ def resolve_scope(site_ids, query: dict) -> Scope:
     start = query.get('start')
     if start is None:
         start = end - timedelta(days=PERIODS[query.get('period', DEFAULT_PERIOD)] - 1)
-    start = min(start, end)
-
-    span = (end - start).days + 1
-    prev_end = start - timedelta(days=1)
-    return Scope(
-        site_ids=sorted(site_ids),
-        start=start,
-        end=end,
-        prev_start=prev_end - timedelta(days=span - 1),
-        prev_end=prev_end,
-    )
+    return Scope(sorted(site_ids), min(start, end), end)
 
 
 def _cache_ttl() -> int:
@@ -133,14 +124,19 @@ def _rate(numerator: int, denominator: int) -> float | None:
     return round(numerator / denominator, 4) if denominator else None
 
 
-def _metric(value, previous) -> dict:
-    delta = None
-    delta_pct = None
-    if value is not None and previous is not None:
-        delta = round(value - previous, 4)
-        if previous:
-            delta_pct = round((value - previous) / abs(previous) * 100, 1)
-    return {'value': value, 'previous': previous, 'delta': delta, 'delta_pct': delta_pct}
+def _percent_change(current: float, before: float) -> float | None:
+    return round((current - before) / abs(before) * 100, 1) if before else None
+
+
+def _metric(value, current, before) -> dict:
+    """The figure of the period, and its change between the two periods compared."""
+    changes = current is not None and before is not None
+    return {
+        'value': value,
+        'previous': before,
+        'delta': round(current - before, 4) if changes else None,
+        'delta_pct': _percent_change(current, before) if changes else None,
+    }
 
 
 def _service_start(day: date, hhmm: str) -> datetime:
@@ -158,8 +154,6 @@ class _PublicationCounters:
         self.published = 0
         self.punctual = 0
         self.lead_hours: list[float] = []
-        self.categories_expected = 0
-        self.categories_filled = 0
         self.items = 0
         self.items_with_photo = 0
         self.menus_with_note = 0
@@ -180,7 +174,6 @@ class _PublicationCounters:
 
     def completeness(self) -> dict:
         return {
-            'categories_filled_rate': _rate(self.categories_filled, self.categories_expected),
             'photo_rate': _rate(self.items_with_photo, self.items),
             'chef_note_rate': _rate(self.menus_with_note, self.published),
         }
@@ -223,25 +216,6 @@ def _menus_in_range(scope: Scope) -> list:
     )
 
 
-def _filled_categories_per_menu(scope: Scope) -> dict[int, set[int]]:
-    parent_or_self = db.func.coalesce(MenuCategory.parent_id, MenuCategory.id)
-    rows = (
-        db.session.query(MenuItem.menu_id, parent_or_self.label('category_id'))
-        .join(Menu, Menu.id == MenuItem.menu_id)
-        .join(MenuCategory, MenuCategory.id == MenuItem.category_id)
-        .filter(
-            Menu.restaurant_id.in_(scope.site_ids),
-            Menu.date >= scope.start,
-            Menu.date <= scope.end,
-        )
-        .group_by(MenuItem.menu_id, parent_or_self)
-        .all()
-    )
-    filled: dict[int, set[int]] = {}
-    for menu_id, category_id in rows:
-        filled.setdefault(menu_id, set()).add(category_id)
-    return filled
-
 
 def _photo_counts_per_menu(scope: Scope) -> dict[int, tuple[int, int]]:
     rows = (
@@ -262,18 +236,6 @@ def _photo_counts_per_menu(scope: Scope) -> dict[int, tuple[int, int]]:
     )
     return {row.menu_id: (row.total, row.with_photo) for row in rows}
 
-
-def _top_level_category_counts(site_ids: list[int]) -> dict[int, int]:
-    rows = (
-        db.session.query(MenuCategory.restaurant_id, db.func.count(MenuCategory.id))
-        .filter(
-            MenuCategory.restaurant_id.in_(site_ids),
-            MenuCategory.parent_id.is_(None),
-        )
-        .group_by(MenuCategory.restaurant_id)
-        .all()
-    )
-    return {restaurant_id: count for restaurant_id, count in rows}
 
 
 def _open_times(site_ids: list[int]) -> dict[tuple[int, int], str]:
@@ -308,9 +270,7 @@ def publication_stats(scope: Scope, include_matrix: bool = True) -> dict:
         return {'summary': _PublicationCounters().as_summary(), 'sites': [], 'matrix': []}
 
     menus = _menus_in_range(scope)
-    filled = _filled_categories_per_menu(scope)
     photos = _photo_counts_per_menu(scope)
-    expected_categories = _top_level_category_counts(scope.site_ids)
     closures = closures_by_site(scope.site_ids, scope.start, scope.end)
     open_times = _open_times(scope.site_ids)
 
@@ -323,18 +283,17 @@ def publication_stats(scope: Scope, include_matrix: bool = True) -> dict:
         counters = _PublicationCounters()
         service_days = set(site.get_service_days())
         site_closures = closures.get(site.id, [])
-        expected = expected_categories.get(site.id, 0)
 
         day = scope.start
         while day <= scope.end:
-            is_closed = any(start <= day <= end for start, end in site_closures)
-            is_open = day.weekday() in service_days and not is_closed
+            closed = is_closed(day, site_closures)
+            is_open = day.weekday() in service_days and not closed
             menu = menus_by_site_date.get((site.id, day))
 
             if is_open:
                 counters.open_days += 1
 
-            if menu is not None and menu.status == 'published':
+            if menu is not None and menu.status == 'published' and not closed:
                 counters.published += 1
                 if is_open:
                     counters.published_on_open_days += 1
@@ -352,9 +311,7 @@ def publication_stats(scope: Scope, include_matrix: bool = True) -> dict:
                 if punctual:
                     counters.punctual += 1
 
-                counters.categories_expected += expected
-                # A category removed after publication would push the rate above 1.
-                counters.categories_filled += min(len(filled.get(menu.id, ())), expected)
+
                 item_total, item_photos = photos.get(menu.id, (0, 0))
                 counters.items += item_total
                 counters.items_with_photo += item_photos
@@ -368,8 +325,7 @@ def publication_stats(scope: Scope, include_matrix: bool = True) -> dict:
         overall.published += counters.published
         overall.punctual += counters.punctual
         overall.lead_hours.extend(counters.lead_hours)
-        overall.categories_expected += counters.categories_expected
-        overall.categories_filled += counters.categories_filled
+
         overall.items += counters.items
         overall.items_with_photo += counters.items_with_photo
         overall.menus_with_note += counters.menus_with_note
@@ -408,12 +364,12 @@ def status_matrix(sites, site_ids) -> list[dict]:
         days = []
         day = start
         while day <= end:
-            is_closed = any(from_ <= day <= to for from_, to in site_closures)
-            is_open = day.weekday() in service_days and not is_closed
+            closed = is_closed(day, site_closures)
+            is_open = day.weekday() in service_days and not closed
             menu = menus.get((site.id, day))
             status = 'closed'
             if menu is not None and menu.status == 'published':
-                if not is_closed:
+                if not closed:
                     punctual = True
                     if menu.published_at is not None:
                         service_start = _service_start(
@@ -429,26 +385,37 @@ def status_matrix(sites, site_ids) -> list[dict]:
     return matrix
 
 
+def _figures(scope: Scope, sites: list[Restaurant]) -> dict:
+    """The headline figures alone, to set one period against another."""
+    period = (scope.site_ids, scope.start, scope.end)
+    publications = publication_stats(scope, include_matrix=False)['summary']
+    by_site = _votes_grouped(*period, MenuVote.restaurant_id)
+    visitors = sum(uniques_per_site(*period).values())
+    return {
+        'open_days': sum(open_days_by_site(sites, scope.start, scope.end).values()),
+        'publication_rate': publications['publication_rate'],
+        'punctuality_rate': publications['punctuality_rate'],
+        'avg_lead_time_hours': publications['avg_lead_time_hours'],
+        'views': sum(views_per_site(*period).values()),
+        'unique_visitors': visitors,
+        'satisfaction': _share_of(by_site.values()),
+        'participation_rate': _rate(sum(votes for votes, _ in by_site.values()), visitors),
+    }
+
+
 def overview(scope: Scope, organization_id=None) -> dict:
     """Headline KPIs, org trend and per-site table for the dashboard home."""
     sites = _sites_in_scope(scope.site_ids)
-    current = publication_stats(scope, include_matrix=False)
-    previous = publication_stats(scope.previous(), include_matrix=False)
-
-    current_summary = current['summary']
-    previous_summary = previous['summary']
-    rates_by_site = {row['site_id']: row for row in current['sites']}
+    publications = publication_stats(scope, include_matrix=False)
+    summary = publications['summary']
+    rates_by_site = {row['site_id']: row for row in publications['sites']}
     last_published = _last_published_at(scope.site_ids) if scope.site_ids else {}
 
     traffic = traffic_stats(scope, organization_id) if scope.site_ids else None
-    traffic_previous = (
-        traffic_stats(scope.previous(), organization_id) if scope.site_ids else None
-    )
     traffic_by_date = {row['date']: row for row in (traffic['series'] if traffic else [])}
     traffic_by_site = {row['site_id']: row for row in (traffic['by_site'] if traffic else [])}
 
     satisfaction = satisfaction_stats(scope) if scope.site_ids else None
-    satisfaction_previous = satisfaction_stats(scope.previous()) if scope.site_ids else None
     # Not read from the satisfaction series: it turns hourly over a single day,
     # weekly over a long period.
     daily_votes = (
@@ -459,17 +426,13 @@ def overview(scope: Scope, organization_id=None) -> dict:
     shares_by_date = {day: share(liked, votes) for day, (votes, liked) in daily_votes.items()}
     ratings_by_site = {row['site_id']: row for row in (satisfaction['by_site'] if satisfaction else [])}
 
-    published_per_date: dict[date, int] = {}
-    for menu in _menus_in_range(scope) if scope.site_ids else []:
-        if menu.status == 'published':
-            published_per_date[menu.date] = published_per_date.get(menu.date, 0) + 1
 
     trend = []
     day = scope.start
     while day <= scope.end:
         trend.append({
             'date': day.isoformat(),
-            'published_sites': published_per_date.get(day, 0),
+
             'views': traffic_by_date.get(day.isoformat(), {}).get('views'),
             'unique_visitors': traffic_by_date.get(day.isoformat(), {}).get('unique_visitors'),
             'share': shares_by_date.get(day),
@@ -496,6 +459,15 @@ def overview(scope: Scope, organization_id=None) -> dict:
             'votes': ratings_by_site.get(site.id, {}).get('votes'),
         })
 
+    compared = scope.compared()
+    current, before = (_figures(part, sites) for part in compared) if compared else ({}, {})
+    if current.get('open_days') != before.get('open_days'):
+        # A week with a closure says nothing of the visits against a full one.
+        before |= {'views': None, 'unique_visitors': None}
+
+    def metric(name: str, value) -> dict:
+        return _metric(value, current.get(name), before.get(name))
+
     return {
         'period': {
             'start': scope.start.isoformat(),
@@ -508,35 +480,20 @@ def overview(scope: Scope, organization_id=None) -> dict:
                 'total': len(sites),
                 'active': sum(1 for site in sites if site.is_active),
             },
-            'publication_rate': _metric(
-                current_summary['publication_rate'], previous_summary['publication_rate']
+            'publication_rate': metric('publication_rate', summary['publication_rate']),
+            'punctuality_rate': metric('punctuality_rate', summary['punctuality_rate']),
+            'avg_lead_time_hours': metric('avg_lead_time_hours', summary['avg_lead_time_hours']),
+            'completeness': summary['completeness'],
+            'views': metric('views', traffic['totals']['views'] if traffic else None),
+            'unique_visitors': metric(
+                'unique_visitors', traffic['totals']['unique_visitors'] if traffic else None
             ),
-            'punctuality_rate': _metric(
-                current_summary['punctuality_rate'], previous_summary['punctuality_rate']
+            'satisfaction': metric(
+                'satisfaction', satisfaction['summary']['share'] if satisfaction else None
             ),
-            'avg_lead_time_hours': _metric(
-                current_summary['avg_lead_time_hours'], previous_summary['avg_lead_time_hours']
-            ),
-            'completeness': current_summary['completeness'],
-            'views': _metric(
-                traffic['totals']['views'] if traffic else None,
-                traffic_previous['totals']['views'] if traffic_previous else None,
-            ),
-            'unique_visitors': _metric(
-                traffic['totals']['unique_visitors'] if traffic else None,
-                traffic_previous['totals']['unique_visitors'] if traffic_previous else None,
-            ),
-            'satisfaction': _metric(
-                satisfaction['summary']['share'] if satisfaction else None,
-                satisfaction_previous['summary']['share'] if satisfaction_previous else None,
-            ),
-            'participation_rate': _metric(
+            'participation_rate': metric(
+                'participation_rate',
                 satisfaction['summary']['participation_rate'] if satisfaction else None,
-                (
-                    satisfaction_previous['summary']['participation_rate']
-                    if satisfaction_previous
-                    else None
-                ),
             ),
         },
         'trend': trend,
@@ -584,7 +541,33 @@ def views_per_site(site_ids, start: date, end: date) -> dict[int, int]:
 
 def votes_per_site(site_ids, start: date, end: date) -> dict[int, tuple[int, float]]:
     """(count, average rating) per site over the window."""
-    return _votes_grouped(site_ids, start, end, MenuVote.restaurant_id)
+    rows = (
+        db.session.query(
+            MenuVote.restaurant_id, db.func.count(MenuVote.id), db.func.avg(MenuVote.rating)
+        )
+        .filter(MenuVote.restaurant_id.in_(site_ids), MenuVote.date.between(start, end))
+        .group_by(MenuVote.restaurant_id)
+        .all()
+    )
+    return {site_id: (count, float(average)) for site_id, count, average in rows}
+
+
+def _views_change(scope: Scope, sites: list[Restaurant]) -> dict[int, float | None]:
+    """Without the sites that did not open as many days in both periods."""
+    compared = scope.compared()
+    if compared is None:
+        return {}
+    (current, opened), (before, had_opened) = (
+        (
+            views_per_site(part.site_ids, part.start, part.end),
+            open_days_by_site(sites, part.start, part.end),
+        )
+        for part in compared
+    )
+    return {
+        site.id: _percent_change(current.get(site.id, 0), before.get(site.id, 0))
+        for site in sites if opened[site.id] == had_opened[site.id]
+    }
 
 
 def _daily_uniques(site_ids, start: date, end: date) -> dict[tuple[int, date], int]:
@@ -677,8 +660,7 @@ def traffic_stats(scope: Scope, organization_id=None) -> dict:
     views_by_kind = _sum_by(
         site_ids, scope.start, scope.end, PageViewRollup.page_kind, all_kinds=True
     )
-    previous = scope.previous()
-    previous_by_site = _sum_by(site_ids, previous.start, previous.end, PageViewRollup.restaurant_id)
+    changes = _views_change(scope, sites)
 
     uniques_by_site = uniques_per_site(site_ids, scope.start, scope.end)
     uniques_by_date = _uniques_by_date(site_ids, scope.start, scope.end)
@@ -714,17 +696,13 @@ def traffic_stats(scope: Scope, organization_id=None) -> dict:
 
     by_site = []
     for site in sites:
-        current = views_by_site.get(site.id, 0)
-        before = previous_by_site.get(site.id, 0)
         by_site.append({
             'site_id': site.id,
             'site': site.slug,
             'name': site.name,
-            'views': current,
+            'views': views_by_site.get(site.id, 0),
             'unique_visitors': uniques_by_site.get(site.id, 0),
-            'delta_pct': (
-                round((current - before) / before * 100, 1) if before else None
-            ),
+            'delta_pct': changes.get(site.id),
             'sparkline': [sparklines.get(site.id, {}).get(d, 0) for d in sparkline_days],
         })
 
@@ -791,8 +769,17 @@ def _votes_grouped(site_ids, start: date, end: date, column):
     return {key: (int(votes), int(liked)) for key, votes, liked in rows}
 
 
-def _change(current: float | None, before: float | None) -> float | None:
-    return round(current - before, 3) if current is not None and before is not None else None
+def _share_of(counts: Iterable[tuple[int, int]]) -> float | None:
+    """The share liked over several `(votes, positive votes)`."""
+    votes, liked = map(sum, zip((0, 0), *counts, strict=True))
+    return share(liked, votes)
+
+
+def _share_change(
+    current: Iterable[tuple[int, int]], before: Iterable[tuple[int, int]]
+) -> float | None:
+    now, then = _share_of(current), _share_of(before)
+    return round(now - then, 3) if now is not None and then is not None else None
 
 
 def _vote_settings(sites: list[Restaurant]) -> dict:
@@ -901,8 +888,11 @@ def satisfaction_stats(scope: Scope) -> dict:
 
     site_ids = scope.site_ids
     by_site = _votes_grouped(site_ids, scope.start, scope.end, MenuVote.restaurant_id)
-    previous = scope.previous()
-    previous_by_site = _votes_grouped(site_ids, previous.start, previous.end, MenuVote.restaurant_id)
+    compared = scope.compared()
+    current, before = (
+        (_votes_grouped(site_ids, part.start, part.end, MenuVote.restaurant_id) for part in compared)
+        if compared else ({}, {})
+    )
 
     in_period = (
         MenuVote.restaurant_id.in_(site_ids),
@@ -929,7 +919,7 @@ def satisfaction_stats(scope: Scope) -> dict:
     site_rows = []
     for site in sites:
         votes, liked = by_site.get(site.id, (0, 0))
-        before_votes, before_liked = previous_by_site.get(site.id, (0, 0))
+
         site_rows.append({
             'site_id': site.id,
             'site': site.slug,
@@ -938,22 +928,21 @@ def satisfaction_stats(scope: Scope) -> dict:
             'liked': liked,
             'share': shares.get(site.id),
             'participation_rate': _rate(votes, uniques_by_site.get(site.id, 0)),
-            'delta': _change(shares.get(site.id), share(before_liked, before_votes)),
+            'delta': _share_change(
+                [current.get(site.id, (0, 0))], [before.get(site.id, (0, 0))]
+            ),
         })
 
     total_votes = sum(votes for votes, _ in by_site.values())
     total_liked = sum(liked for _, liked in by_site.values())
-    before_share = share(
-        sum(liked for _, liked in previous_by_site.values()),
-        sum(votes for votes, _ in previous_by_site.values()),
-    )
+
     granularity, series = _series(scope)
     return {
         'summary': {
             'votes': total_votes,
             'liked': total_liked,
             'share': share(total_liked, total_votes),
-            'delta': _change(share(total_liked, total_votes), before_share),
+            'delta': _share_change(current.values(), before.values()),
             'with_dish': int(with_dish),
             'participation_rate': _rate(total_votes, sum(uniques_by_site.values())),
             'distribution': distribution,

@@ -113,7 +113,6 @@ def check_activation_link(body):
         db.session.get(Organization, link.organization_id) if link.organization_id else None
     )
     return {
-        'link_type': link.link_type,
         'email': link.email,
         'role': link.role,
         'site': {'slug': restaurant.slug, 'name': restaurant.name} if restaurant else None,
@@ -173,7 +172,6 @@ def activate_account(body):
             'email': email,
             'invited_email': link.email,
             'role': link.role,
-            'link_type': link.link_type,
             'invitation_id': link.id,
             'invited_by': link.created_by_id,
         },

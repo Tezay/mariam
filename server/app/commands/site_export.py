@@ -67,6 +67,20 @@ def _menu_rows(site: Restaurant):
             yield [menu.date.isoformat(), menu.status, parent, child, item.dish.name]
 
 
+def _note_rows(site: Restaurant):
+    menus = Menu.query.filter_by(restaurant_id=site.id).order_by(Menu.date)
+    for menu in menus.filter(Menu.chef_note.isnot(None)):
+        yield [menu.date.isoformat(), menu.chef_note]
+
+
+def _substitute_rows(site: Restaurant):
+    paths = catalog_csv.category_paths(site.id)
+    for menu in Menu.query.filter_by(restaurant_id=site.id).order_by(Menu.date):
+        for substitute in menu.substitutions:
+            parent, child = paths.get(substitute.category_id, ('', ''))
+            yield [menu.date.isoformat(), parent, child, substitute.dish.name]
+
+
 def _vote_rows(site: Restaurant):
     votes = MenuVote.query.filter_by(restaurant_id=site.id).order_by(MenuVote.date, MenuVote.id)
     for vote in votes:
@@ -135,6 +149,10 @@ def write_archive(site: Restaurant, path: str) -> tuple[dict[str, int], list[str
 
     tables = {
         'menus.csv': (['date', 'statut', 'categorie', 'sous_categorie', 'plat'], _menu_rows(site)),
+        'notes_du_chef.csv': (['date', 'note'], _note_rows(site)),
+        'plats_de_remplacement.csv': (
+            ['date', 'categorie', 'sous_categorie', 'plat'], _substitute_rows(site),
+        ),
         'plats.csv': (
             catalog_csv.COLUMNS,
             catalog_csv.serialize(dishes, catalog_csv.category_paths(site.id)),

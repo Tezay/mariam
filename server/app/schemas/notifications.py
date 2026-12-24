@@ -4,11 +4,11 @@ from collections.abc import Callable
 from marshmallow import EXCLUDE, Schema, ValidationError, fields, validate
 
 from ..utils.push_endpoint import is_push_service_url
+from .common import HOUR
 
 # RFC 8291: a P-256 point of 65 bytes and a secret of 16, in base64url.
 _P256DH = re.compile(r'[A-Za-z0-9_-]{87}=?')
 _AUTH = re.compile(r'[A-Za-z0-9_-]{22}(?:==)?')
-TIME = validate.Regexp(r'^([01]\d|2[0-3]):[0-5]\d$', error='Une heure au format HH:MM.')
 PLATFORMS = ('ios', 'android', 'desktop')
 
 
@@ -33,9 +33,9 @@ class PushPreferencesSchema(Schema):
         unknown = EXCLUDE
 
     notify_today_menu = fields.Bool()
-    notify_today_menu_time = fields.Str(validate=TIME, metadata={'description': "Paris time"})
+    notify_today_menu_time = fields.Str(validate=HOUR, metadata={'description': "Paris time"})
     notify_tomorrow_menu = fields.Bool()
-    notify_tomorrow_menu_time = fields.Str(validate=TIME, metadata={'description': "Paris time"})
+    notify_tomorrow_menu_time = fields.Str(validate=HOUR, metadata={'description': "Paris time"})
     notify_events = fields.Bool()
 
 

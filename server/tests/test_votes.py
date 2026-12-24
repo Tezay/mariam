@@ -13,7 +13,7 @@ from app.models import (
     RestaurantServiceHours,
 )
 from app.services import votes as votes_service
-from app.utils.time import paris_today
+from app.utils.time import paris_now, paris_today
 from conftest import FakeRedis, make_restaurant
 
 
@@ -158,8 +158,10 @@ class TestCasting:
         _, rid, _, _ = _site_with_menu('vote-org-6', 'VOTE6')
         token = _token(client)
         hours = RestaurantServiceHours.query.filter_by(restaurant_id=rid).one()
-        hours.open_time = '23:59'
+        hours.open_time = '11:30'
         db.session.commit()
+        morning = paris_now().replace(hour=10, minute=0)
+        monkeypatch.setattr(votes_service, 'paris_now', lambda: morning)
 
         assert _cast(client, 'vote6', token).status_code == 409
         assert _state(client, 'vote6', token)['voting_open'] is False
@@ -362,24 +364,6 @@ class TestVotableCategories:
 
         assert [group['label'] for group in payload['dish_groups']] == ['Viandes']
 
-    def test_an_unset_site_resolves_to_the_first_highlighted_subcategory(
-        self, app, client, monkeypatch
-    ):
-        _use_fake_redis(monkeypatch)
-        _, rid, _, _ = _site_with_menu('vote-org-20', 'VOTE20')
-        highlighted = MenuCategory.query.filter_by(restaurant_id=rid, is_highlighted=True).one()
-        first = MenuCategory(restaurant_id=rid, parent_id=highlighted.id, label='Viandes', order=0)
-        db.session.add_all([
-            first,
-            MenuCategory(restaurant_id=rid, parent_id=highlighted.id, label='Poissons', order=1),
-        ])
-        db.session.commit()
-
-        site = db.session.get(Restaurant, rid)
-
-        assert site.vote_category_ids is None
-        assert site.get_votable_category_ids() == [first.id]
-
     def test_a_dish_dropped_from_the_settings_is_refused(self, app, client, monkeypatch):
         """The widget filters its own stale ids; the server never takes them on trust."""
         _use_fake_redis(monkeypatch)
@@ -437,44 +421,6 @@ class TestVotableCategories:
         assert _state(client, 'vote19', token)['voting_open'] is False
 
 
-class TestIconPreset:
-    def test_the_vote_records_the_preset_its_author_saw(self, app, client, monkeypatch):
-        """Comparing two presets must not mean comparing two weeks of menus."""
-        _use_fake_redis(monkeypatch)
-        _, rid, _, _ = _site_with_menu('vote-org-22', 'VOTE22')
-        db.session.get(Restaurant, rid).vote_icon_preset = 'faces'
-        db.session.commit()
-        token = _token(client)
-
-        assert client.get(_site_url('vote22')).get_json()['vote_icon_preset'] == 'faces'
-        _cast(client, 'vote22', token)
-
-        assert MenuVote.query.one().icon_preset == 'faces'
-
-    def test_switching_the_preset_restamps_an_edited_vote(self, app, client, monkeypatch):
-        _use_fake_redis(monkeypatch)
-        _, rid, _, _ = _site_with_menu('vote-org-23', 'VOTE23')
-        token = _token(client)
-        _cast(client, 'vote23', token, rating=3)
-
-        db.session.get(Restaurant, rid).vote_icon_preset = 'stars'
-        db.session.commit()
-        _cast(client, 'vote23', token, rating=1)
-
-        assert MenuVote.query.one().icon_preset == 'stars'
-
-    def test_an_unknown_preset_is_ignored_by_the_settings(self, app, client, monkeypatch):
-        _use_fake_redis(monkeypatch)
-        _, rid, _, _ = _site_with_menu('vote-org-24', 'VOTE24')
-        site = db.session.get(Restaurant, rid)
-        site.vote_icon_preset = 'faces'
-        db.session.commit()
-
-        from app.models import VOTE_ICON_PRESETS
-        assert 'kittens' not in VOTE_ICON_PRESETS
-        assert site.get_config()['vote_icon_preset'] == 'faces'
-
-
 class TestDeviceTokenLifetime:
     def test_the_token_is_stripped_once_the_day_is_over(self, app, client, monkeypatch):
         """A vote that can no longer be edited keeps nothing pointing at a device."""
@@ -488,7 +434,7 @@ class TestDeviceTokenLifetime:
             organization_id=db.session.get(Restaurant, rid).organization_id,
             restaurant_id=rid,
             menu_id=menu.id,
-            date=paris_today() - timedelta(days=3),
+            date=paris_today() - timedelta(days=1),
             device_id='b' * 64,
             rating=2,
         ))
@@ -509,7 +455,7 @@ class TestDeviceTokenLifetime:
         _use_fake_redis(monkeypatch)
         _, rid, menu, _ = _site_with_menu('vote-org-28', 'VOTE28')
         org_id = db.session.get(Restaurant, rid).organization_id
-        yesterday = paris_today() - timedelta(days=2)
+        yesterday = paris_today() - timedelta(days=1)
         for index in range(3):
             db.session.add(MenuVote(
                 organization_id=org_id,

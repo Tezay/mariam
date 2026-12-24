@@ -27,7 +27,6 @@ const LAPTOP: PushDevice = {
   id: 'laptop',
   device_name: 'Chrome sur macOS',
   created_at: '2026-12-02T09:00:00Z',
-  last_notified_at: null,
 };
 
 function renderCard() {

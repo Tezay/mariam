@@ -18,7 +18,7 @@ class ActivationLink(db.Model):
     token_hash = db.Column('token', db.String(128), unique=True, nullable=False, index=True)
     # An invitation's address is a suggestion; a reset link's names the account.
     email = db.Column(db.String(120), nullable=True)
-    link_type = db.Column(db.String(20), nullable=False)  # first_admin, invite, password_reset
+    link_type = db.Column(db.String(20), nullable=False)  # invite, password_reset
     role = db.Column(db.String(20), default='editor')
     expires_at = db.Column(db.DateTime, nullable=False)
     used_at = db.Column(db.DateTime, nullable=True)
@@ -33,8 +33,6 @@ class ActivationLink(db.Model):
     
     created_by = db.relationship('User', backref='created_activation_links', foreign_keys=[created_by_id])
     
-    ACCOUNT_CREATION_TYPES = ('first_admin', 'invite')
-
     @validates('email')
     def _canonical_email(self, _key, value):
         return canonical_email(value) if value else None

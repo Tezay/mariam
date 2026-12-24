@@ -67,13 +67,13 @@ class DishCatalog(db.Model):
     tags = db.relationship(
         'DietaryTag',
         secondary=dish_dietary_tags,
-        lazy='select',
+        lazy='selectin',
         order_by='DietaryTag.sort_order',
     )
     certifications = db.relationship(
         'Certification',
         secondary=dish_certifications,
-        lazy='select',
+        lazy='selectin',
         order_by='Certification.sort_order',
     )
 

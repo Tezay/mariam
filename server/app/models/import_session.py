@@ -9,7 +9,9 @@ class ImportSession(db.Model):
     __tablename__ = 'import_session'
     
     id = db.Column(db.String(36), primary_key=True)  # UUID
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False
+    )
     restaurant_id = db.Column(
         db.Integer, db.ForeignKey('restaurants.id', ondelete='CASCADE'), nullable=True
     )

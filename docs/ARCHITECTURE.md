@@ -283,9 +283,11 @@ emptied (`client/src/lib/stale-build.ts`).
 |---|---|---|
 | Today's menu | Scheduler, at the user's chosen hour | `menu-today-{date}` |
 | Tomorrow's menu | Scheduler, at the user's chosen hour | `menu-tomorrow-{date}` |
-| Event, 7 days out | Scheduler | `event-{title}-7days` |
-| Event, next day | Scheduler | `event-{title}-tomorrow` |
+| Event, 7 days out and the day before | Scheduler, from 8:00 | `event-{id}-7d`, `event-{id}-1d` |
+| Closure, 7 days out and the day before | Scheduler, from 8:00 | `closure-{id}-7d`, `closure-{id}-1d` |
 | An account's alert | Scheduler, once per alert, 8:00 to 21:00 | `{rule}_{date}`, the alert's key |
+
+A menu published on a day of exceptional closure is not served: no notification announces it.
 
 The two audiences never share a subscription. A visitor's is anonymous, held by the worker of
 `/<org>/` (`push_subscriptions`); an account's belongs to it, held by the dashboard's worker

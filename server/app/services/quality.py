@@ -14,6 +14,7 @@ from ..models import (
     dish_certifications,
     dish_dietary_tags,
 )
+from .service_calendar import served_menus
 
 WINDOW_DAYS = 30
 SHARE_TAGS = {'homemade': 'homemade', 'local': 'local_product', 'seasonal': 'seasonal'}
@@ -30,7 +31,7 @@ def _served(site_ids: list[int], today: date) -> list[tuple[int, bool]]:
         .outerjoin(parent, parent.id == MenuCategory.parent_id)
         .filter(
             Menu.restaurant_id.in_(site_ids),
-            Menu.status == 'published',
+            served_menus(),
             Menu.date.between(today - timedelta(days=WINDOW_DAYS - 1), today),
         )
         .all()

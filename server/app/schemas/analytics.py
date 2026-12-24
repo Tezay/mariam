@@ -52,7 +52,6 @@ class MetricSchema(Schema):
 
 
 class CompletenessSchema(Schema):
-    categories_filled_rate = fields.Float(required=True, allow_none=True)
     photo_rate = fields.Float(required=True, allow_none=True)
     chef_note_rate = fields.Float(required=True, allow_none=True)
 
@@ -93,7 +92,6 @@ class KpisSchema(Schema):
 
 class TrendPointSchema(Schema):
     date = fields.Str(required=True, metadata=DATE)
-    published_sites = fields.Int(required=True)
     views = fields.Int(required=True, allow_none=True)
     unique_visitors = fields.Int(required=True, allow_none=True)
     share = fields.Float(
@@ -176,7 +174,6 @@ class TrafficSiteSchema(Schema):
     views = fields.Int(required=True)
     unique_visitors = fields.Int(required=True)
     delta_pct = fields.Float(required=True, allow_none=True)
-    sparkline = fields.List(fields.Int(), required=True)
 
 
 class PageKindViewsSchema(Schema):

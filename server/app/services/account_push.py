@@ -7,13 +7,11 @@ from ..models import AccountPushSubscription, User
 from ..utils.time import paris_now
 from .access import accessible_restaurant_ids
 from .alerts import live_alerts
-from .notification_service import send_push_notification
+from .notification_service import SENDING_HOURS, send_to_all
 from .redis_client import acquire_job_lock, get_redis
 
 logger = logging.getLogger(__name__)
 
-# Paris hours: an alert raised outside them waits in the bell, then goes out at 8.
-SENDING_HOURS = range(8, 21)
 # Longer than any push key stays live: it holds a day, or a week.
 SENT_SECONDS = 8 * 24 * 3600
 
@@ -68,15 +66,8 @@ def send_alerts() -> int:
             if redis.set(f'mariam:account_push:{user.id}:{alert["push_key"]}', '1',
                          nx=True, ex=SENT_SECONDS)
         ]
-        if not fresh:
-            continue
         for alert in fresh:
-            payload = _payload(alert)
-            for device in list(user.push_devices):
-                if send_push_notification(device.subscription_info(), payload):
-                    device.last_notified_at = paris_now()
-                    sent += 1
-        db.session.commit()
+            sent += send_to_all(user.push_devices, _payload(alert))
     return sent
 
 

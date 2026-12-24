@@ -1,4 +1,4 @@
-.PHONY: dev install test lint format db-migrate db-upgrade db-downgrade db-seed db-demo db-seed-categories user site subscription logs
+.PHONY: dev install test lint format db-migrate db-upgrade db-downgrade db-seed db-demo user site subscription logs
 
 dev:
 	docker compose up -d --build
@@ -35,9 +35,6 @@ db-seed:
 
 db-demo:
 	docker compose exec backend flask seed-demo
-
-db-seed-categories:
-	docker compose exec backend flask seed-categories
 
 # make user ARGS="show demo@mariam.app"
 # make user ARGS="reset-2fa demo@mariam.app --passkeys"

@@ -10,6 +10,8 @@ from ..utils.display_name import parse_display_name
 from ..utils.email_address import canonical_email
 from ..utils.site_name import SITE_NAME_MAX, parse_site_name
 
+HOUR = validate.Regexp(r'^([01]\d|2[0-3]):[0-5]\d$', error='Une heure au format HH:MM.')
+
 
 class ValidationIssueSchema(Schema):
     pointer = fields.Str(metadata={'description': "JSON Pointer (RFC 6901) to the field in the body"})

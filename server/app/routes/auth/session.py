@@ -126,7 +126,7 @@ def session_transfer_validate(body):
         user_id=user.id,
         details={'method': SignInMethod.TRANSFER},
         ip_address=get_client_ip(),
-        user_agent=request.headers.get('User-Agent', '')[:500] or None,
+        user_agent=request.headers.get('User-Agent'),
     )
     db.session.commit()
     notify_security_event(user, SecurityEvent.NEW_SIGN_IN)

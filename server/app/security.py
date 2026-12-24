@@ -1,4 +1,5 @@
 import ipaddress
+import logging
 import os
 import time
 
@@ -7,29 +8,14 @@ from limits import RateLimitItem
 from limits.storage import storage_from_string
 from limits.strategies import FixedWindowRateLimiter
 
-try:
-    import redis as _redis_lib
-    _REDIS_AVAILABLE = True
-except ImportError:
-    _REDIS_AVAILABLE = False
+from .services.redis_client import get_redis
 
-# The prefix holds a browser to Secure, Path=/ and no Domain: each organization's
-# host keeps its own session.
+logger = logging.getLogger(__name__)
+
+# The prefix holds a browser to Secure, Path=/ and no Domain.
 SESSION_COOKIE = '__Host-Http-session'
 # Readable by the page, which echoes it in X-CSRF-TOKEN; the server never reads it.
 CSRF_COOKIE = '__Host-csrf'
-
-_redis = None
-
-
-def _get_redis():
-    """Returns the Redis client, or None in local dev."""
-    global _redis
-    if _redis is None and _REDIS_AVAILABLE:
-        url = os.environ.get('REDIS_URL', '')
-        if url and not url.startswith('memory://'):
-            _redis = _redis_lib.from_url(url, decode_responses=True)
-    return _redis
 
 
 def claim_token(key: str, ttl_seconds: int) -> bool:
@@ -39,31 +25,25 @@ def claim_token(key: str, ttl_seconds: int) -> bool:
     racing requests both pass. Fails closed, and lets every call through when
     Redis is not configured at all.
     """
-    import logging
-    r = _get_redis()
+    r = get_redis()
     if not r:
         return True
     try:
         return bool(r.set(f'mariam:claimed:{key}', '1', nx=True, ex=max(1, ttl_seconds)))
     except Exception:
-        logging.getLogger(__name__).error(
-            "Redis unavailable — refusing the single-use token as a precaution"
-        )
+        logger.error("Redis unavailable — refusing the single-use token as a precaution")
         return False
 
 
 def is_claimed(key: str) -> bool:
     """Whether a single-use token is spent; fails closed like `claim_token`."""
-    import logging
-    r = _get_redis()
+    r = get_redis()
     if not r:
         return False
     try:
         return r.exists(f'mariam:claimed:{key}') > 0
     except Exception:
-        logging.getLogger(__name__).error(
-            "Redis unavailable — refusing the single-use token as a precaution"
-        )
+        logger.error("Redis unavailable — refusing the single-use token as a precaution")
         return True
 
 

@@ -1,17 +1,16 @@
 """Where and when a dish is served, in the published menus of the coming days."""
-from datetime import date, timedelta
+from datetime import date
 
-from sqlalchemy import ColumnClause, String, literal_column
-from sqlalchemy.orm import contains_eager, joinedload, selectinload
+from sqlalchemy import ColumnClause, String, literal, literal_column
+from sqlalchemy.orm import contains_eager, joinedload
 
 from ..extensions import db
 from ..models import DishCatalog, Menu, MenuCategory, MenuItem, Organization, Restaurant
 from ..models.search import NAME_TEXT
 from ..utils.urls import public_base_url, public_page_path
 from .ratings import crowd_favourites
+from .service_calendar import served_menus
 from .site_search import text_matches
-
-SERVING_DAYS = 30
 
 _DISH_TEXT: ColumnClause[str] = literal_column(NAME_TEXT.format(t='dish_catalog.'), String())
 
@@ -26,16 +25,15 @@ def servings(filters: dict, today: date) -> list[dict]:
         .join(Restaurant, Restaurant.id == Menu.restaurant_id)
         .join(Organization, Organization.id == Restaurant.organization_id)
         .filter(
-            Menu.status == 'published',
-            Menu.date.between(today, today + timedelta(days=SERVING_DAYS)),
+            served_menus(),
+            Menu.date >= today,
+            Menu.date <= literal(today) + Restaurant.menu_days_ahead,
             Restaurant.is_active.is_(True),
             Organization.is_active.is_(True),
         )
         .options(
             contains_eager(Restaurant.organization),
             joinedload(MenuCategory.parent),  # type: ignore[arg-type]
-            selectinload(DishCatalog.tags),  # type: ignore[arg-type]
-            selectinload(DishCatalog.certifications),  # type: ignore[arg-type]
         )
         .order_by(Menu.date, Restaurant.name, Restaurant.id, MenuCategory.order, MenuItem.order)
     )

@@ -17,27 +17,29 @@ from ..models import (
     menu_vote_dishes,
 )
 from ..utils.time import paris_today
+from . import text_match
 from .dish_stats import period_cutoff, rating_distribution, rating_series
 from .ratings import dish_reading, liked_count, organization_share, site_shares
+from .service_calendar import served_menus
 
 SORTS = ('usage', 'sites', 'name', 'photos', 'liked')
 
 
 def normalized_name_sql(col):
-    """Grouping key for the pool: case and inner spacing folded.
-
-    No unaccent: the extension is not guaranteed on the target database, so two
-    spellings differing only by an accent stay two entries.
+    """Grouping key of the pool: case and spacing folded. Two spellings that
+    differ by an accent stay two entries.
     """
     return func.lower(func.regexp_replace(func.btrim(col), r'\s+', ' ', 'g'))
 
 
-def _usage_counts(org_id: int, cutoff=None) -> dict[int, int]:
+def _times_served(org_id: int, cutoff=None) -> dict[int, int]:
     query = (
         db.session.query(MenuItem.dish_id, func.count(MenuItem.id))
         .join(Menu, Menu.id == MenuItem.menu_id)
         .join(Restaurant, Restaurant.id == Menu.restaurant_id)
-        .filter(Restaurant.organization_id == org_id)
+        .filter(
+            Restaurant.organization_id == org_id, served_menus(), Menu.date <= paris_today()
+        )
     )
     if cutoff:
         query = query.filter(Menu.date >= cutoff)
@@ -114,7 +116,7 @@ def pooled_dishes(org_id: int, q: str = '', sort: str = 'usage', order: str | No
         return []
 
     cutoff = period_cutoff(period)
-    usage = _usage_counts(org_id, cutoff)
+    usage = _times_served(org_id, cutoff)
     votes = _vote_totals(org_id, cutoff)
     baseline = organization_share(org_id, cutoff)
 
@@ -156,13 +158,11 @@ def pooled_dishes(org_id: int, q: str = '', sort: str = 'usage', order: str | No
             'sites': sites,
         })
 
-    needle = ' '.join(q.strip().lower().split())
-    if needle:
-        pooled = [row for row in pooled if needle in row['normalized_name']]
+    if q.strip():
+        pooled = [row for row in pooled if text_match.matches(row['display_name'], q)]
 
-    chosen = sort if sort in SORTS else 'usage'
     # A name reads A to Z by default; a measure reads best-first.
-    _sort(pooled, chosen, (order or ('asc' if chosen == 'name' else 'desc')) == 'asc')
+    _sort(pooled, sort, (order or ('asc' if sort == 'name' else 'desc')) == 'asc')
     return pooled
 
 
@@ -189,7 +189,7 @@ def dish_group(org_id: int, normalized_name: str) -> dict | None:
 
     today = paris_today()
     dish_ids = [row[0] for row in rows]
-    usage = _usage_counts(org_id)
+    usage = _times_served(org_id)
     distribution = rating_distribution(dish_ids)
     series = rating_series(dish_ids, today)
     shares = site_shares([row[3] for row in rows])

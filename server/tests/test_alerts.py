@@ -6,6 +6,7 @@ import pytest
 from app.extensions import db
 from app.models import (
     DishCatalog,
+    ExceptionalClosure,
     Menu,
     MenuItem,
     Organization,
@@ -58,6 +59,13 @@ def _org_with_two_sites(app):
         User, make_user(app, email='dir@mariam.app', role='org_admin', organization_id=org.id)
     )
     return org.id, first, second, director
+
+
+def _closed(restaurant_id, start, end):
+    db.session.add(ExceptionalClosure(
+        restaurant_id=restaurant_id, start_date=start, end_date=end, reason='Fermeture',
+    ))
+    db.session.commit()
 
 
 def _published_menu(restaurant_id, day, category_id):
@@ -161,6 +169,7 @@ class TestActivityRules:
     def test_traffic_drop_fires_under_half_the_usual(self, app, client):
         rid = make_restaurant(app)
         user = db.session.get(User, make_user(app))
+        _serves_every_day(rid)
         _quiet(user, notify_traffic_drop=True)
         yesterday = paris_today() - timedelta(days=1)
         for week in range(1, 5):
@@ -172,9 +181,28 @@ class TestActivityRules:
         assert len(alerts) == 1
         assert alerts[0]['key'].startswith('traffic_drop')
 
+        _closed(rid, yesterday, yesterday)
+
+        assert live_alerts(user, [rid], push=True) == []
+
+    def test_the_usual_traffic_leaves_out_the_closed_days(self, app, client):
+        rid = make_restaurant(app)
+        user = db.session.get(User, make_user(app))
+        _serves_every_day(rid)
+        _quiet(user, notify_traffic_drop=True)
+        yesterday = paris_today() - timedelta(days=1)
+        _closed(rid, yesterday - timedelta(weeks=4), yesterday - timedelta(weeks=2))
+        _views(rid, yesterday - timedelta(weeks=1), 200)
+        _views(rid, yesterday, 60)
+
+        (alert,) = live_alerts(user, [rid], push=True)
+
+        assert alert['body'] == '60 consultations hier, 200 en moyenne les mêmes jours.'
+
     def test_traffic_drop_ignores_a_quiet_site(self, app, client):
         rid = make_restaurant(app)
         user = db.session.get(User, make_user(app))
+        _serves_every_day(rid)
         _quiet(user, notify_traffic_drop=True)
         yesterday = paris_today() - timedelta(days=1)
         for week in range(1, 5):
@@ -195,6 +223,17 @@ class TestActivityRules:
 
         assert len(alerts) == 1
         assert alerts[0]['key'].startswith('low_satisfaction')
+
+    def test_low_satisfaction_reads_the_average_of_the_ratings(self, app, client):
+        rid = make_restaurant(app)
+        user = db.session.get(User, make_user(app))
+        _quiet(user, notify_low_satisfaction=True)
+        _votes(rid, paris_today(), 20, rating=1)
+        _votes(rid, paris_today() - timedelta(days=1), 15, rating=2)
+
+        (alert,) = live_alerts(user, [rid], push=True)
+
+        assert '1,4 sur 3' in alert['body']
 
     def test_vote_anomaly_compares_votes_to_visitors(self, app, client):
         rid = make_restaurant(app)
@@ -222,14 +261,27 @@ class TestOrgScope:
         assert alerts[0]['title'].startswith('2 sites')
         assert [site['name'] for site in alerts[0]['sites']] == ['Créteil', 'Villejuif']
 
-    def test_another_organization_never_shows(self, app, client):
+    def test_a_closed_site_may_stay_silent(self, app, client):
         _, first, second, director = _org_with_two_sites(app)
-        make_restaurant(app, name='Ailleurs', code='RU_X')
         _quiet(director, notify_site_inactive=True)
+        _closed(first, paris_today() - timedelta(days=7), paris_today())
+        _closed(second, paris_today() - timedelta(days=3), paris_today() - timedelta(days=3))
 
-        alerts = live_alerts(director, [first, second], push=True)
+        (alert,) = live_alerts(director, [first, second], push=True)
 
-        assert 'Ailleurs' not in [site['name'] for site in alerts[0]['sites']]
+        assert [site['name'] for site in alert['sites']] == ['Villejuif']
+
+    def test_another_organization_never_shows(self, app, client):
+        _, _, _, director = _org_with_two_sites(app)
+        elsewhere = db.session.get(Restaurant, make_restaurant(app, name='Ailleurs', code='RU_X'))
+        elsewhere.service_days = [0, 1, 2, 3, 4, 5, 6]
+        db.session.commit()
+        headers = auth_headers(get_token(client, email='dir@mariam.app'))
+
+        alerts = client.get('/v1/user/alerts', headers=headers).get_json()['items']
+
+        (silent,) = [alert for alert in alerts if alert['key'].startswith('site_inactive')]
+        assert [site['name'] for site in silent['sites']] == ['Créteil', 'Villejuif']
 
 
 class TestAudience:
@@ -258,6 +310,21 @@ class TestAudience:
 
         assert live_alerts(site_admin, [first], push=True) != []
         assert live_alerts(director, [first, second], push=True) == []
+
+    def test_a_holiday_the_site_is_closed_for_goes_unsaid(
+        self, app, client, an_afternoon_before_a_holiday
+    ):
+        rid = make_restaurant(app)
+        user = db.session.get(User, make_user(app))
+        _serves_every_day(rid)
+        _quiet(user, notify_holiday_approaching=True)
+        tomorrow = paris_today() + timedelta(days=1)
+
+        assert live_alerts(user, [rid], push=True) != []
+
+        _closed(rid, tomorrow, tomorrow)
+
+        assert live_alerts(user, [rid], push=True) == []
 
     def test_a_silent_site_is_a_supervisors_matter(self, app, client):
         _, first, second, director = _org_with_two_sites(app)

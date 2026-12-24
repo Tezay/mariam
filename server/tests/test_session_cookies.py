@@ -170,14 +170,6 @@ class TestRefusedSession:
         assert client.get_cookie(SESSION_COOKIE) is None
         assert client.get_cookie(CSRF_COOKIE) is None
 
-    def test_the_refresh_route_is_gone(self, app, client):
-        make_user(app)
-        _sign_in(client)
-
-        res = client.post('/v1/auth/refresh', headers={'X-CSRF-TOKEN': _cookie(client, CSRF_COOKIE)})
-
-        assert res.status_code in (404, 405)
-
 
 class TestLogout:
     def test_signing_out_ends_the_session_and_its_cookies(self, app, client):

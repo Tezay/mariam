@@ -1,14 +1,3 @@
-"""
-Organization model.
-
-An organization groups one or more restaurants (sites). It owns the public
-subdomain (`slug`) and acts as the top-level isolation boundary: an `org_admin`
-(director) administers every restaurant of its organization, while an
-admin/editor is confined to a single restaurant.
-
-Hierarchy: Organization -> Restaurant -> (Menu, Event, User, ...).
-"""
-
 from ..extensions import db
 from ..utils.time import utc_now_naive
 from .search import NAME_TEXT, trigram_index
@@ -21,8 +10,6 @@ RESERVED_ORG_SLUGS = frozenset({
 
 
 class Organization(db.Model):
-    """Client organization grouping one or more restaurants (sites)."""
-
     __tablename__ = 'organizations'
     __table_args__ = (trigram_index('ix_organizations_search_text', NAME_TEXT),)
 
@@ -38,18 +25,6 @@ class Organization(db.Model):
         lazy='dynamic',
         foreign_keys='Restaurant.organization_id',
     )
-
-    def to_dict(self, include_restaurants=False):
-        """Serialize the organization to a JSON-ready dict."""
-        data = {
-            'id': self.id,
-            'name': self.name,
-            'slug': self.slug,
-            'is_active': self.is_active,
-        }
-        if include_restaurants:
-            data['restaurants'] = [r.to_dict() for r in self.restaurants]
-        return data
 
     def __repr__(self):
         return f'<Organization {self.slug}: {self.name}>'

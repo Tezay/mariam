@@ -1273,16 +1273,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Full dietary tag and certification catalog.
-         * @description No authentication required. Returns all tag categories (with their tags)
-         *     and certification categories (with SVG logos), sorted by `sort_order`.
-         *
-         *     Used by the frontend to:
-         *     - Display labels, icons and colors
-         *     - Render SVG logos for certifications
-         *     - Populate selectors in the admin interface
-         */
+        /** The dietary tags and certifications, by category. */
         get: {
             parameters: {
                 query?: never;
@@ -1436,9 +1427,9 @@ export interface paths {
         head?: never;
         /**
          * Change the display name or the sign-in address, from a confirmed session.
-         * @description A new address ends every other session and opens a new one for the caller,
-         *     which is not confirmed; the previous address is told by email. An account
-         *     changes address twice a day at most.
+         * @description A new address ends every other session and withdraws this one's confirmation;
+         *     the previous address is told by email. An account changes address twice a day
+         *     at most.
          */
         patch: {
             parameters: {
@@ -3297,7 +3288,7 @@ export interface paths {
         /**
          * Change an account's role on the site, or turn it off: its sessions end at once.
          * @description Turning off an account that holds places beyond the caller's reach is refused
-         *     (403 `account_shared`), as are resetting its password or its second factors.
+         *     (403 `account_shared`).
          */
         patch: {
             parameters: {
@@ -6115,7 +6106,7 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Delete a dish that no menu has served. */
+        /** Delete a dish that no menu holds. */
         delete: {
             parameters: {
                 query?: never;
@@ -6282,7 +6273,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Delete the given dishes, keeping those a menu has served. */
+        /** Delete the given dishes, keeping those a menu holds. */
         post: {
             parameters: {
                 query?: never;
@@ -6519,8 +6510,8 @@ export interface paths {
         put?: never;
         /**
          * Send a CSV or Excel file of menus: one row a day, one column a category.
-         * @description The answer suggests which column holds the date, and which category each
-         *     other column fills. The import stays open thirty minutes.
+         * @description The answer suggests which category each column fills. The import stays open
+         *     thirty minutes.
          */
         post: {
             parameters: {
@@ -6570,7 +6561,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The menus a mapping of the columns would give, each day that has a menu flagged. */
+        /**
+         * The menus a mapping of the columns would give, one a day from `start_date`,
+         *     each day that has a menu flagged.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -6621,8 +6615,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Write the menus, as drafts unless `auto_publish`, and close the import.
-         * @description A day that has a menu is skipped, replaced or merged, as `duplicate_action` says.
+         * Write the menus, a new day as a draft, in place of the dishes of a day that
+         *     has a menu, and close the import.
          */
         post: {
             parameters: {
@@ -6637,7 +6631,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["MenuImportConfirm"];
+                    "application/json": components["schemas"]["MenuImportInput"];
                 };
             };
             responses: {
@@ -7893,8 +7887,6 @@ export interface components {
             name: string;
         };
         ActivationLink: {
-            /** @enum {string} */
-            link_type: "invite" | "first_admin";
             /**
              * Format: email
              * @description Suggested by the inviter, if any
@@ -8246,8 +8238,6 @@ export interface components {
             device_name: string;
             /** Format: date-time */
             created_at: string;
-            /** Format: date-time */
-            last_notified_at: string | null;
         };
         PushDeviceList: {
             items: components["schemas"]["PushDevice"][];
@@ -8564,7 +8554,7 @@ export interface components {
             role: "org_admin" | "admin" | "editor";
             /** @description Its sites in this organization; on a site's list, that site */
             sites: components["schemas"]["MemberSite"][];
-            /** @description It holds places beyond the caller's reach: it can be removed from here, but not turned off nor reset */
+            /** @description It holds places beyond the caller's reach: it can be removed from here but not turned off, and its password link leaves by email only */
             shared: boolean;
         };
         MemberList: {
@@ -8694,7 +8684,6 @@ export interface components {
             delta_pct: number | null;
         };
         Completeness: {
-            categories_filled_rate: number | null;
             photo_rate: number | null;
             chef_note_rate: number | null;
         };
@@ -8712,7 +8701,6 @@ export interface components {
         TrendPoint: {
             /** Format: date */
             date: string;
-            published_sites: number;
             views: number | null;
             unique_visitors: number | null;
             /** @description Positive votes that day */
@@ -8763,7 +8751,6 @@ export interface components {
             completeness: components["schemas"]["Completeness"];
         };
         PublicationSite: {
-            categories_filled_rate: number | null;
             photo_rate: number | null;
             chef_note_rate: number | null;
             site: string;
@@ -8801,7 +8788,6 @@ export interface components {
             views: number;
             unique_visitors: number;
             delta_pct: number | null;
-            sparkline: number[];
         };
         PageKindViews: {
             page_kind: string;
@@ -9455,7 +9441,7 @@ export interface components {
         KeptDish: {
             id: number;
             name: string;
-            /** @description Menus that served it, when that kept it */
+            /** @description Menus that hold it, when that kept it */
             usage_count?: number;
         };
         DishBatchDeleteResult: {
@@ -9477,56 +9463,28 @@ export interface components {
             /** @description Unchanged: the category already has a dish of that name */
             kept: components["schemas"]["KeptDish"][];
         };
-        AutoMapping: {
-            /** @description The column that looks like a date */
-            date?: string;
+        MenuImport: {
+            id: string;
+            columns: string[];
             /** @description Column to category id */
-            categories?: {
+            suggested_mapping: {
                 [key: string]: number;
             };
         };
-        MenuImport: {
-            id: string;
-            filename: string;
-            columns: string[];
-            /** @description The first ten rows */
-            preview_rows: {
-                [key: string]: string;
-            }[];
-            row_count: number;
-            delimiter: string | null;
-            auto_mapping: components["schemas"]["AutoMapping"];
-            detected_date_format: string | null;
-        };
-        ColumnMapping: {
-            csv_column: string;
-            /** @enum {string} */
-            target_field: "date" | "category" | "ignore";
-            category_id?: number | null;
-        };
-        DateConfig: {
-            /**
-             * @default from_file
-             * @enum {string}
-             */
-            mode?: "from_file" | "align_week" | "start_date";
-            /** @description YYYY-MM-DD */
-            start_date?: string | null;
-            /** @default true */
-            skip_weekends?: boolean;
-            /** @description A strptime format */
-            date_format?: string | null;
-            /** @default true */
-            auto_detect_tags?: boolean;
-        };
         MenuImportInput: {
-            column_mapping: components["schemas"]["ColumnMapping"][];
-            date_config?: components["schemas"]["DateConfig"];
+            /** @description Column to category id, without the columns to ignore */
+            column_mapping: {
+                [key: string]: number;
+            };
+            /**
+             * Format: date
+             * @description The day of the first row; each row is the next day
+             */
+            start_date: string;
         };
         ImportedItem: {
             category_id: number;
             name: string;
-            order: number;
             tags: string[];
             certifications: string[];
         };
@@ -9539,36 +9497,14 @@ export interface components {
         };
         MenuImportPreview: {
             menus: components["schemas"]["ImportedMenu"][];
-            total_count: number;
-            duplicates_count: number;
-            new_count: number;
-        };
-        MenuImportConfirm: {
-            column_mapping: components["schemas"]["ColumnMapping"][];
-            date_config?: components["schemas"]["DateConfig"];
-            /**
-             * @default skip
-             * @enum {string}
-             */
-            duplicate_action?: "skip" | "replace" | "merge";
-            /** @default false */
-            auto_publish?: boolean;
         };
         MenuImportResult: {
             imported_count: number;
             replaced_count: number;
-            skipped_count: number;
         };
         DishImport: {
             id: string;
-            filename: string;
             columns: string[];
-            /** @description The first ten rows */
-            preview_rows: {
-                [key: string]: string;
-            }[];
-            row_count: number;
-            delimiter: string | null;
             suggested_name_column: string | null;
             is_catalog_export: boolean;
             category_paths: string[];

@@ -26,14 +26,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The public API names its fields for good**: `pmr_access`, `?pmr=` and `pmr_count` become `wheelchair_access`, `?wheelchair_access=` and `wheelchair_access_count`, `logo_filename` becomes the full `logo_url`, and `vote_disabled` becomes `voting_disabled`.
 - **The compatibility promise covers the public reads**; the other routes serve the dashboard and may change with any release.
 - **Phones show everything a little larger**, dish photos sit inside their coloured box, and a dish name takes two lines before it is cut.
+- **Statistics compare whole weeks**, a Monday with Mondays: today is left out of the change, and a week with a closure shows none for its visits.
+- **News and closure reminders leave from 8 a.m.**, no longer at midnight.
+- **The dish search shows each site's menus as far ahead as its own page does**, no longer thirty days everywhere.
+- **The activity log records the chef's note and replacement dishes** of a published menu, and a site's export holds them.
 - **A release rolled back starts on the newer database**, whose schema it can read, instead of refusing to start.
 
 ### Removed
 
+- **Menu import options the dashboard never offered**, `.xls` files, which never opened, and the `flask seed-categories` command.
 - **`MARIAM_DB_RESET`, `MARIAM_MIGRATION_AUTOSTAMP` and `RESET_PASSWORD_EMAIL`**: no setting can wipe the database any more, and `flask user reset-password` gives the link.
 
 ### Fixed
 
+- **A closed day serves nothing**: its menu, if one was published, is no longer announced, rated, found by the search or counted, and a closed site no longer raises an attendance alert.
+- **An import no longer guesses a label from part of a word**: "cabillaud" is not organic, nor "spaghetti" pork-free.
+- **A damaged or uneven file, a category that groups others or a name too long** gives a clear message instead of failing an import.
+- **Moving dishes to another category takes their menus along**, and the category they left can be deleted.
+- **The low-rating alert reads the average rating**, and a failed reminder is not sent again to everyone.
+- **School holidays end the day before classes resume.**
+- **A vote forgets its device the next day**, as the privacy page says, no longer two days later.
+- **An account that imported a file can be deleted.**
 - **iPhones no longer zoom into a field** when it is touched.
 - **« Autour de moi » finds the visitor**: a security header kept the position from our own pages.
 - **The dashboard no longer shows the sign-in page when the server fails to answer**: it says so and offers to try again.

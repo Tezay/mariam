@@ -36,8 +36,8 @@ class MemberSchema(AccountFieldsSchema):
     shared = fields.Bool(
         required=True,
         metadata={'description': (
-            "It holds places beyond the caller's reach: it can be removed from here, "
-            "but not turned off nor reset"
+            "It holds places beyond the caller's reach: it can be removed from here but "
+            "not turned off, and its password link leaves by email only"
         )},
     )
 

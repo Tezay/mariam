@@ -16,10 +16,10 @@ from ..models.catalog import DishCatalog
 from ..models.restaurant import RestaurantServiceHours
 from ..utils.time import paris_today
 from .service_calendar import closures_by_site, first_open_day, is_open_on, menu_status
+from .site_status import NEXT_SERVICE_DAYS
 from .telemetry import live_page_kinds
 
 CATALOGUE_STARTED = 10
-NEXT_SERVICE_WITHIN = 60
 
 # The steps of a site's setup, in the order they are taken, with whether only
 # its admins can take them.
@@ -98,7 +98,7 @@ def _menus_due(site: Restaurant) -> list[date]:
 
 def _next_service(site: Restaurant) -> dict | None:
     start = paris_today() + timedelta(days=1)
-    end = start + timedelta(days=NEXT_SERVICE_WITHIN)
+    end = start + timedelta(days=NEXT_SERVICE_DAYS)
     closures = closures_by_site([site.id], start, end).get(site.id, [])
     day = first_open_day(site, start, end, closures)
     if day is None:

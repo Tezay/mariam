@@ -294,10 +294,7 @@ def close_day_uniques(app, day: date | None = None) -> int:
 def purge_telemetry(app) -> int:
     """Drop every dated analytics row older than the retention window."""
     with app.app_context():
-        try:
-            days = int(os.environ.get('TELEMETRY_RETENTION_DAYS', _DEFAULT_RETENTION_DAYS))
-        except ValueError:
-            days = _DEFAULT_RETENTION_DAYS
+        days = env_cap('TELEMETRY_RETENTION_DAYS', _DEFAULT_RETENTION_DAYS)
         cutoff = paris_today() - timedelta(days=days)
         try:
             deleted = PageViewRollup.query.filter(PageViewRollup.date < cutoff).delete()
@@ -385,7 +382,7 @@ def run_day_close_job(app) -> None:
     target = paris_today() - timedelta(days=1)
     if acquire_job_lock(f'mariam:day_close_lock:{target.isoformat()}', 3600):
         close_day_uniques(app, target)
-        forget_device_ids(app, before=target)
+        forget_device_ids(app)
 
 
 def run_purge_job(app) -> None:

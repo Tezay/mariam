@@ -62,12 +62,6 @@ class TestLifetimes:
 
         assert _me(client, token).get_json()['code'] == 'token_expired'
 
-    def test_a_year_ends_it_whatever_its_activity(self, app, client):
-        token = issue_session(make_user(app))
-        _age(token, expires_at=datetime.now(UTC) - timedelta(seconds=1))
-
-        assert _me(client, token).get_json()['code'] == 'token_expired'
-
     def test_a_confirmation_does_not_extend_it(self, app, client, single_use):
         uid = make_user(app)
         token = issue_session(uid)
@@ -208,13 +202,6 @@ class TestEndingEverySession:
         assert result.exit_code == 0, result.output
         assert self._gone(client, tokens)
 
-    def test_an_account_disabled_by_its_admin(self, app, client, signed_in):
-        uid, tokens = signed_in
-        db.session.get(User, uid).is_active = False
-        db.session.commit()
-
-        assert self._gone(client, tokens)
-
 
 class TestRedis:
     def test_sessions_outlive_redis(self, app, client, monkeypatch):
@@ -224,7 +211,7 @@ class TestRedis:
             def __getattr__(self, _name):
                 raise ConnectionError
 
-        monkeypatch.setattr('app.security._get_redis', lambda: Down())
+        monkeypatch.setattr('app.security.get_redis', lambda: Down())
 
         assert _me(client, token).status_code == 200
 

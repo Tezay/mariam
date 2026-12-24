@@ -10,6 +10,7 @@ from ..models import Menu, MenuCategory, MenuItem, Organization, PageViewRollup,
 from ..models.search import NAME_TEXT, SITE_TEXT
 from ..models.telemetry import VISITOR_PAGE_KINDS
 from ..utils.urls import public_base_url, public_page_path
+from .service_calendar import served_menus
 from .site_status import SERVING, site_statuses
 
 SORTS = ('relevance', 'distance', 'name', 'city', 'popular')
@@ -139,7 +140,7 @@ def menu_dishes(site_ids: list[int], day) -> dict[int, list[str]]:
         .filter(
             Menu.restaurant_id.in_(site_ids),
             Menu.date == day,
-            Menu.status == 'published',
+            served_menus(),
             main,
         )
         .order_by(

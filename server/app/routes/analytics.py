@@ -28,10 +28,10 @@ analytics_bp = Blueprint(
 )
 
 REPORTS = {
-    'overview': lambda scope, org_id, query: overview(scope, org_id),
-    'publications': lambda scope, org_id, query: publication_stats(scope),
-    'traffic': lambda scope, org_id, query: traffic_stats(scope, org_id),
-    'satisfaction': lambda scope, org_id, query: satisfaction_stats(scope),
+    'overview': lambda scope, org_id: overview(scope, org_id),
+    'publications': lambda scope, org_id: publication_stats(scope),
+    'traffic': lambda scope, org_id: traffic_stats(scope, org_id),
+    'satisfaction': lambda scope, org_id: satisfaction_stats(scope),
 }
 
 
@@ -40,7 +40,7 @@ def _report(name: str, cache_namespace: int, site_ids, org_id: int | None, query
     # A site's report leaves out the organization's own page, which the same
     # site seen from the organization counts: they must not share an entry.
     return cached_json(
-        cache_namespace, name, scope, lambda: REPORTS[name](scope, org_id, query),
+        cache_namespace, name, scope, lambda: REPORTS[name](scope, org_id),
         extra={'org': org_id},
     )
 

@@ -2,7 +2,7 @@ import re
 
 from flask import request
 from flask_smorest import Blueprint
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import contains_eager, selectinload
 
 from ..extensions import db
 from ..models import PAGE_KINDS, Event, Menu, Organization, Restaurant, SiteMembership
@@ -94,6 +94,7 @@ def list_org_news(query, org: str):
             Restaurant.is_active.is_(True),
             Event.status == 'published',
         )
+        .options(contains_eager(Event.restaurant))
         .order_by(Event.published_at.desc(), Event.id.desc())
     )
     body, headers = paginate(items, query['page'], query['per_page'])

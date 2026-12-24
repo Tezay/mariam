@@ -202,15 +202,14 @@ def delete_news(org: str, site: str, news_id: int):
     """Delete a news item and its images."""
     restaurant = member_site(org, site)
     item = _site_news(restaurant, news_id)
-    keys = [image.storage_key for image in item.images if image.storage_key]
-    if keys:
-        storage.delete_files(keys)
+    keys = [image.storage_key for image in item.images]
     audit(
         AuditLog.ACTION_EVENT_DELETE, restaurant,
         target_type='event', target_id=item.id, details={'title': item.title},
     )
     db.session.delete(item)
     db.session.commit()
+    storage.delete_files(keys)
 
 
 @news_bp.route('/<int:news_id>/publish', methods=['POST'])
@@ -292,12 +291,11 @@ def add_news_image(files, org: str, site: str, news_id: int):
         raise Problem(
             409, 'news_image_limit', f'Une actualité porte {NEWS_IMAGES_MAX} images au plus.'
         )
-    stored, filename = store_image(files['file'], f'events/{item.id}', NEWS_IMAGE_SIZE)
+    stored, _ = store_image(files['file'], f'events/{item.id}', NEWS_IMAGE_SIZE)
     image = EventImage(
         event_id=item.id,
         storage_key=stored['key'],
         url=stored['url'],
-        filename=filename,
         order=count,
     )
     db.session.add(image)
@@ -320,13 +318,14 @@ def delete_news_image(org: str, site: str, news_id: int, image_id: int):
     image = EventImage.query.filter_by(id=image_id, event_id=item.id).first()
     if image is None:
         raise Problem(404, 'news_image_not_found', 'Image introuvable.')
-    storage.delete_file(image.storage_key)
+    key = image.storage_key
     db.session.delete(image)
     audit(
         AuditLog.ACTION_EVENT_IMAGE_DELETE, restaurant,
         target_type='event_image', target_id=image_id,
     )
     db.session.commit()
+    storage.delete_file(key)
 
 
 @news_bp.route('/<int:news_id>/images/order', methods=['PUT'])

@@ -1,69 +1,33 @@
 from marshmallow import EXCLUDE, Schema, fields, validate
 
 
-class ColumnMappingSchema(Schema):
-    class Meta:
-        unknown = EXCLUDE
-    csv_column = fields.Str(required=True)
-    target_field = fields.Str(required=True, validate=validate.OneOf(['date', 'category', 'ignore']))
-    category_id = fields.Int(allow_none=True)
-
-
-class DateConfigSchema(Schema):
-    class Meta:
-        unknown = EXCLUDE
-    mode = fields.Str(
-        load_default='from_file', validate=validate.OneOf(['from_file', 'align_week', 'start_date'])
-    )
-    start_date = fields.Str(allow_none=True, metadata={'description': "YYYY-MM-DD"})
-    skip_weekends = fields.Bool(load_default=True)
-    date_format = fields.Str(allow_none=True, metadata={'description': "A strptime format"})
-    auto_detect_tags = fields.Bool(load_default=True)
-
-
 class ImportFileSchema(Schema):
     id = fields.Str(required=True)
-    filename = fields.Str(required=True)
     columns = fields.List(fields.Str(), required=True)
-    preview_rows = fields.List(
-        fields.Dict(keys=fields.Str(), values=fields.Str()),
-        required=True,
-        metadata={'description': "The first ten rows"},
-    )
-    row_count = fields.Int(required=True)
-    delimiter = fields.Str(allow_none=True, required=True)
-
-
-class AutoMappingSchema(Schema):
-    date = fields.Str(metadata={'description': "The column that looks like a date"})
-    categories = fields.Dict(
-        keys=fields.Str(), values=fields.Int(), metadata={'description': "Column to category id"}
-    )
 
 
 class MenuImportSchema(ImportFileSchema):
-    auto_mapping = fields.Nested(AutoMappingSchema, required=True)
-    detected_date_format = fields.Str(allow_none=True, required=True)
+    suggested_mapping = fields.Dict(
+        keys=fields.Str(), values=fields.Int(), required=True,
+        metadata={'description': "Column to category id"},
+    )
 
 
 class MenuImportInputSchema(Schema):
     class Meta:
         unknown = EXCLUDE
-    column_mapping = fields.List(fields.Nested(ColumnMappingSchema), required=True)
-    date_config = fields.Nested(DateConfigSchema, load_default=dict)
-
-
-class MenuImportConfirmSchema(MenuImportInputSchema):
-    duplicate_action = fields.Str(
-        load_default='skip', validate=validate.OneOf(['skip', 'replace', 'merge'])
+    column_mapping = fields.Dict(
+        keys=fields.Str(), values=fields.Int(), required=True,
+        metadata={'description': "Column to category id, without the columns to ignore"},
     )
-    auto_publish = fields.Bool(load_default=False)
+    start_date = fields.Date(
+        required=True, metadata={'description': "The day of the first row; each row is the next day"}
+    )
 
 
 class ImportedItemSchema(Schema):
     category_id = fields.Int(required=True)
     name = fields.Str(required=True)
-    order = fields.Int(required=True)
     tags = fields.List(fields.Str(), required=True)
     certifications = fields.List(fields.Str(), required=True)
 
@@ -76,15 +40,11 @@ class ImportedMenuSchema(Schema):
 
 class MenuImportPreviewSchema(Schema):
     menus = fields.List(fields.Nested(ImportedMenuSchema), required=True)
-    total_count = fields.Int(required=True)
-    duplicates_count = fields.Int(required=True)
-    new_count = fields.Int(required=True)
 
 
 class MenuImportResultSchema(Schema):
     imported_count = fields.Int(required=True)
     replaced_count = fields.Int(required=True)
-    skipped_count = fields.Int(required=True)
 
 
 class DishImportSchema(ImportFileSchema):

@@ -6,7 +6,6 @@ compute the fingerprint.
 from datetime import time
 
 from flask_smorest import Blueprint
-from sqlalchemy import or_
 
 from ..extensions import db
 from ..models.push_subscription import PushSubscription, endpoint_fingerprint
@@ -18,7 +17,7 @@ from ..schemas.notifications import (
     PushSubscriptionSchema,
 )
 from ..security import limiter
-from ..services.notification_service import get_vapid_public_key, send_push_notification
+from ..services.notification_service import IMAGES, get_vapid_public_key, send_push_notification
 from ..utils.time import as_utc
 from ..utils.urls import public_page_path
 from .scope import public_site
@@ -105,16 +104,11 @@ def put_subscription(body, org: str, site: str, subscription_id: str):
             422, 'subscription_id_mismatch',
             "L'identifiant ne correspond pas à l'adresse de l'abonnement.",
         )
-    # Also found by its endpoint: a row written without a fingerprint, by the
-    # previous release after a rollback, gets one here.
-    subscription = PushSubscription.query.filter(or_(
-        PushSubscription.endpoint_sha256 == subscription_id, PushSubscription.endpoint == endpoint
-    )).first()
+    subscription = PushSubscription.query.filter_by(endpoint_sha256=subscription_id).first()
     created = subscription is None
     if created:
-        subscription = PushSubscription(endpoint=endpoint)
+        subscription = PushSubscription(endpoint=endpoint, endpoint_sha256=subscription_id)
         db.session.add(subscription)
-    subscription.endpoint_sha256 = subscription_id
     subscription.restaurant_id = restaurant.id
     subscription.p256dh = body['keys']['p256dh']
     subscription.auth = body['keys']['auth']
@@ -163,13 +157,12 @@ def delete_subscription(org: str, site: str, subscription_id: str):
 def test_subscription(org: str, site: str, subscription_id: str):
     """Send a test notification to the subscribed browser."""
     subscription = _site_subscription(org, site, subscription_id)
-    sent = send_push_notification(subscription.get_subscription_info(), {
+    sent = send_push_notification(subscription.subscription_info(), {
         'title': 'Mariam — Test',
         'body': '✅ Les notifications fonctionnent !',
-        'icon': '/web-app-manifest-192x192.png',
-        'badge': '/favicon-96x96.png',
         'url': public_page_path(subscription.restaurant),
         'tag': 'test',
+        **IMAGES,
     })
     if not sent:
         raise Problem(502, 'push_failed', "La notification de test n'a pas pu être envoyée.")

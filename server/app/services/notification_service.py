@@ -1,16 +1,32 @@
 import json
 import logging
 import os
-from datetime import time, timedelta
+from collections.abc import Iterable
+from datetime import date, time, timedelta
 
 from pywebpush import WebPushException, webpush
 
+from ..extensions import db
+from ..models import (
+    AccountPushSubscription,
+    Event,
+    ExceptionalClosure,
+    Menu,
+    MenuItem,
+    PushSubscription,
+    Restaurant,
+)
 from ..utils.push_endpoint import is_push_service_url
 from ..utils.time import format_date_fr, paris_now, paris_today, weekday_fr
 from ..utils.urls import public_page_path
 from .redis_client import acquire_job_lock
+from .service_calendar import served_menus
 
 logger = logging.getLogger(__name__)
+
+# Paris hours of what goes out at no hour its reader chose.
+SENDING_HOURS = range(8, 21)
+IMAGES = {'icon': '/web-app-manifest-192x192.png', 'badge': '/favicon-96x96.png'}
 
 
 def get_vapid_claims():
@@ -86,9 +102,6 @@ def send_push_notification(subscription_info: dict, payload: dict) -> bool:
 
 
 def _remove_subscription(endpoint: str):
-    from ..extensions import db
-    from ..models import AccountPushSubscription, PushSubscription
-
     for model in (PushSubscription, AccountPushSubscription):
         sub = model.query.filter_by(endpoint=endpoint).first()
         if sub:
@@ -97,289 +110,169 @@ def _remove_subscription(endpoint: str):
             logger.info('%s %s removed', model.__name__, sub.id)
 
 
-def _format_menu_body(menu_items: list[dict]) -> str | None:
-    """None when there is nothing to announce."""
-    if not menu_items:
+def send_to_all(subscriptions: Iterable, payload: dict) -> int:
+    # Read before the first send: dropping a dead endpoint commits, and a row
+    # deleted meanwhile could no longer be read.
+    infos = [subscription.subscription_info() for subscription in subscriptions]
+    return sum(send_push_notification(info, payload) for info in infos)
+
+
+def _menu_body(items: Iterable[MenuItem]) -> str:
+    """The first dish of each category still in stock."""
+    first: dict[int, str] = {}
+    for item in items:
+        if not item.is_out_of_stock:
+            first.setdefault(item.category_id, item.dish.name)
+    return '\n'.join(f'• {name}' for name in first.values())
+
+
+def menu_payload(menu: Menu, tomorrow: bool) -> dict | None:
+    """None when no dish is left to announce."""
+    body = _menu_body(menu.items)
+    if not body:
         return None
-
-    seen: dict[int | None, str] = {}
-    for item in menu_items:
-        if item.get('is_out_of_stock'):
-            continue
-        category_id = item.get('category_id')
-        name = (item.get('dish') or {}).get('name', '')
-        if category_id not in seen and name:
-            seen[category_id] = name
-
-    lines = [f"• {name}" for name in seen.values()]
-    return '\n'.join(lines) if lines else None
-
-
-def build_today_menu_payload(menu_items: list[dict], url: str) -> dict | None:
-    """None when there is no menu to announce."""
-    body = _format_menu_body(menu_items)
-    if body is None:
-        return None
-
+    page = public_page_path(menu.restaurant, menu.date if tomorrow else None)
     return {
-        'title': '\U0001F37D\uFE0F Menu du jour',
+        'title': (
+            f'\U0001F37D\uFE0F Menu de demain ({weekday_fr(menu.date)})'
+            if tomorrow else '\U0001F37D\uFE0F Menu du jour'
+        ),
         'body': body,
-        'icon': '/web-app-manifest-192x192.png',
-        'badge': '/favicon-96x96.png',
-        'url': url,
-        'tag': f"menu-today-{paris_today().isoformat()}",
-    }
-
-
-def build_tomorrow_menu_payload(menu_items: list[dict], url: str) -> dict | None:
-    """None when there is no menu to announce."""
-    body = _format_menu_body(menu_items)
-    if body is None:
-        return None
-
-    tomorrow = paris_today() + timedelta(days=1)
-
-    return {
-        'title': f'\U0001F37D\uFE0F Menu de demain ({weekday_fr(tomorrow)})',
-        'body': body,
-        'icon': '/web-app-manifest-192x192.png',
-        'badge': '/favicon-96x96.png',
-        'url': url,
-        'tag': f"menu-tomorrow-{tomorrow.isoformat()}",
-    }
-
-
-def build_event_payload(event_title: str, event_date: str, url: str, tomorrow: bool) -> dict:
-    """The reminder a day ahead, or a week ahead."""
-    body = f"{'Demain' if tomorrow else 'Dans une semaine'} \u2014 {event_date}"
-
-    return {
-        'title': event_title,
-        'body': body,
-        'icon': '/web-app-manifest-192x192.png',
-        'badge': '/favicon-96x96.png',
-        'url': url,
-        'tag': f"event-{event_title[:20]}-{'tomorrow' if tomorrow else '7days'}",
+        'url': page,
+        'tag': f"menu-{'tomorrow' if tomorrow else 'today'}-{menu.date.isoformat()}",
+        **IMAGES,
     }
 
 
 def check_and_send_notifications(app):
     """Run every minute. A Redis lock keeps two scheduler instances from sending twice."""
     with app.app_context():
-        from ..extensions import db
-        from ..models.menu import Menu
-        from ..models.push_subscription import PushSubscription
-        from ..models.restaurant import Restaurant
-
         now = paris_now()
-        current_time = time(now.hour, now.minute)
-        today = paris_today()
-        tomorrow = today + timedelta(days=1)
-
-        lock_key = f"mariam:notif_lock:{now.strftime('%Y%m%d%H%M')}"
-        if not _acquire_lock(lock_key, ttl=55):
+        if not acquire_job_lock(f'mariam:notif_lock:{now:%Y%m%d%H%M}', 55):
             return
-
-        sent_count = 0
-
+        minute = time(now.hour, now.minute)
         try:
-            today_subs = PushSubscription.query.filter(
-                PushSubscription.notify_today_menu,
-                PushSubscription.notify_today_menu_time == current_time,
-            ).all()
-
-            if today_subs:
-                # One menu query per site, not per subscriber.
-                by_restaurant = {}
-                for sub in today_subs:
-                    by_restaurant.setdefault(sub.restaurant_id, []).append(sub)
-
-                for restaurant_id, subs in by_restaurant.items():
-                    restaurant = db.session.get(Restaurant, restaurant_id)
-                    if not restaurant or not restaurant.is_active:
-                        continue
-
-                    menu = Menu.query.filter_by(
-                        restaurant_id=restaurant_id,
-                        date=today,
-                        status='published'
-                    ).first()
-
-                    items = [item.to_dict() for item in menu.items] if menu else []
-                    payload = build_today_menu_payload(items, public_page_path(restaurant))
-
-                    if payload is not None:
-                        for sub in subs:
-                            if send_push_notification(sub.get_subscription_info(), payload):
-                                sub.last_notified_at = now
-                                sent_count += 1
-
-                db.session.commit()
-
-            tomorrow_subs = PushSubscription.query.filter(
-                PushSubscription.notify_tomorrow_menu,
-                PushSubscription.notify_tomorrow_menu_time == current_time,
-            ).all()
-
-            if tomorrow_subs:
-                by_restaurant = {}
-                for sub in tomorrow_subs:
-                    by_restaurant.setdefault(sub.restaurant_id, []).append(sub)
-
-                for restaurant_id, subs in by_restaurant.items():
-                    restaurant = db.session.get(Restaurant, restaurant_id)
-                    if not restaurant or not restaurant.is_active:
-                        continue
-
-                    menu = Menu.query.filter_by(
-                        restaurant_id=restaurant_id,
-                        date=tomorrow,
-                        status='published'
-                    ).first()
-
-                    items = [item.to_dict() for item in menu.items] if menu else []
-                    payload = build_tomorrow_menu_payload(
-                        items, public_page_path(restaurant, tomorrow)
-                    )
-
-                    if payload is not None:
-                        for sub in subs:
-                            if send_push_notification(sub.get_subscription_info(), payload):
-                                sub.last_notified_at = now
-                                sent_count += 1
-
-                db.session.commit()
-
-            sent_count = _check_event_notifications(db, now, sent_count)
-
-            sent_count = _check_closure_notifications(db, now, sent_count)
-
+            sent = _send_menus(
+                PushSubscription.query.filter(
+                    PushSubscription.notify_today_menu,
+                    PushSubscription.notify_today_menu_time == minute,
+                ).all(),
+                tomorrow=False,
+            )
+            sent += _send_menus(
+                PushSubscription.query.filter(
+                    PushSubscription.notify_tomorrow_menu,
+                    PushSubscription.notify_tomorrow_menu_time == minute,
+                ).all(),
+                tomorrow=True,
+            )
+            # Until midnight: a closure decided tonight for tomorrow cannot wait.
+            if now.hour >= SENDING_HOURS.start:
+                sent += _send_event_reminders()
+                sent += _send_closure_reminders()
         except Exception as e:
-            logger.error("check_and_send_notifications failed: %s", e)
+            logger.error('check_and_send_notifications failed: %s', e)
             db.session.rollback()
+            return
+        if sent:
+            logger.info('%d push notification(s) sent', sent)
 
-        if sent_count > 0:
-            logger.info(f"{sent_count} push notification(s) sent")
+
+def _send_menus(subscribers: list[PushSubscription], tomorrow: bool) -> int:
+    if not subscribers:
+        return 0
+    by_site: dict[int, list[PushSubscription]] = {}
+    for subscriber in subscribers:
+        by_site.setdefault(subscriber.restaurant_id, []).append(subscriber)
+
+    ahead = 1 if tomorrow else 0
+    menus = Menu.query.join(Restaurant, Restaurant.id == Menu.restaurant_id).filter(
+        Menu.restaurant_id.in_(by_site),
+        Menu.date == paris_today() + timedelta(days=ahead),
+        served_menus(),
+        Restaurant.is_active.is_(True),
+        Restaurant.menu_days_ahead >= ahead,
+    )
+    batches = [(by_site[menu.restaurant_id], menu_payload(menu, tomorrow)) for menu in menus]
+    return sum(send_to_all(site, payload) for site, payload in batches if payload)
 
 
-def _check_event_notifications(db, now, sent_count: int) -> int:
-    """Send the week and day reminders of published events; returns the updated count."""
-    from ..models.event import Event
-    from ..models.push_subscription import PushSubscription
-    from ..models.restaurant import Restaurant
+def _reminder_due(item: Event | ExceptionalClosure, day: date) -> str | None:
+    """Which reminder the day calls for, `7d` or `1d`, marking it sent."""
+    days_left = (day - paris_today()).days
+    if days_left not in (1, 7):
+        return None
+    flag = f'notified_{days_left}d'
+    if getattr(item, flag):
+        return None
+    setattr(item, flag, True)
+    return f'{days_left}d'
 
-    today = paris_today()
-    target_7d = today + timedelta(days=7)
-    target_1d = today + timedelta(days=1)
 
+def _send_reminders(reminders: list[tuple[int, dict]]) -> int:
+    """Send each `(site, payload)` to the subscribers of the site's events."""
+    # The marks are saved first: a failure half-way must not send the whole
+    # batch again the next minute.
+    db.session.commit()
+    return sum(
+        send_to_all(
+            PushSubscription.query.filter(
+                PushSubscription.restaurant_id == site_id, PushSubscription.notify_events
+            ).all(),
+            payload,
+        )
+        for site_id, payload in reminders
+    )
+
+
+def _reminder_days() -> list[date]:
+    return [paris_today() + timedelta(days=days) for days in (1, 7)]
+
+
+def _send_event_reminders() -> int:
     events = Event.query.join(Restaurant, Restaurant.id == Event.restaurant_id).filter(
         Restaurant.is_active.is_(True),
         Event.status == 'published',
-        Event.event_date.in_([target_7d, target_1d]),
-    ).all()
-
-    for event in events:
-        is_7d = (event.event_date == target_7d) and not event.notified_7d
-        is_1d = (event.event_date == target_1d) and not event.notified_1d
-
-        if not is_7d and not is_1d:
+        Event.event_date.in_(_reminder_days()),
+    )
+    reminders = []
+    for event in events.all():
+        due = _reminder_due(event, event.event_date)
+        if due is None:
             continue
-
-        date_str = format_date_fr(event.event_date, weekday=True, year=False)
-        url = public_page_path(db.session.get(Restaurant, event.restaurant_id))
-        payload = build_event_payload(event.title, date_str, url, tomorrow=is_1d)
-
-        subs = PushSubscription.query.filter(
-            PushSubscription.restaurant_id == event.restaurant_id,
-            PushSubscription.notify_events,
-        ).all()
-
-        event_sent = 0
-        for sub in subs:
-            if send_push_notification(sub.get_subscription_info(), payload):
-                sub.last_notified_at = now
-                event_sent += 1
-
-        if is_7d:
-            event.notified_7d = True
-        if is_1d:
-            event.notified_1d = True
-
-        sent_count += event_sent
-        if event_sent:
-            logger.info(f"Event '{event.title}' ({'tomorrow' if is_1d else '7days'}) : {event_sent} notification(s)")
-
-    db.session.commit()
-    return sent_count
+        when = 'Demain' if due == '1d' else 'Dans une semaine'
+        reminders.append((event.restaurant_id, {
+            'title': event.title,
+            'body': f'{when} — {format_date_fr(event.event_date, weekday=True, year=False)}',
+            'url': public_page_path(event.restaurant),
+            'tag': f'event-{event.id}-{due}',
+            **IMAGES,
+        }))
+    return _send_reminders(reminders)
 
 
-def _check_closure_notifications(db, now, sent_count: int) -> int:
+def _send_closure_reminders() -> int:
     """Closures go to the subscribers of event reminders: they share notify_events."""
-    from ..models.exceptional_closure import ExceptionalClosure
-    from ..models.push_subscription import PushSubscription
-    from ..models.restaurant import Restaurant
-    from ..utils.time import paris_today
-
-    today = paris_today()
-    target_7d = today + timedelta(days=7)
-    target_1d = today + timedelta(days=1)
-
     closures = ExceptionalClosure.query.join(
         Restaurant, Restaurant.id == ExceptionalClosure.restaurant_id
     ).filter(
         Restaurant.is_active.is_(True),
-        ExceptionalClosure.start_date.in_([target_7d, target_1d]),
-    ).all()
-
-    for closure in closures:
-        is_7d = (closure.start_date == target_7d) and not closure.notified_7d
-        is_1d = (closure.start_date == target_1d) and not closure.notified_1d
-
-        if not is_7d and not is_1d:
+        ExceptionalClosure.start_date.in_(_reminder_days()),
+    )
+    reminders = []
+    for closure in closures.all():
+        due = _reminder_due(closure, closure.start_date)
+        if due is None:
             continue
-
-        if closure.start_date == closure.end_date:
-            date_label = format_date_fr(closure.start_date, year=False)
-        else:
-            date_label = (f'du {format_date_fr(closure.start_date, year=False)} '
-                          f'au {format_date_fr(closure.end_date, year=False)}')
-
-        reason_suffix = f' — {closure.reason}' if closure.reason else ''
-        title = 'Fermeture exceptionnelle'
-        body = (f"Demain{reason_suffix}" if is_1d else f"Dans une semaine — {date_label}{reason_suffix}")
-
-        payload = {
-            'title': title,
-            'body': body,
-            'icon': '/web-app-manifest-192x192.png',
-            'badge': '/favicon-96x96.png',
+        first = format_date_fr(closure.start_date, year=False)
+        last = format_date_fr(closure.end_date, year=False)
+        dates = first if first == last else f'du {first} au {last}'
+        when = 'Demain' if due == '1d' else f'Dans une semaine — {dates}'
+        reminders.append((closure.restaurant_id, {
+            'title': 'Fermeture exceptionnelle',
+            'body': f'{when} — {closure.reason}' if closure.reason else when,
             'url': public_page_path(db.session.get(Restaurant, closure.restaurant_id)),
-            'tag': f"closure-{closure.id}-{'1d' if is_1d else '7d'}",
-        }
-
-        subs = PushSubscription.query.filter(
-            PushSubscription.restaurant_id == closure.restaurant_id,
-            PushSubscription.notify_events,
-        ).all()
-
-        closure_sent = 0
-        for sub in subs:
-            if send_push_notification(sub.get_subscription_info(), payload):
-                sub.last_notified_at = now
-                closure_sent += 1
-
-        if is_7d:
-            closure.notified_7d = True
-        if is_1d:
-            closure.notified_1d = True
-
-        sent_count += closure_sent
-        if closure_sent:
-            logger.info(f"\U0001F6AB Fermeture {date_label} ({'1d' if is_1d else '7d'}) : {closure_sent} notification(s)")
-
-    db.session.commit()
-    return sent_count
-
-
-def _acquire_lock(lock_key: str, ttl: int = 55) -> bool:
-    return acquire_job_lock(lock_key, ttl)
+            'tag': f'closure-{closure.id}-{due}',
+            **IMAGES,
+        }))
+    return _send_reminders(reminders)

@@ -1,24 +1,19 @@
 import csv
 import io
 import re
+from collections.abc import Callable
+
+import chardet
+from openpyxl import load_workbook
 
 from ..models import CertificationKeyword, DietaryTagKeyword
 from .text_match import normalize
 
+SHORT_KEYWORD = 3
+
 
 def detect_encoding(file_content: bytes) -> str:
-    try:
-        import chardet
-        result = chardet.detect(file_content)
-        return result.get('encoding', 'utf-8') or 'utf-8'
-    except ImportError:
-        for encoding in ['utf-8', 'utf-8-sig', 'latin-1', 'cp1252']:
-            try:
-                file_content.decode(encoding)
-                return encoding
-            except (UnicodeDecodeError, LookupError):
-                continue
-        return 'utf-8'
+    return chardet.detect(file_content)['encoding'] or 'utf-8'
 
 
 def detect_delimiter(sample: str) -> str:
@@ -35,77 +30,84 @@ def detect_delimiter(sample: str) -> str:
 
 
 def parse_csv_content(content: str, delimiter: str) -> tuple[list[str], list[dict]]:
-    reader = csv.DictReader(io.StringIO(content), delimiter=delimiter)
+    # A row shorter or longer than the header still reads: empty cells, or cells dropped.
+    reader = csv.DictReader(io.StringIO(content), delimiter=delimiter, restval='')
     columns = list(reader.fieldnames or [])
-    rows = list(reader)
-    return columns, rows
+    return columns, [{column: row[column] for column in columns} for row in reader]
 
 
 def parse_excel_content(file_content: bytes) -> tuple[list[str], list[dict]]:
-    try:
-        from openpyxl import load_workbook
-        wb = load_workbook(filename=io.BytesIO(file_content), read_only=True, data_only=True)
-        ws = wb.active
-        rows_iter = ws.iter_rows(values_only=True)
-        headers = next(rows_iter, None)
-        if not headers:
-            return [], []
-        columns = [str(h).strip() if h else f'Column_{i}' for i, h in enumerate(headers)]
-        rows = []
-        for row in rows_iter:
-            row_dict = {columns[i]: str(v).strip() if v is not None else ''
-                        for i, v in enumerate(row) if i < len(columns)}
-            if any(row_dict.values()):
-                rows.append(row_dict)
-        wb.close()
-        return columns, rows
-    except ImportError:
-        raise ValueError("La bibliothèque openpyxl n'est pas installée pour lire les fichiers Excel.") from None
+    wb = load_workbook(filename=io.BytesIO(file_content), read_only=True, data_only=True)
+    rows_iter = wb.active.iter_rows(values_only=True)
+    headers = next(rows_iter, None)
+    if not headers:
+        return [], []
+    columns = [str(h).strip() if h else f'Column_{i}' for i, h in enumerate(headers)]
+    rows = []
+    for row in rows_iter:
+        cells = [str(value).strip() if value is not None else '' for value in row]
+        if any(cells):
+            cells += [''] * (len(columns) - len(cells))
+            rows.append(dict(zip(columns, cells, strict=False)))
+    wb.close()
+    return columns, rows
 
 
-def parse_upload(file) -> tuple[list[str], list[dict], str | None]:
-    """Parse a CSV or Excel upload into (columns, rows, delimiter).
-
-    The delimiter is None for Excel. Raises ValueError on an unsupported format or
-    an empty file.
-    """
+def parse_upload(file) -> tuple[list[str], list[dict]]:
+    """A CSV or Excel upload as `(columns, rows)`; ValueError when it cannot be read."""
     filename = (file.filename or '').lower()
-    if not (filename.endswith('.csv') or filename.endswith('.xlsx') or filename.endswith('.xls')):
+    if not filename.endswith(('.csv', '.xlsx')):
         raise ValueError('Format non supporté. Utilisez CSV ou Excel (.xlsx)')
 
     file_content = file.read()
-    if filename.endswith('.xlsx') or filename.endswith('.xls'):
-        columns, rows = parse_excel_content(file_content)
-        delimiter = None
-    else:
-        encoding = detect_encoding(file_content)
-        content = file_content.decode(encoding).replace('\r\n', '\n').replace('\r', '\n')
-        delimiter = detect_delimiter(content)
-        columns, rows = parse_csv_content(content, delimiter)
+    try:
+        if filename.endswith('.xlsx'):
+            columns, rows = parse_excel_content(file_content)
+        else:
+            content = file_content.decode(detect_encoding(file_content), errors='replace')
+            content = content.replace('\r\n', '\n').replace('\r', '\n')
+            columns, rows = parse_csv_content(content, detect_delimiter(content))
+    except Exception:
+        # openpyxl and csv raise whatever a damaged file leads them to.
+        raise ValueError('Fichier illisible ou abîmé.') from None
 
     if not columns:
         raise ValueError('Fichier vide ou impossible de lire les colonnes')
     if not rows:
         raise ValueError('Aucune donnée trouvée dans le fichier')
-
-    return columns, rows, delimiter
+    return columns, rows
 
 
 def normalize_label(label: str) -> str:
     return normalize(label)
 
 
-def detect_tags_from_text(text: str) -> dict:
-    text_lower = text.lower()
-    detected_tag_ids: set[str] = set()
-    detected_cert_ids: set[str] = set()
-    for tk in DietaryTagKeyword.query.all():
-        if tk.keyword in text_lower:
-            detected_tag_ids.add(tk.tag_id)
-    for ck in CertificationKeyword.query.all():
-        if ck.keyword in text_lower:
-            detected_cert_ids.add(ck.certification_id)
-    return {'tags': sorted(detected_tag_ids), 'certifications': sorted(detected_cert_ids)}
+def _keyword_pattern(keyword: str) -> re.Pattern:
+    if not re.search(r'\w', keyword):
+        # An emoji counts wherever it sits, even against a letter.
+        return re.compile(re.escape(keyword))
+    # From the start of a word, so that "végétarien" finds "végétariennes"; a
+    # short one must be the whole word: "ab" is not in "abricot".
+    end = r'(?!\w)' if len(keyword) <= SHORT_KEYWORD else ''
+    return re.compile(rf'(?<!\w){re.escape(keyword)}{end}')
+
+
+def label_finder() -> Callable[[str], dict[str, list[str]]]:
+    """A function that finds the dietary tags and certifications a text names."""
+    tags = [(_keyword_pattern(row.keyword), row.tag_id) for row in DietaryTagKeyword.query]
+    certifications = [
+        (_keyword_pattern(row.keyword), row.certification_id)
+        for row in CertificationKeyword.query
+    ]
+
+    def find(text: str) -> dict[str, list[str]]:
+        lowered = text.lower()
+        return {
+            'tags': sorted({id for pattern, id in tags if pattern.search(lowered)}),
+            'certifications': sorted({id for pattern, id in certifications if pattern.search(lowered)}),
+        }
+
+    return find
 
 
 def clean_item_name(name: str) -> str:

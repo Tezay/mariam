@@ -1,6 +1,7 @@
 """A site's menu categories: one level of subcategories, ordered, some protected."""
 from app.extensions import db
-from app.models import MenuCategory
+from app.models import CategorySubstitution, DishCatalog, Menu, MenuCategory, MenuItem
+from app.utils.time import paris_today
 from conftest import auth_headers, get_token, make_category, make_restaurant, make_user, site_path
 
 
@@ -9,6 +10,20 @@ def _admin(app, client, role='admin'):
     make_user(app, email=f'{role}@mariam.app', role=role, restaurant_id=rid)
     headers = auth_headers(get_token(client, email=f'{role}@mariam.app'))
     return rid, f'{site_path(rid)}/categories', headers
+
+
+def _serve(rid, category_id):
+    """A menu with a dish of the category, and one to replace it."""
+    dish = DishCatalog(restaurant_id=rid, category_id=category_id, name='Poulet')
+    menu = Menu(restaurant_id=rid, date=paris_today(), status='published')
+    db.session.add_all([dish, menu])
+    db.session.flush()
+    db.session.add_all([
+        MenuItem(menu_id=menu.id, category_id=category_id, dish_id=dish.id),
+        CategorySubstitution(menu_id=menu.id, category_id=category_id, dish_id=dish.id, order=0),
+    ])
+    db.session.commit()
+    return dish
 
 
 class TestRead:
@@ -56,6 +71,20 @@ class TestCreate:
     def test_a_blank_label_is_refused(self, app, client):
         _, path, headers = _admin(app, client)
         assert client.post(path, json={'label': '   '}, headers=headers).status_code == 422
+
+    def test_its_first_subcategory_may_take_the_dishes_menus_included(self, app, client):
+        rid, path, headers = _admin(app, client)
+        parent = make_category(app, rid)
+        dish = _serve(rid, parent)
+
+        child = client.post(
+            path, json={'label': 'Viandes', 'parent_id': parent, 'move_dishes': True},
+            headers=headers,
+        ).get_json()['id']
+
+        assert dish.category_id == child
+        assert MenuItem.query.one().category_id == child
+        assert CategorySubstitution.query.one().category_id == child
 
     def test_only_an_admin_creates_one(self, app, client):
         _, path, headers = _admin(app, client, role='editor')
@@ -111,6 +140,20 @@ class TestDelete:
         category = make_category(app, rid)
         assert client.delete(f'{path}/{category}', headers=headers).status_code == 204
         assert db.session.get(MenuCategory, category) is None
+
+    def test_the_menus_keep_a_dish_moved_out_of_a_deleted_category(self, app, client):
+        rid, path, headers = _admin(app, client)
+        category, refuge = make_category(app, rid), make_category(app, rid, label='Plats')
+        dish = _serve(rid, category)
+
+        kept = client.delete(f'{path}/{category}', headers=headers)
+        dish.category_id = refuge
+        db.session.commit()
+        gone = client.delete(f'{path}/{category}', headers=headers)
+
+        assert (kept.status_code, gone.status_code) == (409, 204)
+        assert MenuItem.query.one().category_id == refuge
+        assert CategorySubstitution.query.one().category_id == refuge
 
     def test_a_protected_category_stays(self, app, client):
         rid, path, headers = _admin(app, client)

@@ -11,7 +11,7 @@ x-backend-env: &backend-env
   JWT_SECRET_KEY: ${JWT_SECRET_KEY:-jwt-secret-key-change-in-production}
   DEVICE_ID_SECRET: ${DEVICE_ID_SECRET:-dev-device-secret-change-me}
   MFA_ISSUER_NAME: MARIAM
-  FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+  FRONTEND_URL: ${FRONTEND_URL:-https://localhost:5173}
   WEBAUTHN_RP_ID: localhost
   WEBAUTHN_RP_NAME: MARIAM
   WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-https://localhost:5173}

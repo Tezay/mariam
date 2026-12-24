@@ -295,8 +295,13 @@ class TestStatsBatch:
         make_user(app)
         token = get_token(client)
         mine = _create_dish(client, token, name='Poulet').get_json()['id']
+        make_user(app, email='b@mariam.app', restaurant_id=make_restaurant(app, 'RU B', 'RU_B'))
+        other = get_token(client, email='b@mariam.app')
+        theirs = _create_dish(client, other, name='Gratin').get_json()['id']
 
-        res = client.get(f'{_dishes(client, token)}/stats?ids={mine},999999', headers=auth_headers(token))
+        res = client.get(
+            f'{_dishes(client, token)}/stats?ids={mine},{theirs}', headers=auth_headers(token)
+        )
 
         assert [stats['dish_id'] for stats in res.get_json()['items']] == [mine]
 
@@ -685,9 +690,11 @@ class TestNovelties:
 
 
 class TestServiceHistory:
-    def test_planned_days_are_not_served_yet(self, app, client):
+    def test_neither_a_planned_day_nor_a_draft_counts_as_served(self, app, client):
         import datetime
 
+        from app.extensions import db
+        from app.models import Menu
         from app.utils.time import paris_today
 
         make_restaurant(app)
@@ -697,13 +704,18 @@ class TestServiceHistory:
         dish = _create_dish(client, token, name='Curry').get_json()
         _serve(client, token, dish['id'], today - datetime.timedelta(days=3))
         _serve(client, token, dish['id'], today + datetime.timedelta(days=2))
+        draft = today - datetime.timedelta(days=1)
+        _serve(client, token, dish['id'], draft)
+        Menu.query.filter_by(date=draft).one().status = 'draft'
+        db.session.commit()
 
         listed = client.get(f'{_dishes(client, token)}/{dish["id"]}', headers=auth_headers(token))
         stats = client.get(f'{_dishes(client, token)}/{dish["id"]}/stats', headers=auth_headers(token))
 
         served = (today - datetime.timedelta(days=3)).isoformat()
-        assert listed.get_json()['last_served'] == served
+        assert (listed.get_json()['last_served'], listed.get_json()['usage_count']) == (served, 1)
         assert stats.get_json()['recent_services'] == [served]
+        assert (stats.get_json()['week'], stats.get_json()['year']) == (1, 1)
 
     def test_idle_dishes_include_those_never_served_for_as_long(self, app, client):
         import datetime

@@ -225,7 +225,7 @@ def audit(
     )
 
 
-def store_image(upload, prefix: str, max_size: int | None = None) -> tuple[dict, str]:
+def store_image(upload, prefix: str, max_size: int) -> tuple[dict, str]:
     """Check, convert and store an uploaded image: its stored `key` and `url`, and
     the name it was stored under. `max_size` bounds its longer side, in pixels.
     """
@@ -238,9 +238,7 @@ def store_image(upload, prefix: str, max_size: int | None = None) -> tuple[dict,
     if len(data) > storage.MAX_FILE_SIZE:
         raise Problem(422, 'image_invalid', 'Fichier trop volumineux (5 Mo au plus).')
     try:
-        data, filename, content_type = storage.process_image(
-            data, upload.filename, upload.content_type or 'application/octet-stream', max_size
-        )
+        data, filename, content_type = storage.process_image(data, upload.filename, max_size)
     except ValueError as err:
         raise Problem(422, 'image_invalid', str(err)) from None
     stored = storage.upload_file(data, filename, prefix=prefix, content_type=content_type)

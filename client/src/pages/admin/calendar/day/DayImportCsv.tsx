@@ -1,18 +1,15 @@
 import { useState } from 'react';
 import { ChevronRight, Check } from 'lucide-react';
 import { useSiteRef } from '@/contexts/SiteContext';
-import {
-  menuImportsApi,
-  type ColumnMapping,
-  type MenuImport,
-  type MenuImportPreview,
-} from '@/lib/api/imports';
+import { getApiErrorMessage } from '@/lib/api/errors';
+import { menuImportsApi, type MenuImport, type MenuImportPreview } from '@/lib/api/imports';
 import { notify } from '@/lib/toast';
 import type { MenuCategory } from '@/lib/api/categories';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from '@/components/ui/sheet';
 import { CsvStepIndicator } from '@/components/csv-import/CsvStepIndicator';
 import { CsvDropzone } from '@/components/csv-import/CsvDropzone';
+import { categoryOptions } from '@/features/catalog/categories';
 
 type Step = 'upload' | 'mapping' | 'preview';
 
@@ -47,7 +44,7 @@ export function DayImportCsv({
   const site = useSiteRef();
   const [step, setStep] = useState<Step>('upload');
   const [uploadData, setUploadData] = useState<MenuImport | null>(null);
-  const [mapping, setMapping] = useState<ColumnMapping[]>([]);
+  const [mapping, setMapping] = useState<Record<string, number>>({});
   const [previewData, setPreviewData] = useState<MenuImportPreview | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +52,7 @@ export function DayImportCsv({
   const reset = () => {
     setStep('upload');
     setUploadData(null);
-    setMapping([]);
+    setMapping({});
     setPreviewData(null);
     setError(null);
   };
@@ -66,16 +63,10 @@ export function DayImportCsv({
     try {
       const data = await menuImportsApi.create(site, file);
       setUploadData(data);
-      const cols: ColumnMapping[] = data.columns.map((col) => {
-        const autoCategory = data.auto_mapping.categories?.[col];
-        if (autoCategory)
-          return { csv_column: col, target_field: 'category', category_id: autoCategory };
-        return { csv_column: col, target_field: 'ignore' };
-      });
-      setMapping(cols);
+      setMapping(data.suggested_mapping);
       setStep('mapping');
-    } catch {
-      setError('Erreur lors du chargement du fichier.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Erreur lors du chargement du fichier.'));
     } finally {
       setIsLoading(false);
     }
@@ -86,15 +77,14 @@ export function DayImportCsv({
     setIsLoading(true);
     setError(null);
     try {
-      const data = await menuImportsApi.preview(site, uploadData.id, mapping, {
-        mode: 'start_date',
+      const data = await menuImportsApi.preview(site, uploadData.id, {
+        column_mapping: mapping,
         start_date: targetDate,
-        skip_weekends: false,
       });
       setPreviewData(data);
       setStep('preview');
-    } catch {
-      setError('Erreur lors de la prévisualisation.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Erreur lors de la prévisualisation.'));
     } finally {
       setIsLoading(false);
     }
@@ -105,23 +95,23 @@ export function DayImportCsv({
     setIsLoading(true);
     setError(null);
     try {
-      await menuImportsApi.confirm(site, uploadData.id, {
+      const result = await menuImportsApi.confirm(site, uploadData.id, {
         column_mapping: mapping,
-        date_config: { mode: 'start_date', start_date: targetDate, skip_weekends: false },
-        duplicate_action: 'replace',
-        auto_publish: false,
+        start_date: targetDate,
       });
-      const count = previewData?.new_count ?? 0;
+      const count = result.imported_count + result.replaced_count;
       notify.success(`${count} menu${count > 1 ? 's' : ''} importé${count > 1 ? 's' : ''}`);
       onImported();
-    } catch {
-      setError('Erreur lors de la confirmation.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Erreur lors de la confirmation.'));
     } finally {
       setIsLoading(false);
     }
   };
 
-  const topCategories = categories.filter((c) => c.parent_id === null);
+  const options = categoryOptions(categories);
+  const replaced = previewData?.menus.filter((menu) => menu.has_duplicate).length ?? 0;
+  const added = (previewData?.menus.length ?? 0) - replaced;
 
   return (
     <Sheet
@@ -133,7 +123,7 @@ export function DayImportCsv({
         }
       }}
     >
-      <SheetContent side="right" className="flex w-full flex-col sm:max-w-lg">
+      <SheetContent side="right" className="flex w-full flex-col p-6 sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>Importer depuis un fichier CSV</SheetTitle>
         </SheetHeader>
@@ -150,48 +140,32 @@ export function DayImportCsv({
               <p className="text-xs text-muted-foreground">
                 Associez chaque colonne CSV à une catégorie du menu.
               </p>
-              {uploadData.columns.map((col, i) => {
-                const m = mapping[i];
-                return (
-                  <div key={col} className="flex items-center gap-2">
-                    <span className="flex-1 truncate rounded-lg bg-muted px-2 py-1 font-mono text-xs">
-                      {col}
-                    </span>
-                    <span className="text-xs text-muted-foreground">→</span>
-                    <select
-                      value={m.target_field === 'category' ? String(m.category_id) : m.target_field}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setMapping((prev) =>
-                          prev.map((mp, j) =>
-                            j !== i
-                              ? mp
-                              : val === 'ignore'
-                                ? {
-                                    ...mp,
-                                    target_field: 'ignore',
-                                    category_id: undefined,
-                                  }
-                                : {
-                                    ...mp,
-                                    target_field: 'category',
-                                    category_id: parseInt(val, 10),
-                                  }
-                          )
-                        );
-                      }}
-                      className="flex-1 rounded-xl border border-border bg-background px-2 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
-                    >
-                      <option value="ignore">Ignorer</option>
-                      {topCategories.map((cat) => (
-                        <option key={cat.id} value={String(cat.id)}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })}
+              {uploadData.columns.map((col) => (
+                <div key={col} className="flex items-center gap-2">
+                  <span className="flex-1 truncate rounded-lg bg-muted px-2 py-1 font-mono text-xs">
+                    {col}
+                  </span>
+                  <span className="text-xs text-muted-foreground">→</span>
+                  <select
+                    aria-label={`Catégorie de la colonne ${col}`}
+                    value={mapping[col] ?? ''}
+                    onChange={(e) => {
+                      const next = { ...mapping };
+                      if (e.target.value) next[col] = Number(e.target.value);
+                      else delete next[col];
+                      setMapping(next);
+                    }}
+                    className="flex-1 rounded-xl border border-border bg-background px-2 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
+                  >
+                    <option value="">Ignorer</option>
+                    {options.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
             </div>
           )}
 
@@ -199,13 +173,13 @@ export function DayImportCsv({
             <div className="space-y-3">
               <div className="flex gap-2 text-xs">
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                  {previewData.new_count} nouveau
-                  {previewData.new_count > 1 ? 'x' : ''}
+                  {added} nouveau
+                  {added > 1 ? 'x' : ''}
                 </span>
-                {previewData.duplicates_count > 0 && (
+                {replaced > 0 && (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-400">
-                    {previewData.duplicates_count} doublon
-                    {previewData.duplicates_count > 1 ? 's' : ''}
+                    {replaced} remplacé
+                    {replaced > 1 ? 's' : ''}
                   </span>
                 )}
               </div>

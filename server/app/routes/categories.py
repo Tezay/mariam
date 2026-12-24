@@ -1,7 +1,7 @@
 from flask_smorest import Blueprint
 
 from ..extensions import db
-from ..models import DishCatalog, Restaurant
+from ..models import CategorySubstitution, DishCatalog, MenuItem, Restaurant
 from ..models.category import MenuCategory
 from ..problems import Problem
 from ..schemas.categories import (
@@ -26,6 +26,48 @@ def category_tree(restaurant: Restaurant) -> dict:
         restaurant_id=restaurant.id, parent_id=None
     ).order_by(MenuCategory.order)
     return {'items': [category.to_dict() for category in top_level]}
+
+
+def leaf_ids(restaurant: Restaurant) -> set[int]:
+    """The categories of the site that carry dishes."""
+    categories = MenuCategory.query.filter_by(restaurant_id=restaurant.id).all()
+    parents = {category.parent_id for category in categories}
+    return {category.id for category in categories} - parents
+
+
+def move_menu_dishes(parent_id: int, category_id: int) -> None:
+    """Follow a category that becomes a parent: menus list the dishes of leaves alone."""
+    for model in (MenuItem, CategorySubstitution):
+        model.query.filter_by(category_id=parent_id).update(
+            {'category_id': category_id}, synchronize_session=False
+        )
+
+
+def _release_menus(category_ids: list[int]) -> None:
+    """Menus keep the dishes moved to another category, under that one, and what
+    replaces them.
+    """
+    rows = db.session.query(MenuItem.menu_id, MenuItem.category_id, DishCatalog.category_id).join(
+        DishCatalog, DishCatalog.id == MenuItem.dish_id
+    ).filter(MenuItem.category_id.in_(category_ids)).order_by(MenuItem.order.desc())
+    # The first dish of the menu says where the replacements go.
+    moved = {(menu_id, former): category for menu_id, former, category in rows}
+    substitutes = CategorySubstitution.query.filter(
+        CategorySubstitution.menu_id.in_({menu_id for menu_id, _ in moved})
+    ).all()
+    taken = {(sub.menu_id, sub.category_id, sub.dish_id) for sub in substitutes}
+    for sub in substitutes:
+        category = moved.get((sub.menu_id, sub.category_id))
+        if category and (sub.menu_id, category, sub.dish_id) not in taken:
+            taken.add((sub.menu_id, category, sub.dish_id))
+            sub.category_id = category
+    db.session.flush()
+    current = db.select(DishCatalog.category_id).where(
+        DishCatalog.id == MenuItem.dish_id
+    ).scalar_subquery()
+    MenuItem.query.filter(MenuItem.category_id.in_(category_ids)).update(
+        {'category_id': current}, synchronize_session=False
+    )
 
 
 def _site_category(restaurant: Restaurant, category_id: int):
@@ -63,9 +105,7 @@ def create_category(body, org: str, site: str):
     the new subcategory with `move_dishes`, and are refused otherwise.
     """
     restaurant = member_site(org, site)
-    label = body['label'].strip()
-    if not label:
-        raise Problem(422, 'label_invalid', 'Le nom est requis.')
+    label = body['label']
     parent_id = body['parent_id']
     if parent_id is not None:
         parent = MenuCategory.query.filter_by(id=parent_id, restaurant_id=restaurant.id).first()
@@ -86,10 +126,12 @@ def create_category(body, org: str, site: str):
     )
     db.session.add(category)
     db.session.flush()
-    if parent_id is not None and body['move_dishes']:
-        DishCatalog.query.filter_by(category_id=parent_id).update(
-            {'category_id': category.id}, synchronize_session=False
-        )
+    if parent_id is not None:
+        if body['move_dishes']:
+            DishCatalog.query.filter_by(category_id=parent_id).update(
+                {'category_id': category.id}, synchronize_session=False
+            )
+        move_menu_dishes(parent_id, category.id)
     audit(
         'category_create', restaurant,
         target_type='menu_category', target_id=category.id,
@@ -136,12 +178,7 @@ def patch_category(body, org: str, site: str, category_id: int):
     """Rename a category, highlight it or change its colour."""
     restaurant = member_site(org, site)
     category = _site_category(restaurant, category_id)
-    if 'label' in body:
-        label = body['label'].strip()
-        if not label:
-            raise Problem(422, 'label_invalid', 'Le nom est requis.')
-        category.label = label
-    for field in ('is_highlighted', 'color_key'):
+    for field in ('label', 'is_highlighted', 'color_key'):
         if field in body:
             setattr(category, field, body[field])
     audit(
@@ -163,8 +200,10 @@ def delete_category(org: str, site: str, category_id: int):
     if category.is_protected:
         raise Problem(409, 'category_protected', 'Cette catégorie ne peut pas être supprimée.')
     # A dish may not end up without a category, so the whole subtree has to be empty.
-    if refusal := _has_dishes([category.id, *(child.id for child in category.subcategories)]):
+    subtree = [category.id, *(child.id for child in category.subcategories)]
+    if refusal := _has_dishes(subtree):
         raise refusal
+    _release_menus(subtree)
     audit(
         'category_delete', restaurant,
         target_type='menu_category', target_id=category.id, details={'label': category.label},

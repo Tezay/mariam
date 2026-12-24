@@ -48,6 +48,7 @@ from ..services.dish_stats import (
     period_cutoff,
 )
 from ..services.ratings import dish_reading, liked_count, site_shares
+from ..services.service_calendar import served_menus
 from ..services.storage import storage
 from ..utils.time import paris_today
 from .helpers import audit, editor_required, normalize_dish_name, store_image
@@ -68,13 +69,19 @@ def _csv_ids(raw: str | None) -> list[int]:
     return [int(value) for value in _csv(raw) if value.isdigit()]
 
 
-def _usage_over(dish_ids: list[int], cutoff) -> dict[int, int]:
-    if not dish_ids:
-        return {}
+def _menus_holding(dish_ids: list[int]) -> dict[int, int]:
+    """Menus of any state and day: what keeps a dish from being deleted."""
+    query = db.session.query(MenuItem.dish_id, db.func.count(MenuItem.id)).filter(
+        MenuItem.dish_id.in_(dish_ids)
+    )
+    return {dish_id: int(count) for dish_id, count in query.group_by(MenuItem.dish_id).all()}
+
+
+def _times_served(dish_ids: list[int], cutoff) -> dict[int, int]:
     query = (
         db.session.query(MenuItem.dish_id, db.func.count(MenuItem.id))
         .join(Menu, Menu.id == MenuItem.menu_id)
-        .filter(MenuItem.dish_id.in_(dish_ids))
+        .filter(MenuItem.dish_id.in_(dish_ids), served_menus(), Menu.date <= paris_today())
     )
     if cutoff:
         query = query.filter(Menu.date >= cutoff)
@@ -107,7 +114,7 @@ def _views(dishes: list, cutoff=None) -> list[dict]:
     if not dishes:
         return []
     ids = [dish.id for dish in dishes]
-    usage, votes = _usage_over(ids, cutoff), _votes_over(ids, cutoff)
+    usage, votes = _times_served(ids, cutoff), _votes_over(ids, cutoff)
     served = last_served(ids, paris_today())
     site_id = dishes[0].restaurant_id
     baseline = site_shares([site_id], cutoff).get(site_id)
@@ -330,23 +337,23 @@ def patch_dish(body, org: str, site: str, dish_id: int):
 @editor_required
 @dishes_bp.response(204)
 def delete_dish(org: str, site: str, dish_id: int):
-    """Delete a dish that no menu has served."""
+    """Delete a dish that no menu holds."""
     restaurant = member_site(org, site)
     dish = _site_dish(restaurant, dish_id)
-    usage = _usage_over([dish.id], None).get(dish.id, 0)
+    usage = _menus_holding([dish.id]).get(dish.id, 0)
     if usage:
         raise Problem(
             409, 'dish_in_use',
             f'Ce plat est utilisé dans {usage} menu(s) et ne peut pas être supprimé.',
         )
-    if dish.storage_key:
-        storage.delete_file(dish.storage_key)
+    photo = dish.storage_key
     audit(
         AuditLog.ACTION_DISH_DELETE, restaurant,
         target_type='dish', target_id=dish.id, details={'name': dish.name},
     )
     db.session.delete(dish)
     db.session.commit()
+    storage.delete_file(photo)
 
 
 @dishes_bp.route('/stats', methods=['GET'])
@@ -377,17 +384,16 @@ def get_dish_stats(query, org: str, site: str, dish_id: int):
 @dishes_bp.arguments(DishIdsSchema)
 @dishes_bp.response(200, DishBatchDeleteResultSchema)
 def batch_delete_dishes(body, org: str, site: str):
-    """Delete the given dishes, keeping those a menu has served."""
+    """Delete the given dishes, keeping those a menu holds."""
     restaurant = member_site(org, site)
     dishes = _site_dishes(restaurant, body['ids'])
-    served = _usage_over([dish.id for dish in dishes], None)
-    deleted, kept = [], []
+    held = _menus_holding([dish.id for dish in dishes])
+    deleted, kept, photos = [], [], []
     for dish in dishes:
-        if served.get(dish.id):
-            kept.append({'id': dish.id, 'name': dish.name, 'usage_count': served[dish.id]})
+        if dish.id in held:
+            kept.append({'id': dish.id, 'name': dish.name, 'usage_count': held[dish.id]})
             continue
-        if dish.storage_key:
-            storage.delete_file(dish.storage_key)
+        photos.append(dish.storage_key)
         audit(
             AuditLog.ACTION_DISH_DELETE, restaurant,
             target_type='dish', target_id=dish.id, details={'name': dish.name},
@@ -395,6 +401,7 @@ def batch_delete_dishes(body, org: str, site: str):
         db.session.delete(dish)
         deleted.append(dish.id)
     db.session.commit()
+    storage.delete_files(photos)
     return {'deleted': deleted, 'kept': kept}
 
 
@@ -474,14 +481,14 @@ def put_dish_image(files, org: str, site: str, dish_id: int):
     restaurant = member_site(org, site)
     dish = _site_dish(restaurant, dish_id)
     stored, filename = store_image(files['file'], 'catalog', DISH_IMAGE_SIZE)
-    if dish.storage_key:
-        storage.delete_file(dish.storage_key)
+    previous = dish.storage_key
     dish.storage_key, dish.image_url = stored['key'], stored['url']
     audit(
         AuditLog.ACTION_DISH_IMAGE_UPLOAD, restaurant,
         target_type='dish', target_id=dish.id, details={'name': dish.name, 'filename': filename},
     )
     db.session.commit()
+    storage.delete_file(previous)
     return _views([dish])[0]
 
 
@@ -493,10 +500,11 @@ def delete_dish_image(org: str, site: str, dish_id: int):
     restaurant = member_site(org, site)
     dish = _site_dish(restaurant, dish_id)
     if dish.storage_key:
-        storage.delete_file(dish.storage_key)
+        photo = dish.storage_key
         dish.storage_key = dish.image_url = None
         audit(
             AuditLog.ACTION_DISH_IMAGE_DELETE, restaurant,
             target_type='dish', target_id=dish.id, details={'name': dish.name},
         )
         db.session.commit()
+        storage.delete_file(photo)

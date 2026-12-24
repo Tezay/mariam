@@ -16,7 +16,6 @@ vi.mock('@/contexts/AuthContext', () => ({
 vi.mock('@/lib/api/auth', () => ({
   authApi: {
     checkActivationLink: async () => ({
-      link_type: 'invite',
       email: null,
       role: 'editor',
       site: { slug: 'nord', name: 'RU Nord' },

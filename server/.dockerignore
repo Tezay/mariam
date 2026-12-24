@@ -19,6 +19,9 @@ venv/
 .env.*
 !.env.example
 
+# Site exports
+*.zip
+
 # Tests & Coverage
 .pytest_cache/
 .coverage

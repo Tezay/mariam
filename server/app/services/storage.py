@@ -7,34 +7,25 @@ from datetime import UTC, datetime
 
 import boto3
 import pillow_heif
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 from PIL import Image, ImageOps
 
 logger = logging.getLogger(__name__)
+
+# Refused by the store, or never reached it.
+STORE_ERRORS = (ClientError, BotoCoreError)
 
 pillow_heif.register_heif_opener()
 
 
 class StorageService:
     ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif'}
-    HEIC_EXTENSIONS = {'heic', 'heif'}
     MAX_FILE_SIZE = 5 * 1024 * 1024
 
-    # Web-safe output formats and their MIME types (content type is derived from
-    # the decoded image, never from the client-supplied header).
-    _FORMAT_CONTENT_TYPE = {
-        'JPEG': 'image/jpeg',
-        'PNG': 'image/png',
-        'WEBP': 'image/webp',
-        'GIF': 'image/gif',
-    }
-
-    def __init__(self, app=None):
+    def __init__(self):
         self.client = None
         self.bucket = None
         self.public_url = None
-        if app:
-            self.init_app(app)
 
     def init_app(self, app):
         endpoint_url = app.config.get('S3_ENDPOINT_URL')
@@ -93,7 +84,7 @@ class StorageService:
                 'key': key,
                 'url': self.get_public_url(key),
             }
-        except ClientError as e:
+        except STORE_ERRORS as e:
             logger.error('S3 upload failed: %s', e)
             return None
 
@@ -102,7 +93,7 @@ class StorageService:
             return None
         try:
             return self.client.get_object(Bucket=self.bucket, Key=key)['Body'].read()
-        except ClientError:
+        except STORE_ERRORS:
             return None
 
     def delete_file(self, key):
@@ -112,7 +103,8 @@ class StorageService:
         try:
             self.client.delete_object(Bucket=self.bucket, Key=key)
             return True
-        except ClientError:
+        except STORE_ERRORS as e:
+            logger.warning('S3 file %s left behind: %s', key, e)
             return False
 
     def delete_files(self, keys):
@@ -128,7 +120,8 @@ class StorageService:
                     Delete={'Objects': objects[start:start + 1000]},
                 )
             return True
-        except ClientError:
+        except STORE_ERRORS as e:
+            logger.warning('%d S3 file(s) left behind: %s', len(objects), e)
             return False
 
     def get_public_url(self, key):
@@ -155,17 +148,11 @@ class StorageService:
         return True, None
 
     @classmethod
-    def process_image(cls, file_data, filename, content_type=None, max_size=None):
-        """Validate and re-encode an uploaded image through Pillow.
+    def process_image(cls, file_data, filename, max_size):
+        """Re-encode an uploaded image, its first frame only, its longer side within `max_size`.
 
-        Decoding rejects non-images (a fake ``.jpg`` that is really HTML/SVG) and
-        neutralizes polyglot files; re-encoding strips EXIF and any trailing
-        payload. The returned content type is derived from the decoded image, not
-        from the client-supplied ``content_type``, kept only for signature
-        compatibility. HEIC/HEIF are converted to JPEG. With `max_size`, the image
-        keeps its first frame only and its longer side is brought down to it.
-
-        Raises ValueError when the bytes do not decode as an image.
+        Decoding refuses a file that only claims to be an image; re-encoding drops
+        EXIF and any trailing payload. Raises ValueError.
         """
         try:
             img = Image.open(io.BytesIO(file_data))
@@ -175,16 +162,8 @@ class StorageService:
 
         base = filename.rsplit('.', 1)[0] if '.' in filename else filename
 
-        # Preserve animation (GIF/WebP): re-encoding frames is error-prone, so
-        # keep the validated bytes but force the correct content type.
-        if getattr(img, 'is_animated', False) and not max_size:
-            fmt = (img.format or 'GIF').upper()
-            content_type = cls._FORMAT_CONTENT_TYPE.get(fmt, 'application/octet-stream')
-            return file_data, f'{base}.{fmt.lower()}', content_type
-
         img = ImageOps.exif_transpose(img)
-        if max_size:
-            img.thumbnail((max_size, max_size))
+        img.thumbnail((max_size, max_size))
         has_alpha = img.mode in ('RGBA', 'LA') or (img.mode == 'P' and 'transparency' in img.info)
 
         output = io.BytesIO()

@@ -82,7 +82,7 @@ def _load() -> UserSession:
         raise drop(_refused(
             'token_expired', 'Votre session a expiré, veuillez vous reconnecter.'
         ))
-    # SameSite=Strict alone falls short: the organizations' hosts share a site.
+    # SameSite=Strict alone falls short: the other hosts of the parent domain are the same site.
     if from_cookie and request.method in _WRITES and not hmac.compare_digest(
         request.headers.get('X-CSRF-TOKEN', ''), csrf_value(session)
     ):

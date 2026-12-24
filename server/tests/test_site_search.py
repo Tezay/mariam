@@ -359,7 +359,7 @@ def test_a_dish_is_found_where_and_when_it_is_served_soonest_first(client):
     _serve(nord, today + timedelta(days=2), 'Lasagnes végétariennes', label='Froides', parent='Entrées')
     _serve(mail, today, 'Lasagnes à la bolognaise', 'Salade')
     _serve(mail, today - timedelta(days=1), 'Lasagnes de la veille')
-    _serve(mail, today + timedelta(days=31), 'Lasagnes trop tard')
+    _serve(mail, today + timedelta(days=mail.menu_days_ahead + 1), 'Lasagnes pas encore montrées')
     _serve(nord, today + timedelta(days=1), 'Lasagnes en brouillon', status='draft')
     _serve(elsewhere, today + timedelta(days=3), 'Lasagne maison')
 

@@ -6,11 +6,26 @@ a menu missing.
 """
 from datetime import date, timedelta
 
-from ..models import ExceptionalClosure
+from ..extensions import db
+from ..models import ExceptionalClosure, Menu
 
 ClosureRanges = dict[int, list[tuple[date, date]]]
 
 MENU_STATUSES = ('published', 'draft', 'missing', 'closed')
+
+
+def served_menus():
+    """The filter of the menus served, or to be: published, and not on a closed day.
+
+    The weekly service days are left out on purpose: a menu published on another
+    day announces an exceptional opening.
+    """
+    closed = db.exists().where(
+        ExceptionalClosure.restaurant_id == Menu.restaurant_id,
+        ExceptionalClosure.start_date <= Menu.date,
+        ExceptionalClosure.end_date >= Menu.date,
+    )
+    return db.and_(Menu.status == 'published', ~closed)
 
 
 def closures_by_site(site_ids, start: date, end: date) -> ClosureRanges:
@@ -44,6 +59,15 @@ def is_open_on(restaurant, day: date, ranges: list[tuple[date, date]]) -> bool:
     if day.weekday() not in set(restaurant.get_service_days()):
         return False
     return not is_closed(day, ranges)
+
+
+def open_days_by_site(sites, start: date, end: date) -> dict[int, int]:
+    closures = closures_by_site([site.id for site in sites], start, end)
+    days = [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
+    return {
+        site.id: sum(is_open_on(site, day, closures.get(site.id, [])) for day in days)
+        for site in sites
+    }
 
 
 def first_open_day(

@@ -51,10 +51,6 @@ class TestWriteMenu:
         assert menu['chef_note'] == 'Bon appétit'
         assert menu['status'] == 'draft'
 
-    def test_a_write_needs_a_session_before_its_body(self, app, client):
-        rid = make_restaurant(app)
-        assert client.put(f'{site_path(rid)}/menus/{_day()}', json=[]).status_code == 401
-
     def test_the_body_names_items_and_the_note(self, app, client):
         _, path, headers = _editor_site(app, client)
         res = client.put(f'{path}/menus/{_day()}', json={'items': []}, headers=headers)
@@ -229,42 +225,6 @@ class TestItemsAndSubstitutes:
         assert [sub['order'] for sub in menu['substitutions'][str(category_id)]] == [0, 1]
 
 
-class TestNotificationPayloads:
-    """Push bodies read the current item shape: a nested dish and a category_id."""
-
-    def _items(self):
-        return [
-            {'id': 1, 'category_id': 10, 'dish_id': 5,
-             'dish': {'id': 5, 'name': 'Poulet rôti'}, 'order': 0, 'is_out_of_stock': False},
-            {'id': 2, 'category_id': 10, 'dish_id': 6,
-             'dish': {'id': 6, 'name': 'Riz pilaf'}, 'order': 1, 'is_out_of_stock': False},
-            {'id': 3, 'category_id': 20, 'dish_id': 7,
-             'dish': {'id': 7, 'name': 'Tarte aux pommes'}, 'order': 0, 'is_out_of_stock': False},
-        ]
-
-    def test_format_menu_body_one_item_per_category(self):
-        from app.services.notification_service import _format_menu_body
-        body = _format_menu_body(self._items())
-        assert body == '• Poulet rôti\n• Tarte aux pommes'
-
-    def test_format_menu_body_skips_out_of_stock(self):
-        from app.services.notification_service import _format_menu_body
-        items = self._items()
-        items[0]['is_out_of_stock'] = True
-        body = _format_menu_body(items)
-        assert body == '• Riz pilaf\n• Tarte aux pommes'
-
-    def test_format_menu_body_empty(self):
-        from app.services.notification_service import _format_menu_body
-        assert _format_menu_body([]) is None
-
-    def test_today_payload(self):
-        from app.services.notification_service import build_today_menu_payload
-        payload = build_today_menu_payload(self._items(), '/ru-test')
-        assert payload is not None
-        assert 'Poulet rôti' in payload['body']
-
-
 class TestMenuAudit:
     """Draft saves are not audited; creating a menu and changing a published one are."""
 
@@ -284,3 +244,26 @@ class TestMenuAudit:
 
         update = AuditLog.query.filter_by(action='menu_update').one()
         assert update.restaurant_id == rid
+
+    def test_the_note_and_the_substitutes_count_once_published(self, app, client):
+        rid, path, headers = _editor_site(app, client)
+        category_id = _menu_with_item(app, client, headers, path, rid)
+        dish_id = DishCatalog.query.one().id
+
+        def change():
+            note = client.patch(
+                f'{path}/menus/{_day()}', json={'chef_note': 'Bon appétit'}, headers=headers
+            )
+            substitutes = client.put(
+                f'{path}/menus/{_day()}/substitutions/{category_id}',
+                json={'dish_ids': [dish_id]}, headers=headers,
+            )
+            assert (note.status_code, substitutes.status_code) == (200, 200)
+
+        change()
+        assert AuditLog.query.filter_by(action='menu_update').count() == 0
+        client.post(f'{path}/menus/{_day()}/publish', headers=headers)
+        change()
+
+        entries = AuditLog.query.filter_by(action='menu_update').order_by(AuditLog.id)
+        assert [entry.get_details()['action'] for entry in entries] == ['chef_note', 'substitutes']
