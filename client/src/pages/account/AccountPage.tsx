@@ -11,7 +11,8 @@ import { publicApi } from '@/lib/api/public';
 import { DisplaySettings } from '@/features/display/DisplaySettings';
 import { NotificationSection } from '@/features/notifications/NotificationSection';
 import { notify } from '@/lib/toast';
-import { nowInstant } from '@/lib/date-utils';
+import { formatParisDate, nowInstant } from '@/lib/date-utils';
+import { missingFromPassword } from '@/lib/password-rules';
 import { usePwaInstall } from '@/contexts/PwaInstallContext';
 import { useStepUp } from '@/hooks/useStepUp';
 import { useUpdateUiPreferences } from '@/hooks/useUiPreferences';
@@ -258,7 +259,7 @@ export function AccountPage() {
     hasPasskeys && passkeySupported && (!hasMfa || verificationMethod === 'passkey');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
@@ -268,75 +269,42 @@ export function AccountPage() {
     setConfirmPassword('');
     setMfaCode('');
     setVerificationMethod(hasMfa ? 'totp' : 'passkey');
-    setMessage(null);
+    setError(null);
   };
 
-  const validatePasswords = (): string | null => {
-    if (newPassword !== confirmPassword) return 'Les mots de passe ne correspondent pas';
-    if (newPassword.length < 12) return 'Le mot de passe doit contenir au moins 12 caractères';
-    return null;
-  };
-
-  const handleChangeWithTotp = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const validationError = validatePasswords();
-    if (validationError) {
-      setMessage({ type: 'error', text: validationError });
+    const missing = missingFromPassword(newPassword);
+    if (missing.length > 0) {
+      setError(`Il manque au nouveau mot de passe : ${missing.join(', ').toLowerCase()}.`);
       return;
     }
-    if (mfaCode.length !== 6) {
-      setMessage({ type: 'error', text: 'Le code doit contenir 6 chiffres' });
+    if (newPassword !== confirmPassword) {
+      setError('Les mots de passe ne correspondent pas');
       return;
     }
 
     setIsSubmitting(true);
-    setMessage(null);
+    setError(null);
     try {
-      await userApi.changePassword(currentPassword, newPassword, mfaCode);
-      setMessage({ type: 'success', text: 'Mot de passe modifié avec succès' });
-      resetForm();
-      setTimeout(() => {
-        setIsDialogOpen(false);
-        setMessage(null);
-      }, 2000);
-    } catch (err: unknown) {
-      setMessage({ type: 'error', text: getApiErrorMessage(err, 'Erreur lors du changement') });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleChangeWithPasskey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const validationError = validatePasswords();
-    if (validationError) {
-      setMessage({ type: 'error', text: validationError });
-      return;
-    }
-
-    setIsSubmitting(true);
-    setMessage(null);
-    try {
-      const { options, challenge_token } = await userApi.passwordOptions(currentPassword);
-
-      const credential = await startAuthentication({
-        optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
-      });
-
-      await userApi.changePasswordWithPasskey(newPassword, challenge_token, credential);
-
-      setMessage({ type: 'success', text: 'Mot de passe modifié avec succès' });
-      resetForm();
-      setTimeout(() => {
-        setIsDialogOpen(false);
-        setMessage(null);
-      }, 2000);
-    } catch (err: unknown) {
-      if ((err as { name?: string }).name === 'NotAllowedError') {
-        setMessage({ type: 'error', text: 'Authentification annulée. Réessayez.' });
+      if (withPasskey) {
+        const { options, challenge_token } = await userApi.passwordOptions(currentPassword);
+        const credential = await startAuthentication({
+          optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
+        });
+        await userApi.changePasswordWithPasskey(newPassword, challenge_token, credential);
       } else {
-        setMessage({ type: 'error', text: getApiErrorMessage(err, 'Erreur lors du changement') });
+        await userApi.changePassword(currentPassword, newPassword, mfaCode);
       }
+      resetForm();
+      setIsDialogOpen(false);
+      notify.success('Mot de passe modifié');
+    } catch (err: unknown) {
+      setError(
+        (err as { name?: string }).name === 'NotAllowedError'
+          ? 'Authentification annulée. Réessayez.'
+          : getApiErrorMessage(err, 'Erreur lors du changement')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -346,17 +314,6 @@ export function AccountPage() {
     if (await confirmIdentity({ description: 'Pour modifier votre profil.' })) {
       setIsProfileOpen(true);
     }
-  };
-
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return 'Non disponible';
-    return new Date(dateStr).toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
   };
 
   return (
@@ -400,7 +357,10 @@ export function AccountPage() {
           <DetailRow
             icon={Calendar}
             label="Compte activé le"
-            value={formatDate(user?.created_at || null)}
+            value={
+              user?.created_at &&
+              formatParisDate(user.created_at, { day: 'numeric', month: 'long', year: 'numeric' })
+            }
           />
         </dl>
       </section>
@@ -457,11 +417,7 @@ export function AccountPage() {
                   </DialogDescription>
                 </DialogHeader>
 
-                <form
-                  method="post"
-                  onSubmit={withPasskey ? handleChangeWithPasskey : handleChangeWithTotp}
-                  className="grid gap-4"
-                >
+                <form method="post" onSubmit={handleSubmit} className="grid gap-4">
                   {/* Tells a password manager which saved entry the new password replaces. */}
                   <input
                     type="email"
@@ -471,20 +427,13 @@ export function AccountPage() {
                     hidden
                   />
 
-                  {message && (
+                  {error && (
                     <div
-                      className={`flex items-center gap-2 rounded-lg p-3 text-sm ${
-                        message.type === 'success'
-                          ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-                          : 'bg-destructive/10 text-destructive'
-                      }`}
+                      role="alert"
+                      className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
                     >
-                      {message.type === 'success' ? (
-                        <Check className="h-4 w-4 shrink-0" />
-                      ) : (
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                      )}
-                      {message.text}
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      {error}
                     </div>
                   )}
 
@@ -632,14 +581,9 @@ export function AccountPage() {
         </div>
       </section>
 
-      {!!user?.sites.length && (
-        <>
-          <AppInstallSection />
-          <TourSection />
-        </>
-      )}
+      <AppInstallSection />
+      {!!user?.sites.length && <TourSection />}
 
-      {/* Not role-gated, unlike the section above: every account is audited. */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4">
         <PrivacyDialog tenant={tenant} />
         {DOCUMENT_URLS.legalNotice && (

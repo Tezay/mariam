@@ -12,6 +12,7 @@ import type { Menu } from '@/lib/api/menus';
 import type { MenuCategory } from '@/lib/api/categories';
 import type { DietaryTag, CertificationItem } from '@/lib/api/taxonomy';
 import type { Dish } from '@/lib/api/dishes';
+import { getApiErrorMessage } from '@/lib/api/errors';
 import { notify } from '@/lib/toast';
 import { useMenuEditor, type UseMenuEditorReturn } from '../useMenuEditor';
 import {
@@ -24,6 +25,11 @@ import {
 
 const AUTOSAVE_DELAY_MS = 1500;
 
+/** « Riz » is not « Riz cantonais »: only the same name stands for the same dish. */
+export function isSameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 async function fetchTagConfig(site: SiteRef): Promise<TagConfig> {
   const own = await sitesApi.getOwn(site);
   return { dietary_tags: own.dietary_tags, certifications: own.certifications };
@@ -32,7 +38,7 @@ async function fetchTagConfig(site: SiteRef): Promise<TagConfig> {
 export interface UseOnboardingStateOptions {
   date: string;
   categories: MenuCategory[];
-  onExit: (reason: 'done' | 'discarded' | 'blocked') => void;
+  onExit: () => void;
 }
 
 export interface UseOnboardingStateReturn {
@@ -42,7 +48,6 @@ export interface UseOnboardingStateReturn {
   currentGroup: CatGroup | null;
   tagConfig: TagConfig;
   isBootstrapping: boolean;
-  isResuming: boolean;
   isCreatingDish: boolean;
   isFinalizing: boolean;
   pendingDish: PendingDish | null;
@@ -50,7 +55,7 @@ export interface UseOnboardingStateReturn {
   activeDish: Dish | null;
   /** The current category's dishes, without duplicates or those already on the menu. */
   availableDishes: Dish[];
-  findInMenuByName(name: string): Dish | null;
+  isOnMenu(name: string): boolean;
   selectExistingDish(dish: Dish): void;
   startNewDish(name: string): void;
   togglePendingTag(tag: DietaryTag): void;
@@ -81,38 +86,40 @@ export function useOnboardingState({
   const [catalog, setCatalog] = useState<Dish[]>([]);
   const [tagConfig, setTagConfig] = useState<TagConfig>({ dietary_tags: [], certifications: [] });
   const [isBootstrapping, setIsBootstrapping] = useState(true);
-  const [isResuming, setIsResuming] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const [menu, dishes, config] = await Promise.all([
-          menusApi.get(site, date).catch(() => null),
+          menusApi.get(site, date),
           dishesApi.listAll(site, { sort: 'usage' }).catch(() => [] as Dish[]),
           fetchTagConfig(site).catch(() => ({ dietary_tags: [], certifications: [] })),
         ]);
         if (cancelled) return;
         if (menu?.status === 'published') {
           notify.info('Un menu publié existe déjà pour cette date.');
-          onExit('blocked');
+          onExit();
           return;
         }
         if (menu) {
           setInitialMenu(menu);
-          setIsResuming(true);
           notify.info('Brouillon existant repris');
         }
         setCatalog(dishes);
         setTagConfig(config);
-      } finally {
-        if (!cancelled) setIsBootstrapping(false);
+        setIsBootstrapping(false);
+      } catch (error) {
+        // Without knowing what the day holds, the first save could replace its menu.
+        if (cancelled) return;
+        notify.error(getApiErrorMessage(error, "Impossible d'ouvrir ce jour. Réessayez."));
+        onExit();
       }
     })();
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- bootstrap unique au mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, []);
 
   const editor = useMenuEditor({ date, menu: initialMenu });
@@ -131,10 +138,17 @@ export function useOnboardingState({
   const currentGroup = step.kind === 'category' ? (groups[step.groupIdx] ?? null) : null;
 
   const savePromiseRef = useRef<Promise<void> | null>(null);
+  const hasMenuRef = useRef(false);
+  useEffect(() => {
+    hasMenuRef.current = editor.menuStatus !== null;
+  }, [editor.menuStatus]);
 
   const runSave = useCallback(() => {
     const p = editor
       .save({ silent: true })
+      .then(() => {
+        hasMenuRef.current = true;
+      })
       .catch(() => {}) // The hook reports the error; the next auto-save tries again.
       .finally(() => {
         if (savePromiseRef.current === p) savePromiseRef.current = null;
@@ -152,7 +166,7 @@ export function useOnboardingState({
   /** Waits for the save in flight, then saves what is still dirty. */
   const flushSave = useCallback(async () => {
     if (savePromiseRef.current) await savePromiseRef.current;
-    if (editor.isDirty) await editor.save({ silent: true });
+    await editor.save({ silent: true });
   }, [editor]);
 
   const menuDishIds = useMemo(() => new Set(editor.items.map((it) => it.dish_id)), [editor.items]);
@@ -169,23 +183,15 @@ export function useOnboardingState({
     });
   }, [catalog, currentGroup, menuDishIds]);
 
-  const findInMenuByName = useCallback(
-    (name: string): Dish | null => {
-      const norm = name.trim().toLowerCase();
-      for (const item of editor.items) {
-        if (item.dish?.name.trim().toLowerCase() === norm) {
-          return catalog.find((dish) => dish.id === item.dish_id) ?? null;
-        }
-      }
-      return null;
-    },
-    [editor.items, catalog]
+  const isOnMenu = useCallback(
+    (name: string) => editor.items.some((item) => isSameName(item.dish.name, name)),
+    [editor.items]
   );
 
   const selectExistingDish = useCallback(
     (dish: Dish) => {
       if (step.kind !== 'category' || !currentGroup || menuDishIds.has(dish.id)) return;
-      editor.addItem(currentGroup.catId, dish.id, dish);
+      editor.addItem(currentGroup.catId, dish);
       setActiveDish(dish);
       setStep({ kind: 'category', groupIdx: step.groupIdx, sub: 'added' });
     },
@@ -237,7 +243,7 @@ export function useOnboardingState({
         certification_ids: pendingDish.certifications.map((c) => c.id),
       });
       setCatalog((prev) => [dish, ...prev]);
-      editor.addItem(currentGroup.catId, dish.id, dish);
+      editor.addItem(currentGroup.catId, dish);
       setActiveDish(dish);
       setPendingDish(null);
       setStep({ kind: 'category', groupIdx: step.groupIdx, sub: 'photo' });
@@ -255,7 +261,7 @@ export function useOnboardingState({
       setActiveDish(updated);
       setCatalog((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
       const item = editor.items.find((it) => it.dish_id === updated.id);
-      if (item?.id !== undefined) editor.updateItem(item.id, { dish: updated });
+      if (item) editor.updateItem(item.id, { dish: updated });
     },
     [site, activeDish, editor]
   );
@@ -360,8 +366,7 @@ export function useOnboardingState({
     setIsFinalizing(true);
     try {
       await flushSave();
-      await editor.publishMenu();
-      setStep({ kind: 'celebration' });
+      if (await editor.publishMenu()) setStep({ kind: 'celebration' });
     } catch {
       // The hook has reported it.
     } finally {
@@ -374,18 +379,13 @@ export function useOnboardingState({
     setIsFinalizing(true);
     try {
       await flushSave();
-      onExit('done');
+      onExit();
     } catch {
       // The save failed: the wizard stays open.
     } finally {
       setIsFinalizing(false);
     }
   }, [isFinalizing, flushSave, onExit]);
-
-  const hasMenuRef = useRef(false);
-  useEffect(() => {
-    hasMenuRef.current = editor.menuStatus !== null;
-  }, [editor.menuStatus]);
 
   const discardAndExit = useCallback(async () => {
     if (isFinalizing) return;
@@ -394,7 +394,7 @@ export function useOnboardingState({
       // A save in flight would create the menu again after the DELETE.
       if (savePromiseRef.current) await savePromiseRef.current;
       if (hasMenuRef.current) await menusApi.remove(site, date);
-      onExit('discarded');
+      onExit();
     } catch {
       notify.error('Impossible de supprimer le brouillon.');
       setIsFinalizing(false);
@@ -403,7 +403,7 @@ export function useOnboardingState({
     setIsFinalizing(false);
   }, [site, date, isFinalizing, onExit]);
 
-  const exitAfterCelebration = useCallback(() => onExit('done'), [onExit]);
+  const exitAfterCelebration = useCallback(() => onExit(), [onExit]);
 
   return {
     editor,
@@ -412,13 +412,12 @@ export function useOnboardingState({
     currentGroup,
     tagConfig,
     isBootstrapping,
-    isResuming,
     isCreatingDish,
     isFinalizing,
     pendingDish,
     activeDish,
     availableDishes,
-    findInMenuByName,
+    isOnMenu,
     selectExistingDish,
     startNewDish,
     togglePendingTag,

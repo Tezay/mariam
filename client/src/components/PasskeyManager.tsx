@@ -5,6 +5,7 @@ import { EndOtherDevicesBox } from '@/features/security/EndOtherDevicesBox';
 import { useEndOtherDevices } from '@/hooks/useEndOtherDevices';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { userApi, type Passkey } from '@/lib/api/user';
+import { formatParisDate } from '@/lib/date-utils';
 import { passkeyRegistrationError } from '@/lib/passkey-errors';
 import { registerPasskey } from '@/lib/passkey-registration';
 import { signalAcceptedPasskeys } from '@/lib/passkey-signals';
@@ -23,11 +24,7 @@ import { Fingerprint, Trash2, Plus, AlertCircle, Check, Pencil, X } from 'lucide
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return 'Jamais';
-  return new Date(dateStr).toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  return formatParisDate(dateStr, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export function PasskeyManager() {

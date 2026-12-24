@@ -77,6 +77,7 @@ export function AddMenuCTA({ date, onStartOnboarding, onImportCsv, onImported }:
         <button
           type="button"
           onClick={() => setExpanded(false)}
+          aria-label="Fermer"
           className="text-muted-foreground/50 hover:text-muted-foreground"
         >
           <X className="h-3.5 w-3.5" />

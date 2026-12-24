@@ -5,7 +5,7 @@ import { PAYMENT_OPTIONS } from '@/lib/site-profile';
 import type { SettingsState } from './useSettingsState';
 
 export function AccessibiliteTab({ state }: { state: SettingsState }) {
-  const { pmrAccess, setPmrAccess, paymentMethods, setPaymentMethods } = state;
+  const { form, update } = state;
 
   return (
     <Card>
@@ -27,8 +27,8 @@ export function AccessibiliteTab({ state }: { state: SettingsState }) {
                 <input
                   type="radio"
                   name="pmr_access"
-                  checked={pmrAccess === val}
-                  onChange={() => setPmrAccess(val)}
+                  checked={form.wheelchairAccess === val}
+                  onChange={() => update({ wheelchairAccess: val })}
                 />
                 {val === null ? 'Non renseigné' : val ? 'Accessible' : 'Non accessible'}
               </label>
@@ -49,11 +49,13 @@ export function AccessibiliteTab({ state }: { state: SettingsState }) {
               >
                 <input
                   type="checkbox"
-                  checked={paymentMethods.includes(opt.id)}
+                  checked={form.paymentMethods.includes(opt.id)}
                   onChange={(e) =>
-                    setPaymentMethods((prev) =>
-                      e.target.checked ? [...prev, opt.id] : prev.filter((m) => m !== opt.id)
-                    )
+                    update({
+                      paymentMethods: e.target.checked
+                        ? [...form.paymentMethods, opt.id]
+                        : form.paymentMethods.filter((method) => method !== opt.id),
+                    })
                   }
                   className="rounded"
                 />

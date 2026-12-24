@@ -33,15 +33,13 @@ export function SubstituteCombobox({
     if (!open || dishes.length > 0) return;
     setLoading(true);
     dishesApi
-      .listAll(site, { sort: 'name' })
+      .listAll(site, { category_ids: String(categoryId), sort: 'name' })
       .then(setDishes)
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [site, open, dishes.length]);
+  }, [site, categoryId, open, dishes.length]);
 
-  const available = dishes.filter(
-    (d) => d.category_id === categoryId && !existingIds.includes(d.id)
-  );
+  const available = dishes.filter((d) => !existingIds.includes(d.id));
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -122,6 +120,7 @@ export function SubstitutionsSection({
             <button
               type="button"
               onClick={() => handleRemove(dish.id)}
+              aria-label={`Retirer ${dish.name}`}
               className="ml-0.5 text-muted-foreground/40 transition-colors hover:text-destructive"
             >
               <X className="h-2.5 w-2.5" />

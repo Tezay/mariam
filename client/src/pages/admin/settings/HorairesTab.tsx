@@ -1,30 +1,83 @@
+import { useState } from 'react';
 import type { ServiceHours } from '@/lib/api/sites';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { DAY_NAMES } from './settings-shared';
+import { sameHours, usualHours, type SiteForm } from './site-form';
 import type { SettingsState } from './useSettingsState';
+
+const DAY_NAMES = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
 // Kept in step with REMINDER_HOURS in server/app/services/menu_window.py (test_site_settings.py).
 const REMINDER_HOURS = Array.from({ length: 9 }, (_, index) => index + 12);
 
-export function HorairesTab({ state }: { state: SettingsState }) {
-  const {
-    serviceDays,
-    setServiceDays,
-    serviceHours,
-    setServiceHours,
-    sameHoursForAll,
-    setSameHoursForAll,
-    menuReminderHour,
-    setMenuReminderHour,
-  } = state;
+type Hours = ServiceHours[string];
 
-  const toggleDay = (day: number) => {
-    setServiceDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort()
-    );
+function sameEveryDay({ serviceDays, serviceHours }: SiteForm): boolean {
+  const [first, ...others] = serviceDays.map((day) => serviceHours[String(day)]);
+  return others.every((hours) => hours?.open === first?.open && hours?.close === first?.close);
+}
+
+/** `hours` is missing until some are entered: the fields then stay empty. */
+function HoursFields({
+  id,
+  of,
+  hours,
+  onChange,
+}: {
+  id: string;
+  of: string;
+  hours?: Hours;
+  onChange: (changes: Partial<Hours>) => void;
+}) {
+  return (
+    <>
+      <div>
+        <Label htmlFor={`${id}-open`} className="mb-1 block text-xs text-muted-foreground">
+          Ouverture
+        </Label>
+        <Input
+          id={`${id}-open`}
+          type="time"
+          aria-label={`Ouverture, ${of}`}
+          className="w-[6.5rem] sm:w-32"
+          value={hours?.open ?? ''}
+          onChange={(e) => onChange({ open: e.target.value })}
+        />
+      </div>
+      <span className="mt-5 text-muted-foreground">→</span>
+      <div>
+        <Label htmlFor={`${id}-close`} className="mb-1 block text-xs text-muted-foreground">
+          Fermeture
+        </Label>
+        <Input
+          id={`${id}-close`}
+          type="time"
+          aria-label={`Fermeture, ${of}`}
+          className="w-[6.5rem] sm:w-32"
+          value={hours?.close ?? ''}
+          onChange={(e) => onChange({ close: e.target.value })}
+        />
+      </div>
+    </>
+  );
+}
+
+export function HorairesTab({ state }: { state: SettingsState }) {
+  const { form, update } = state;
+  const { serviceDays, serviceHours } = form;
+  const [shared, setShared] = useState(() => sameEveryDay(form));
+
+  const setDays = (days: number[]) => {
+    const usual = sameHours(days, usualHours(form));
+    update({
+      serviceDays: days,
+      serviceHours: shared ? { ...serviceHours, ...usual } : { ...usual, ...serviceHours },
+    });
   };
+
+  const setSharedHours = (hours: Hours) =>
+    update({ serviceHours: { ...serviceHours, ...sameHours(serviceDays, hours) } });
 
   return (
     <div className="space-y-6">
@@ -37,19 +90,30 @@ export function HorairesTab({ state }: { state: SettingsState }) {
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex flex-wrap gap-2">
-            {DAY_NAMES.map((day, index) => (
-              <button
-                key={index}
-                onClick={() => toggleDay(index)}
-                className={`rounded-lg border-2 px-4 py-2 transition-all ${
-                  serviceDays.includes(index)
-                    ? 'border-primary bg-primary/10 font-medium text-primary'
-                    : 'border-border text-muted-foreground hover:border-muted-foreground'
-                }`}
-              >
-                {day}
-              </button>
-            ))}
+            {DAY_NAMES.map((day, index) => {
+              const served = serviceDays.includes(index);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-pressed={served}
+                  onClick={() =>
+                    setDays(
+                      served
+                        ? serviceDays.filter((d) => d !== index)
+                        : [...serviceDays, index].sort()
+                    )
+                  }
+                  className={`rounded-xl border-2 px-4 py-2 transition-all ${
+                    served
+                      ? 'border-primary bg-primary/10 font-medium text-primary'
+                      : 'border-border text-muted-foreground hover:border-muted-foreground'
+                  }`}
+                >
+                  {day}
+                </button>
+              );
+            })}
           </div>
           <p className="text-sm text-muted-foreground">
             {serviceDays.length} jour{serviceDays.length > 1 ? 's' : ''} de service par semaine
@@ -60,123 +124,51 @@ export function HorairesTab({ state }: { state: SettingsState }) {
               <label className="flex cursor-pointer select-none items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={sameHoursForAll}
+                  checked={shared}
                   onChange={(e) => {
-                    setSameHoursForAll(e.target.checked);
-                    if (e.target.checked) {
-                      const first = Object.values(serviceHours)[0] ?? {
-                        open: '11:30',
-                        close: '14:00',
-                      };
-                      const unified: ServiceHours = {};
-                      serviceDays.forEach((d) => {
-                        unified[String(d)] = { ...first };
-                      });
-                      setServiceHours(unified);
-                    }
+                    setShared(e.target.checked);
+                    if (e.target.checked) setSharedHours(usualHours(form));
                   }}
                   className="rounded"
                 />
                 <span className="text-sm font-medium">Mêmes horaires pour tous les jours</span>
               </label>
 
-              {sameHoursForAll ? (
+              {shared ? (
                 <div className="flex items-center gap-2 sm:gap-4">
-                  <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">Ouverture</Label>
-                    <Input
-                      type="time"
-                      className="w-[6.5rem] sm:w-32"
-                      value={Object.values(serviceHours)[0]?.open ?? '11:30'}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setServiceHours((prev) => {
-                          const next: ServiceHours = {};
-                          serviceDays.forEach((d) => {
-                            next[String(d)] = {
-                              open: val,
-                              close: prev[String(d)]?.close ?? '14:00',
-                            };
-                          });
-                          return next;
-                        });
-                      }}
-                    />
-                  </div>
-                  <span className="mt-5 text-muted-foreground">→</span>
-                  <div>
-                    <Label className="mb-1 block text-xs text-muted-foreground">Fermeture</Label>
-                    <Input
-                      type="time"
-                      className="w-[6.5rem] sm:w-32"
-                      value={Object.values(serviceHours)[0]?.close ?? '14:00'}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setServiceHours((prev) => {
-                          const next: ServiceHours = {};
-                          serviceDays.forEach((d) => {
-                            next[String(d)] = {
-                              open: prev[String(d)]?.open ?? '11:30',
-                              close: val,
-                            };
-                          });
-                          return next;
-                        });
-                      }}
-                    />
-                  </div>
+                  <HoursFields
+                    id="hours-shared"
+                    of="tous les jours"
+                    hours={serviceHours[String(serviceDays[0])]}
+                    onChange={(changes) => setSharedHours({ ...usualHours(form), ...changes })}
+                  />
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {[...serviceDays]
-                    .sort((a, b) => a - b)
-                    .map((d) => (
-                      <div
-                        key={d}
-                        className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap sm:gap-4"
-                      >
-                        <span className="w-full text-sm font-medium sm:w-24">{DAY_NAMES[d]}</span>
-                        <div>
-                          <Label className="mb-1 block text-xs text-muted-foreground">
-                            Ouverture
-                          </Label>
-                          <Input
-                            type="time"
-                            className="w-[6.5rem] sm:w-32"
-                            value={serviceHours[String(d)]?.open ?? '11:30'}
-                            onChange={(e) =>
-                              setServiceHours((prev) => ({
-                                ...prev,
-                                [String(d)]: {
-                                  open: e.target.value,
-                                  close: prev[String(d)]?.close ?? '14:00',
-                                },
-                              }))
-                            }
-                          />
-                        </div>
-                        <span className="mt-5 text-muted-foreground">→</span>
-                        <div>
-                          <Label className="mb-1 block text-xs text-muted-foreground">
-                            Fermeture
-                          </Label>
-                          <Input
-                            type="time"
-                            className="w-[6.5rem] sm:w-32"
-                            value={serviceHours[String(d)]?.close ?? '14:00'}
-                            onChange={(e) =>
-                              setServiceHours((prev) => ({
-                                ...prev,
-                                [String(d)]: {
-                                  open: prev[String(d)]?.open ?? '11:30',
-                                  close: e.target.value,
-                                },
-                              }))
-                            }
-                          />
-                        </div>
-                      </div>
-                    ))}
+                  {serviceDays.map((day) => (
+                    <div
+                      key={day}
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap sm:gap-4"
+                    >
+                      <span className="w-full text-sm font-medium sm:w-24">{DAY_NAMES[day]}</span>
+                      <HoursFields
+                        id={`hours-${day}`}
+                        of={DAY_NAMES[day].toLowerCase()}
+                        hours={serviceHours[String(day)]}
+                        onChange={(changes) =>
+                          update({
+                            serviceHours: {
+                              ...serviceHours,
+                              [String(day)]: {
+                                ...(serviceHours[String(day)] ?? usualHours(form)),
+                                ...changes,
+                              },
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -197,8 +189,8 @@ export function HorairesTab({ state }: { state: SettingsState }) {
           </Label>
           <select
             id="menu-reminder-hour"
-            value={menuReminderHour}
-            onChange={(e) => setMenuReminderHour(Number(e.target.value))}
+            value={form.menuReminderHour}
+            onChange={(e) => update({ menuReminderHour: Number(e.target.value) })}
             className="h-9 rounded-lg border border-border bg-background px-3 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
           >
             {REMINDER_HOURS.map((hour) => (

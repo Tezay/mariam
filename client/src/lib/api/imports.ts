@@ -1,4 +1,4 @@
-import { api, sitePath, type SiteRef } from './client';
+import { api, fileForm, sitePath, UPLOAD, type SiteRef } from './client';
 import type { components } from './schema.gen';
 
 type Schemas = components['schemas'];
@@ -12,20 +12,9 @@ export type DishImportInput = Schemas['DishImportInput'];
 export type DishImportPreview = Schemas['DishImportPreview'];
 export type DishImportResult = Schemas['DishImportResult'];
 
-async function send(path: string, file: File) {
-  const formData = new FormData();
-  formData.append('file', file);
-  return (
-    await api.post(path, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 30000,
-    })
-  ).data;
-}
-
 export const menuImportsApi = {
   create: async (ref: SiteRef, file: File): Promise<MenuImport> =>
-    send(`${sitePath(ref)}/menu-imports`, file),
+    (await api.post(`${sitePath(ref)}/menu-imports`, fileForm(file), UPLOAD)).data,
 
   preview: async (
     ref: SiteRef,
@@ -44,7 +33,7 @@ export const menuImportsApi = {
 
 export const dishImportsApi = {
   create: async (ref: SiteRef, file: File): Promise<DishImport> =>
-    send(`${sitePath(ref)}/dish-imports`, file),
+    (await api.post(`${sitePath(ref)}/dish-imports`, fileForm(file), UPLOAD)).data,
 
   preview: async (
     ref: SiteRef,

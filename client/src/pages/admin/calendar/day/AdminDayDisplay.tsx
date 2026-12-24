@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PlusCircle, FileUp, Table2, ChefHat, MoreHorizontal, Trash2, Copy } from 'lucide-react';
 import { menusApi } from '@/lib/api/menus';
+import { getApiErrorMessage } from '@/lib/api/errors';
 import type { News } from '@/lib/api/news';
 import type { Menu } from '@/lib/api/menus';
 import type { MenuCategory } from '@/lib/api/categories';
+import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { CalendarIllustration } from '@/components/illustrations';
@@ -102,7 +104,7 @@ function PublishControl({ editor }: { editor: UseMenuEditorReturn }) {
 
 interface MenuEditToolbarProps {
   editor: UseMenuEditorReturn;
-  onSave: () => Promise<void>;
+  onSave: () => void;
   onReset: () => void;
   onDelete: () => void;
   onDuplicate: (anchor: { x: number; y: number }) => void;
@@ -150,7 +152,12 @@ function MenuEditToolbar({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="ghost" className="h-8 w-8 rounded-xl p-0">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Plus d'actions"
+              className="h-8 w-8 rounded-xl p-0"
+            >
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -223,12 +230,11 @@ export function AdminDayDisplay({
 
   useEffect(() => {
     onDirtyChange?.(editor.isDirty);
+    return () => onDirtyChange?.(false);
   }, [editor.isDirty, onDirtyChange]);
 
-  const handleSave = useCallback(async () => {
-    await editor.save();
-    onReload();
-  }, [editor, onReload]);
+  // The editor tells the user of a failure, and keeps the changes.
+  const handleSave = () => editor.save().catch(() => {});
 
   const handleDeleteMenu = async () => {
     if (!menu) return;
@@ -236,16 +242,15 @@ export function AdminDayDisplay({
     try {
       await menusApi.remove(site, date);
       onReload();
-    } catch {
-      /* The menu stays where it was. */
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, 'Impossible de supprimer le menu.'));
     } finally {
       setIsDeletingMenu(false);
       setDeleteMenuConfirmOpen(false);
     }
   };
 
-  const topCategories = categories.filter((c) => c.parent_id === null);
-  const categoriesWithItems = topCategories
+  const categoriesWithItems = categories
     .map((cat) => {
       const subIds = new Set((cat.subcategories ?? []).map((s) => s.id).concat([cat.id]));
       return { category: cat, items: editor.items.filter((i) => subIds.has(i.category_id)) };
@@ -262,7 +267,7 @@ export function AdminDayDisplay({
       <DayImportCsv
         open={mode === 'import-csv'}
         targetDate={date}
-        categories={topCategories}
+        categories={categories}
         onClose={() => setMode('view')}
         onImported={() => {
           setMode('view');

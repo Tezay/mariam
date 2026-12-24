@@ -32,7 +32,7 @@ const LAPTOP: PushDevice = {
 function renderCard() {
   render(
     <MemoryRouter>
-      <DevicePush />
+      <DevicePush onDevicesChange={() => {}} />
     </MemoryRouter>
   );
 }

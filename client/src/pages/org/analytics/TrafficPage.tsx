@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { TrafficView } from '@/features/analytics/TrafficView';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
@@ -10,14 +9,12 @@ export function OrgTrafficPage() {
   const orgPage = useOrgPage();
   const { data: orgSites } = useOrgSites();
 
-  const sites = useMemo(
-    () => (orgSites ?? []).map((site) => ({ slug: site.slug, name: site.name })),
-    [orgSites]
-  );
-
   return (
     <Page>
-      <TrafficView sites={sites} onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))} />
+      <TrafficView
+        sites={orgSites ?? []}
+        onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))}
+      />
     </Page>
   );
 }

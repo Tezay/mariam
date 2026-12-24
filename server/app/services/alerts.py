@@ -293,9 +293,12 @@ def _subscription(context: Context) -> list[dict]:
         position = standing(periods[site.id], context.today)
         if position.state == EXPIRED:
             label = format_date_fr(position.past[0].ends_on)
-            renewal.append(Finding(
-                site.id, site.name, f"L'abonnement de {site.name} est arrivé à échéance le {label}."
-            ))
+            text = (
+                f"L'essai gratuit de {site.name} a pris fin le {label}."
+                if position.past[0].kind == 'trial'
+                else f"L'abonnement de {site.name} est arrivé à échéance le {label}."
+            )
+            renewal.append(Finding(site.id, site.name, text))
             urgent = True
         elif (end := end_ahead(position)) and due_reminder(end) is not None:
             label = format_date_fr(end.ends_on)

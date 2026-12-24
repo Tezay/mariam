@@ -15,11 +15,15 @@ import type { SitePhoto } from '@/lib/api/sites';
 import { PHOTOS_MAX } from '@/lib/site-profile';
 import { IconButton } from './IconButton';
 import { PhotoDialog } from './PhotoDialog';
-import type { PublicPageState } from './usePublicPageState';
+import type { SiteImages } from './useSiteImages';
 
-export function GalleryField({ state }: { state: PublicPageState }) {
-  const { images, addPhoto, updatePhoto, deletePhoto, movePhoto } = state;
-  const photos = images.photos;
+export function GalleryField({
+  photos,
+  images: { addPhoto, updatePhoto, deletePhoto, movePhoto },
+}: {
+  photos: SitePhoto[];
+  images: SiteImages;
+}) {
   const [dialog, setDialog] = useState<{ photo?: SitePhoto } | null>(null);
   const [removing, setRemoving] = useState<SitePhoto | null>(null);
 

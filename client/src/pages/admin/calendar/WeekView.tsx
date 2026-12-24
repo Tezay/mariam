@@ -17,20 +17,23 @@ import {
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import type { DragStartEvent, DragEndEvent } from '@dnd-kit/core';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
-import { menusApi, type MenuDish } from '@/lib/api/menus';
+import { menusApi } from '@/lib/api/menus';
+import { getApiErrorMessage } from '@/lib/api/errors';
 import { dishesApi } from '@/lib/api/dishes';
 import type { Dish } from '@/lib/api/dishes';
 import type { MenuCategory } from '@/lib/api/categories';
-import { editorItems, type EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
+import type { News } from '@/lib/api/news';
+import { categoryOptions } from '@/features/catalog/categories';
 import { getCategoryColor } from '@/lib/category-colors';
-import { addDays, parisToday } from '@/lib/date-utils';
+import { addDays, longDate, parisToday, weekdayOf } from '@/lib/date-utils';
+import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
   ContextMenu,
@@ -62,12 +65,20 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import type { CalendarData } from './useCalendarData';
+import type { EditorItem, UseMenuEditorReturn } from './day/useMenuEditor';
 import { WeekDayColumn } from './week/WeekDayColumn';
 import { WeekMenuItemBoxGhost } from './week/WeekMenuItemBoxGhost';
 import { useRubberBand } from '@/hooks/useRubberBand';
 import { useSelection } from './selection/useSelection';
 import { SelectionToolbar } from './selection/SelectionToolbar';
 import { MenuCopyPopover } from './selection/MenuCopyPopover';
+
+/** What a dish box carries while it is dragged. */
+interface DragData {
+  date: string;
+  item: EditorItem;
+  color: ReturnType<typeof getCategoryColor>;
+}
 
 interface WeekViewProps {
   weekStart: string;
@@ -77,7 +88,7 @@ interface WeekViewProps {
   categories: MenuCategory[];
   onReload: () => void;
   onDirtyChange?: (dirty: boolean) => void;
-  onEditEvent?: (event: import('@/lib/api/news').News) => void;
+  onEditEvent?: (event: News) => void;
   onStartOnboarding?: (date: string) => void;
 }
 
@@ -102,7 +113,6 @@ export function WeekView({
   // before that leaves aria-hidden and pointer-events stuck.
   const runAfterMenuClose = (fn: () => void) => requestAnimationFrame(fn);
 
-  // Auto-exit selection mode when all items are deselected
   const hadSelectionRef = useRef(false);
   const { toggleSelectionMode } = selection;
   useEffect(() => {
@@ -113,9 +123,13 @@ export function WeekView({
     }
   }, [selection.selectedItemCount, selection.selectionMode, toggleSelectionMode]);
 
-  const saveCallbacksRef = useRef<Record<string, { save: () => Promise<void>; reset: () => void }>>(
-    {}
-  );
+  const editors = useRef<Record<string, () => UseMenuEditorReturn>>({});
+  const registerEditor = useCallback((date: string, editor: () => UseMenuEditorReturn) => {
+    editors.current[date] = editor;
+  }, []);
+  const editorOf = useCallback((date: string) => editors.current[date]?.(), []);
+  const itemsOf = useCallback((date: string) => editorOf(date)?.items ?? [], [editorOf]);
+
   const [dirtyDates, setDirtyDates] = useState<Set<string>>(new Set());
   const [isSavingAll, setIsSavingAll] = useState(false);
 
@@ -140,152 +154,88 @@ export function WeekView({
       window.removeEventListener('keyup', onKey);
     };
   }, []);
-  const dropHandlersRef = useRef<
-    Record<string, (categoryId: number, dishId: number, dish?: MenuDish) => void>
-  >({});
-  const removeHandlersRef = useRef<Record<string, (itemId: number) => void>>({});
-  const updateItemHandlersRef = useRef<
-    Record<string, (itemId: number, changes: Partial<EditorItem>) => void>
-  >({});
-  const getItemsHandlersRef = useRef<Record<string, () => EditorItem[]>>({});
-
-  const handleBulkMarkOos = useCallback(() => {
-    for (const entry of selection.selection) {
-      if (entry.type !== 'item') continue;
-      updateItemHandlersRef.current[entry.date]?.(entry.itemId, { is_out_of_stock: true });
-    }
-    selection.clearSelection();
-  }, [selection]);
-
-  const handleBulkMarkInStock = useCallback(() => {
-    for (const entry of selection.selection) {
-      if (entry.type !== 'item') continue;
-      updateItemHandlersRef.current[entry.date]?.(entry.itemId, { is_out_of_stock: false });
-    }
-    selection.clearSelection();
-  }, [selection]);
+  const setSelectedStock = useCallback(
+    (isOutOfStock: boolean) => {
+      for (const { date, itemId } of selection.selection) {
+        editorOf(date)?.updateItem(itemId, { is_out_of_stock: isOutOfStock });
+      }
+      selection.clearSelection();
+    },
+    [selection, editorOf]
+  );
+  const handleBulkMarkOos = () => setSelectedStock(true);
+  const handleBulkMarkInStock = () => setSelectedStock(false);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } })
   );
 
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
-      const d = event.active.data.current as
-        | {
-            item: EditorItem;
-            color: ReturnType<typeof getCategoryColor>;
-            categoryId: number;
-            date?: string;
-          }
-        | undefined;
-      if (!d) return;
-      setActiveDragItem({ item: d.item, color: d.color });
+      const dragged = event.active.data.current as DragData | undefined;
+      if (!dragged) return;
+      setActiveDragItem({ item: dragged.item, color: dragged.color });
 
-      const draggedId = d.item.id;
-      const isInSelection = selection.selection.some(
-        (e) => e.type === 'item' && e.itemId === draggedId
+      const selectedIds = new Set(
+        selection.selection.filter((e) => e.date === dragged.date).map((e) => e.itemId)
       );
-      if (isInSelection && d.date) {
-        const sourceDate = d.date;
-        const multi = selection.selection
-          .filter((e) => e.type === 'item' && e.date === sourceDate)
-          .map((e) => {
-            if (e.type !== 'item') return null;
-            return (
-              editorItems(data[sourceDate]?.menu ?? null).find((i) => i.id === e.itemId) ?? null
-            );
-          })
-          .filter((i): i is EditorItem => i !== null);
-        setMultiDragItems(multi.length > 1 ? multi : []);
-      } else {
-        setMultiDragItems([]);
-      }
+      setMultiDragItems(
+        selectedIds.has(dragged.item.id) && selectedIds.size > 1
+          ? itemsOf(dragged.date).filter((item) => selectedIds.has(item.id))
+          : []
+      );
     },
-    [selection.selection, data]
+    [selection.selection, itemsOf]
   );
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
-      const currentMultiDragItems = multiDragItems;
       setActiveDragItem(null);
       setMultiDragItems([]);
 
-      const { over, active } = event;
-      if (!over) return;
+      const source = event.active.data.current as DragData | undefined;
+      const target = event.over?.data.current as { date?: string } | undefined;
+      if (!source || !target?.date || source.date === target.date) return;
 
-      const dragData = active.data.current as
-        { dishId?: number; categoryId?: number; date?: string; item?: EditorItem } | undefined;
-      const dropData = over.data.current as { date?: string } | undefined;
-      if (!dragData?.dishId || !dragData.categoryId || !dragData.date || !dropData?.date) return;
-
-      if (dragData.date === dropData.date) return;
-
-      const dropHandler = dropHandlersRef.current[dropData.date];
-      const removeHandler = removeHandlersRef.current[dragData.date];
-      const isCopy = altHeldRef.current;
-
-      if (currentMultiDragItems.length > 1) {
-        for (const item of currentMultiDragItems) {
-          if (item.dish_id != null) {
-            dropHandler?.(item.category_id, item.dish_id, item.dish);
-          }
-          if (item.id != null && !isCopy) {
-            removeHandler?.(item.id);
-          }
-        }
-      } else {
-        dropHandler?.(dragData.categoryId, dragData.dishId, dragData.item?.dish);
-        if (dragData.item?.id != null && !isCopy) {
-          removeHandler?.(dragData.item.id);
-        }
+      for (const item of multiDragItems.length > 0 ? multiDragItems : [source.item]) {
+        editorOf(target.date)?.addItem(item.category_id, item.dish);
+        if (!altHeldRef.current) editorOf(source.date)?.removeItem(item.id);
       }
-
       selection.clearSelection();
     },
-    [multiDragItems, selection]
+    [multiDragItems, selection, editorOf]
   );
 
   const handleDragCancel = useCallback(() => {
     setActiveDragItem(null);
+    setMultiDragItems([]);
   }, []);
 
   const anyDirty = dirtyDates.size > 0;
 
   useEffect(() => {
     onDirtyChange?.(anyDirty);
+    return () => onDirtyChange?.(false);
   }, [anyDirty, onDirtyChange]);
 
-  const handleColumnDirtyChange = useCallback(
-    (date: string, dirty: boolean, save: () => Promise<void>, reset: () => void) => {
-      if (dirty) {
-        saveCallbacksRef.current[date] = { save, reset };
-      } else {
-        delete saveCallbacksRef.current[date];
-      }
-      setDirtyDates((prev) => {
-        const next = new Set(prev);
-        if (dirty) next.add(date);
-        else next.delete(date);
-        return next;
-      });
-    },
-    []
-  );
+  const handleColumnDirtyChange = useCallback((date: string, dirty: boolean) => {
+    setDirtyDates((prev) => {
+      const next = new Set(prev);
+      if (dirty) next.add(date);
+      else next.delete(date);
+      return next;
+    });
+  }, []);
 
-  const handleSaveAll = useCallback(async () => {
+  const handleSaveAll = async () => {
     setIsSavingAll(true);
-    try {
-      await Promise.all(Object.values(saveCallbacksRef.current).map(({ save }) => save()));
-    } finally {
-      setIsSavingAll(false);
-    }
-  }, []);
+    // Each editor tells the user of its own failure, and keeps its changes.
+    await Promise.allSettled([...dirtyDates].map((date) => editorOf(date)?.save()));
+    setIsSavingAll(false);
+  };
 
-  const handleResetAll = useCallback(() => {
-    Object.values(saveCallbacksRef.current).forEach(({ reset }) => reset());
-  }, []);
+  const handleResetAll = () => dirtyDates.forEach((date) => editorOf(date)?.reset());
 
   type ContextTarget =
     | { type: 'day'; date: string; hasMenu: boolean; menuStatus?: 'draft' | 'published' | null }
@@ -294,7 +244,7 @@ export function WeekView({
         date: string;
         itemId: number;
         isOos: boolean;
-        dishId?: number | null;
+        dishId?: number;
       };
 
   const [contextTarget, setContextTarget] = useState<ContextTarget | null>(null);
@@ -302,19 +252,14 @@ export function WeekView({
   const [contextDupeItems, setContextDupeItems] = useState<EditorItem[] | null>(null);
   const [dupeAnchor, setDupeAnchor] = useState<{ x: number; y: number } | null>(null);
   const [deleteMenuTarget, setDeleteMenuTarget] = useState<{ date: string } | null>(null);
-  const [isDeletingMenu, setIsDeletingMenu] = useState(false);
 
   const handleDeleteMenu = useCallback(async () => {
     if (!deleteMenuTarget) return;
-    setIsDeletingMenu(true);
     try {
       await menusApi.remove(site, deleteMenuTarget.date);
-      setDeleteMenuTarget(null);
       onReload();
-    } catch {
-      /* The menu stays, and so does the dialog. */
-    } finally {
-      setIsDeletingMenu(false);
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, 'Impossible de supprimer le menu.'));
     }
   }, [site, deleteMenuTarget, onReload]);
   const [pendingAddDish, setPendingAddDish] = useState<{
@@ -329,13 +274,12 @@ export function WeekView({
     containerRef: columnsContainerRef,
     itemSelector: '[data-menu-item-id]',
     enabled: canEdit && !activeDragItem,
+    mouseOnly: true,
     onSelect: (elements) => {
       const entries = elements.flatMap((element) => {
         const itemId = Number(element.dataset.menuItemId);
         const date = element.dataset.menuItemDate ?? '';
-        const categoryId = Number(element.dataset.menuItemCategoryId ?? '0');
-        if (!itemId || !date || !categoryId) return [];
-        return [{ type: 'item' as const, itemId, date, categoryId }];
+        return itemId && date ? [{ itemId, date }] : [];
       });
       if (entries.length > 0) selection.selectMultiple(entries);
     },
@@ -353,11 +297,7 @@ export function WeekView({
       if (itemEl) {
         const itemId = Number(itemEl.dataset.menuItemId);
         const itemDate = itemEl.dataset.menuItemDate ?? '';
-        // The editor's live state, ahead of `data` until the next reload.
-        const liveItems = getItemsHandlersRef.current[itemDate]?.();
-        const item = (liveItems ?? editorItems(data[itemDate]?.menu ?? null)).find(
-          (i) => i.id === itemId
-        );
+        const item = itemsOf(itemDate).find((i) => i.id === itemId);
         setContextTarget({
           type: 'item',
           date: itemDate,
@@ -381,7 +321,7 @@ export function WeekView({
       }
       setContextTarget(null);
     },
-    [canEdit, data, lasso]
+    [canEdit, data, itemsOf, lasso]
   );
 
   const handleContextTogglePublish = useCallback(async () => {
@@ -391,30 +331,27 @@ export function WeekView({
         await menusApi.unpublish(site, contextTarget.date);
       else await menusApi.publish(site, contextTarget.date);
       onReload();
-    } catch {
-      /* The menu keeps its status. */
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, 'Impossible de changer la publication du menu.'));
     }
   }, [site, contextTarget, onReload]);
 
-  const handleContextToggleOos = useCallback(() => {
+  const handleContextToggleOos = () => {
     if (contextTarget?.type !== 'item') return;
-    updateItemHandlersRef.current[contextTarget.date]?.(contextTarget.itemId, {
+    editorOf(contextTarget.date)?.updateItem(contextTarget.itemId, {
       is_out_of_stock: !contextTarget.isOos,
     });
-  }, [contextTarget]);
+  };
 
-  const handleContextDeleteItem = useCallback(() => {
+  const handleContextDeleteItem = () => {
     if (contextTarget?.type !== 'item') return;
-    removeHandlersRef.current[contextTarget.date]?.(contextTarget.itemId);
-  }, [contextTarget]);
+    editorOf(contextTarget.date)?.removeItem(contextTarget.itemId);
+  };
 
-  const handleBulkRemove = useCallback(() => {
-    for (const entry of selection.selection) {
-      if (entry.type !== 'item') continue;
-      removeHandlersRef.current[entry.date]?.(entry.itemId);
-    }
+  const handleBulkRemove = () => {
+    for (const { date, itemId } of selection.selection) editorOf(date)?.removeItem(itemId);
     selection.clearSelection();
-  }, [selection]);
+  };
 
   const openAddDish = useCallback(
     (categoryId: number) => {
@@ -433,36 +370,25 @@ export function WeekView({
   );
 
   const allDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const serviceDaySet = new Set(serviceDays);
+  const visibleDays = allDays.filter((date) => serviceDays.includes(weekdayOf(date)));
 
-  const visibleDays = allDays.filter((date) => {
-    const d = new Date(date + 'T12:00:00');
-    const mariamDay = (d.getDay() + 6) % 7; // 0=Mon…6=Sun
-    return serviceDaySet.has(mariamDay);
-  });
+  const selectedItems = selection.selection.flatMap(
+    ({ date, itemId }) => itemsOf(date).find((item) => item.id === itemId) ?? []
+  );
 
-  const selectedItems = selection.selection
-    .filter((e) => e.type === 'item')
-    .map((e) => {
-      if (e.type !== 'item') return null;
-      const dayData = data[e.date];
-      return editorItems(dayData?.menu ?? null).find((i) => i.id === e.itemId) ?? null;
-    })
-    .filter((i): i is NonNullable<typeof i> => i !== null);
-
-  const selectedItemCount = selection.selection.filter((e) => e.type === 'item').length;
   const isBulkContext =
     contextTarget?.type === 'item' &&
-    selectedItemCount > 1 &&
-    selection.selection.some((e) => e.type === 'item' && e.itemId === contextTarget.itemId);
+    selection.selectedItemCount > 1 &&
+    selection.isItemSelected(contextTarget.itemId, contextTarget.date);
 
   const contextItem =
     contextTarget?.type === 'item'
-      ? (
-          getItemsHandlersRef.current[contextTarget.date]?.() ??
-          editorItems(data[contextTarget.date]?.menu ?? null)
-        ).find((i) => i.id === contextTarget.itemId)
+      ? itemsOf(contextTarget.date).find((item) => item.id === contextTarget.itemId)
       : undefined;
+
+  // Publishing and importing write the saved menu, then read it again: over
+  // unsaved changes, they would drop them.
+  const contextDirty = contextTarget !== null && dirtyDates.has(contextTarget.date);
 
   return (
     <DndContext
@@ -523,7 +449,7 @@ export function WeekView({
                       className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
                     >
                       <Undo2 className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Annuler</span>
+                      <span className="sr-only sm:not-sr-only">Annuler</span>
                     </button>
                     <button
                       type="button"
@@ -572,18 +498,7 @@ export function WeekView({
                   onStartOnboarding={(d) => onStartOnboarding?.(d)}
                   onReload={onReload}
                   onDirtyChange={handleColumnDirtyChange}
-                  onRegisterDrop={(fn) => {
-                    dropHandlersRef.current[date] = fn;
-                  }}
-                  onRegisterRemove={(fn) => {
-                    removeHandlersRef.current[date] = fn;
-                  }}
-                  onRegisterUpdateItem={(fn) => {
-                    updateItemHandlersRef.current[date] = fn;
-                  }}
-                  onRegisterGetItems={(fn) => {
-                    getItemsHandlersRef.current[date] = fn;
-                  }}
+                  onRegister={registerEditor}
                   onEditEvent={onEditEvent}
                 />
               ))}
@@ -603,32 +518,23 @@ export function WeekView({
                     <Plus className="h-3.5 w-3.5" />
                     Ajouter un plat dans…
                   </ContextMenuSubTrigger>
-                  <ContextMenuSubContent className="w-44">
-                    {categories
-                      .filter((c) => !c.parent_id)
-                      .map((cat) => (
-                        <ContextMenuItem
-                          key={cat.id}
-                          onClick={() => runAfterMenuClose(() => openAddDish(cat.id))}
-                        >
-                          {cat.label}
-                        </ContextMenuItem>
-                      ))}
-                    {categories
-                      .flatMap((c) => c.subcategories ?? [])
-                      .map((sub) => (
-                        <ContextMenuItem
-                          key={sub.id}
-                          className="pl-6 text-muted-foreground"
-                          onClick={() => runAfterMenuClose(() => openAddDish(sub.id))}
-                        >
-                          {sub.label}
-                        </ContextMenuItem>
-                      ))}
+                  <ContextMenuSubContent className="max-w-64">
+                    {categoryOptions(categories).map((option) => (
+                      <ContextMenuItem
+                        key={option.id}
+                        onClick={() => runAfterMenuClose(() => openAddDish(option.id))}
+                      >
+                        {option.label}
+                      </ContextMenuItem>
+                    ))}
                   </ContextMenuSubContent>
                 </ContextMenuSub>
                 {contextTarget.hasMenu && (
-                  <ContextMenuItem className="gap-2" onClick={handleContextTogglePublish}>
+                  <ContextMenuItem
+                    className="gap-2"
+                    disabled={contextDirty}
+                    onClick={handleContextTogglePublish}
+                  >
                     {contextTarget.menuStatus === 'published' ? (
                       <>
                         <EyeOff className="h-3.5 w-3.5" /> Passer en brouillon
@@ -643,6 +549,7 @@ export function WeekView({
                 <ContextMenuSeparator />
                 <ContextMenuItem
                   className="gap-2"
+                  disabled={contextDirty}
                   onClick={() => runAfterMenuClose(() => setContextImportDate(contextTarget.date))}
                 >
                   <FileUp className="h-3.5 w-3.5" />
@@ -650,11 +557,9 @@ export function WeekView({
                 </ContextMenuItem>
                 <ContextMenuItem
                   className="gap-2"
+                  disabled={itemsOf(contextTarget.date).length === 0}
                   onClick={() =>
-                    runAfterMenuClose(() => {
-                      const items = editorItems(data[contextTarget.date]?.menu ?? null);
-                      setContextDupeItems(items);
-                    })
+                    runAfterMenuClose(() => setContextDupeItems(itemsOf(contextTarget.date)))
                   }
                 >
                   <Copy className="h-3.5 w-3.5" />
@@ -700,7 +605,7 @@ export function WeekView({
                     onClick={handleBulkRemove}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Tout retirer du menu ({selectedItemCount})
+                    Tout retirer du menu ({selection.selectedItemCount})
                   </ContextMenuItem>
                 </>
               ) : (
@@ -790,13 +695,8 @@ export function WeekView({
                         key={dish.id}
                         value={dish.name}
                         onSelect={() => {
-                          dropHandlersRef.current[pendingAddDish.date]?.(
-                            pendingAddDish.categoryId,
-                            dish.id,
-                            dish
-                          );
+                          editorOf(pendingAddDish.date)?.addItem(pendingAddDish.categoryId, dish);
                           setPendingAddDish(null);
-                          onReload();
                         }}
                       >
                         {dish.name}
@@ -834,17 +734,17 @@ export function WeekView({
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer ce menu ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Le menu du {deleteMenuTarget?.date} et tous ses plats seront définitivement supprimés.
+              Le menu du {deleteMenuTarget && longDate(deleteMenuTarget.date)} et tous ses plats
+              seront définitivement supprimés.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteMenu}
-              disabled={isDeletingMenu}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {isDeletingMenu ? 'Suppression…' : 'Supprimer'}
+              Supprimer
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

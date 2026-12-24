@@ -210,7 +210,7 @@ def patch_site(body, org: str, site: str):
         restaurant.enabled_certifications = certifications
 
     audit(
-        'settings_update', restaurant,
+        AuditLog.ACTION_SETTINGS_UPDATE, restaurant,
         target_type='restaurant', target_id=restaurant.id,
         details={'updated_fields': sorted(body)},
     )

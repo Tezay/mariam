@@ -1,13 +1,13 @@
 /** One save bar for the sections that share the site's settings; the others save as they go. */
-import { NavLink, Navigate, Outlet, useLocation, useOutletContext } from 'react-router';
+import { NavLink, Navigate, Outlet, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Page } from '@/components/layout/Page';
 import { useSitePage, useSiteRef } from '@/contexts/SiteContext';
 import { useSiteSubscription } from '@/features/subscription/useSubscription';
 import { statusBadge } from '@/features/subscription/subscription-view';
 import { UnsavedChanges } from './settings/UnsavedChanges';
-import { useSettingsState, type SettingsState } from './settings/useSettingsState';
+import { useSettingsState } from './settings/useSettingsState';
+import { SettingsForm } from './settings/SettingsForm';
 import { InfosTab } from './settings/InfosTab';
 import { HorairesTab } from './settings/HorairesTab';
 import { AccessibiliteTab } from './settings/AccessibiliteTab';
@@ -17,10 +17,6 @@ import { TagsTab } from './settings/TagsTab';
 import { SatisfactionTab } from './settings/SatisfactionTab';
 import { CalendriersTab } from './settings/CalendriersTab';
 import { SETTINGS_SECTIONS } from '@/lib/settings-sections';
-
-function useSettings() {
-  return useOutletContext<SettingsState>();
-}
 
 export function SettingsLayout() {
   const state = useSettingsState();
@@ -74,82 +70,76 @@ export function SettingsLayout() {
           className="container-mariam mb-6 max-w-reading"
           hasChanges={state.hasChanges}
           isSaving={state.isSaving}
-          onSave={state.saveAll}
+          onSave={state.save}
+          keptUnder={sitePage('/settings')}
         />
       </div>
     </div>
   );
 }
 
-function Form({ description, children }: { description: string; children: React.ReactNode }) {
-  const { isLoading } = useSettings();
-  return (
-    <Page width="reading" description={description}>
-      {isLoading ? (
-        <>
-          <Skeleton className="h-72 rounded-xl" />
-          <Skeleton className="h-48 rounded-xl" />
-        </>
-      ) : (
-        children
-      )}
-    </Page>
-  );
-}
-
 export function InfosSection() {
-  const state = useSettings();
   return (
-    <Form description="Ce que les étudiants lisent pour trouver et contacter le restaurant.">
-      <InfosTab state={state} />
-      <AccessibiliteTab state={state} />
-    </Form>
+    <SettingsForm description="Ce que les étudiants lisent pour trouver et contacter le restaurant.">
+      {(state) => (
+        <>
+          <InfosTab state={state} />
+          <AccessibiliteTab state={state} />
+        </>
+      )}
+    </SettingsForm>
   );
 }
 
 export function HoursSection() {
-  const state = useSettings();
   return (
-    <Form description="Les jours et horaires de service, la capacité et le rappel du menu de demain.">
-      <HorairesTab state={state} />
-      <CapacityCard state={state} />
-    </Form>
+    <SettingsForm description="Les jours et horaires de service, la capacité et le rappel du menu de demain.">
+      {(state) => (
+        <>
+          <HorairesTab state={state} />
+          <CapacityCard state={state} />
+        </>
+      )}
+    </SettingsForm>
   );
 }
 
 export function CategoriesSection() {
   return (
-    <Form description="Les rubriques du menu, dans l'ordre où les étudiants les lisent.">
+    <Page
+      width="reading"
+      description="Les rubriques du menu, dans l'ordre où les étudiants les lisent."
+    >
       <CategoriesTab />
-    </Form>
+    </Page>
   );
 }
 
 export function LabelsSection() {
   return (
-    <Form description="Les étiquettes alimentaires et les labels que votre équipe utilise.">
-      <TagsTab state={useSettings()} />
-    </Form>
+    <SettingsForm description="Les étiquettes alimentaires et les labels que votre équipe utilise.">
+      {(state) => <TagsTab state={state} />}
+    </SettingsForm>
   );
 }
 
 export function HolidaysSection() {
   return (
-    <Form description="Ce que le calendrier affiche, et les fermetures qu'il vous propose.">
-      <CalendriersTab state={useSettings()} />
-    </Form>
+    <SettingsForm description="Ce que le calendrier affiche, et les fermetures qu'il vous propose.">
+      {(state) => <CalendriersTab state={state} />}
+    </SettingsForm>
   );
 }
 
 export function ReviewsSection() {
   return (
-    <Form description="Le vote proposé aux étudiants sur le menu du jour.">
-      <SatisfactionTab state={useSettings()} />
-    </Form>
+    <SettingsForm description="Le vote proposé aux étudiants sur le menu du jour.">
+      {(state) => <SatisfactionTab state={state} />}
+    </SettingsForm>
   );
 }
 
-/** Where a page used to live: its links and bookmarks still land. */
+/** Keeps links and bookmarks to a page's other address working. */
 export function Moved({ to }: { to: string }) {
   const sitePage = useSitePage();
   const { search } = useLocation();

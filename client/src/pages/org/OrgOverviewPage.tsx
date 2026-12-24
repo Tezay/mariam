@@ -39,8 +39,9 @@ import {
 import { useOrgPage } from '@/contexts/PlaceContext';
 
 interface OverviewRow extends AnalyticsOverviewSite {
-  todayStatus: MenuDayStatus;
-  userCount: number;
+  /** Unknown until the list of sites is read. */
+  todayStatus: MenuDayStatus | undefined;
+  userCount: number | undefined;
 }
 
 const COLUMNS: DataTableColumn<OverviewRow>[] = [
@@ -53,8 +54,8 @@ const COLUMNS: DataTableColumn<OverviewRow>[] = [
   {
     key: 'today',
     header: 'Menu du jour',
-    render: (row) => <MenuStatusBadge status={row.todayStatus} />,
-    sortValue: (row) => MENU_STATUS_RANK[row.todayStatus],
+    render: (row) => (row.todayStatus ? <MenuStatusBadge status={row.todayStatus} /> : PLACEHOLDER),
+    sortValue: (row) => (row.todayStatus ? MENU_STATUS_RANK[row.todayStatus] : null),
   },
   {
     key: 'views',
@@ -98,7 +99,7 @@ const COLUMNS: DataTableColumn<OverviewRow>[] = [
     header: 'Comptes',
     align: 'right',
     render: (row) => formatNumber(row.userCount),
-    sortValue: (row) => row.userCount,
+    sortValue: (row) => row.userCount ?? null,
   },
 ];
 
@@ -121,28 +122,24 @@ export function OrgOverviewPage() {
         const orgSite = sitesBySlug.get(site.site);
         return {
           ...site,
-          todayStatus: orgSite?.today_menu_status ?? 'missing',
-          userCount: orgSite?.member_count ?? 0,
+          todayStatus: orgSite?.today_menu_status,
+          userCount: orgSite?.member_count,
         };
       }),
     [overview, sitesBySlug]
   );
 
-  const siteOptions = useMemo(
-    () => (orgSites ?? []).map((site) => ({ slug: site.slug, name: site.name })),
-    [orgSites]
-  );
-
   const kpis = overview?.kpis;
-  const closedToday = rows.filter((row) => row.todayStatus === 'closed').length;
-  const openToday = rows.filter((row) => row.todayStatus !== 'closed');
+  const activeRows = rows.filter((row) => row.is_active && row.todayStatus);
+  const closedToday = activeRows.filter((row) => row.todayStatus === 'closed').length;
+  const openToday = activeRows.filter((row) => row.todayStatus !== 'closed');
   const publishedToday = openToday.filter((row) => row.todayStatus === 'published').length;
-  const missingToday = openToday.filter((row) => row.todayStatus !== 'published' && row.is_active);
+  const missingToday = openToday.filter((row) => row.todayStatus !== 'published');
   const isComparative = rows.length > 1;
 
-  const allClosed = rows.length > 0 && openToday.length === 0;
+  const allClosed = activeRows.length > 0 && openToday.length === 0;
   const todayValue = allClosed
-    ? `${plural(rows.length, 'Site')} ${plural(rows.length, 'fermé')}`
+    ? `${plural(activeRows.length, 'Site')} ${plural(activeRows.length, 'fermé')}`
     : `${publishedToday}/${openToday.length}`;
   const todayHint = allClosed
     ? "aucun service aujourd'hui"
@@ -160,7 +157,7 @@ export function OrgOverviewPage() {
             onPeriodChange={setPeriod}
             onCustomRange={setCustomRange}
           />
-          <SitePicker sites={siteOptions} selected={filters.sites} onChange={setSites} />
+          <SitePicker sites={orgSites ?? []} selected={filters.sites} onChange={setSites} />
         </div>
       }
     >
@@ -187,8 +184,8 @@ export function OrgOverviewPage() {
           label="Menus du jour"
           icon={UtensilsCrossed}
           loading={isLoading}
-          value={rows.length === 0 ? PLACEHOLDER : todayValue}
-          hint={rows.length === 0 ? undefined : todayHint}
+          value={activeRows.length === 0 ? PLACEHOLDER : todayValue}
+          hint={activeRows.length === 0 ? undefined : todayHint}
         />
         <KpiCard
           label="Taux de publication"

@@ -10,7 +10,7 @@ import type { SettingsState } from './useSettingsState';
 const EXAMPLE_REACHED_AT = '2026-01-15T11:05:00Z';
 
 export function CapacityCard({ state }: { state: SettingsState }) {
-  const { serviceCapacity, setServiceCapacity } = state;
+  const { serviceCapacity } = state.form;
   const meals = Number(serviceCapacity);
 
   return (
@@ -36,14 +36,15 @@ export function CapacityCard({ state }: { state: SettingsState }) {
             max={SERVICE_CAPACITY_MAX}
             value={serviceCapacity}
             aria-describedby="service-capacity-help"
-            onChange={(e) => setServiceCapacity(e.target.value)}
+            onChange={(e) => state.update({ serviceCapacity: e.target.value })}
             onBlur={(e) => {
               const raw = Math.round(Number(e.target.value));
-              setServiceCapacity(
-                !e.target.value || Number.isNaN(raw)
-                  ? ''
-                  : String(Math.min(SERVICE_CAPACITY_MAX, Math.max(1, raw)))
-              );
+              state.update({
+                serviceCapacity:
+                  !e.target.value || Number.isNaN(raw)
+                    ? ''
+                    : String(Math.min(SERVICE_CAPACITY_MAX, Math.max(1, raw))),
+              });
             }}
             className="w-32"
           />

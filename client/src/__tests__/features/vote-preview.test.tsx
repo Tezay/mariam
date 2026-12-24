@@ -8,14 +8,13 @@ vi.mock('@/lib/api/categories', () => ({ categoriesApi: { list: async () => [] }
 const { SatisfactionTab } = await import('@/pages/admin/settings/SatisfactionTab');
 
 const state = {
-  voteEnabled: true,
-  setVoteEnabled: vi.fn(),
-  voteCategoryIds: [],
-  setVoteCategoryIds: vi.fn(),
-  voteIconPreset: 'faces',
-  setVoteIconPreset: vi.fn(),
-  showCrowdFavourites: true,
-  setShowCrowdFavourites: vi.fn(),
+  form: {
+    voteEnabled: true,
+    voteCategoryIds: [],
+    voteIconPreset: 'faces',
+    showCrowdFavourites: true,
+  },
+  update: vi.fn(),
 } as unknown as SettingsState;
 
 describe("the preview of the students' card", () => {
@@ -26,6 +25,6 @@ describe("the preview of the students' card", () => {
     fireEvent.click(loved);
 
     expect(loved.getAttribute('aria-pressed')).toBe('true');
-    expect(state.setVoteIconPreset).not.toHaveBeenCalled();
+    expect(state.update).not.toHaveBeenCalled();
   });
 });

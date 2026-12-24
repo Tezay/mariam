@@ -63,7 +63,7 @@ function ItemList({ items, actualCategory, editor, canEdit, hint }: ItemListProp
       <div>
         {items.map((item, idx) => (
           <AdminMenuItemCard
-            key={item.id ?? `new-${idx}`}
+            key={item.id}
             item={item}
             category={actualCategory}
             editor={editor}

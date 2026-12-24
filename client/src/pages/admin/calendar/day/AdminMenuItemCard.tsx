@@ -37,20 +37,18 @@ export function AdminMenuItemCard({
   const sitePage = useSitePage();
 
   const color = getCategoryColor(category.color_key, category.order);
-  const isOos = item.is_out_of_stock ?? false;
-  const dishImage = item.dish?.image_url ?? null;
-  const dishName = item.dish?.name ?? '';
+  const isOos = item.is_out_of_stock;
+  const dishImage = item.dish.image_url;
+  const dishName = item.dish.name;
 
   const [isRemoving, setIsRemoving] = useState(false);
 
   const handleDelete = () => {
     setIsRemoving(true);
-    setTimeout(() => editor.removeItem(item.id!), 300);
+    setTimeout(() => editor.removeItem(item.id), 300);
   };
 
-  const toggleOos = () => {
-    if (item.id) editor.updateItem(item.id, { is_out_of_stock: !isOos });
-  };
+  const toggleOos = () => editor.updateItem(item.id, { is_out_of_stock: !isOos });
 
   const rowContent = (
     <div className="relative">
@@ -81,7 +79,7 @@ export function AdminMenuItemCard({
           style={isOos ? undefined : { color: color.label }}
           title={dishName}
         >
-          {dishName || <span className="font-normal italic opacity-50">Plat sans nom</span>}
+          {dishName}
         </p>
       </div>
       <AdminTagsBubble item={item} />
@@ -159,12 +157,10 @@ export function AdminMenuItemCard({
                 <ContextMenuSeparator />
               </>
             )}
-            {item.dish_id && (
-              <ContextMenuItem onClick={() => navigate(sitePage(`/catalogue/${item.dish_id}`))}>
-                <BookOpen className="mr-2 h-4 w-4" />
-                Voir dans le catalogue
-              </ContextMenuItem>
-            )}
+            <ContextMenuItem onClick={() => navigate(sitePage(`/catalogue/${item.dish_id}`))}>
+              <BookOpen className="mr-2 h-4 w-4" />
+              Voir dans le catalogue
+            </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
       </div>

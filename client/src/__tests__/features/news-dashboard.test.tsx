@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router';
 import { parisToday } from '@/lib/date-utils';
 
 const site = { org: 'demo', site: 'sciences' };
@@ -31,6 +31,26 @@ const item = {
   images: [],
 };
 
+function openEditor() {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/admin/demo/sciences/news/new',
+        element: (
+          <>
+            <NewsEditPage />
+            <Link to="/elsewhere">Ailleurs</Link>
+          </>
+        ),
+      },
+      { path: '*', element: <p>Une autre page</p> },
+    ],
+    { initialEntries: ['/admin/demo/sciences/news/new'] }
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
 describe('the news list', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -57,6 +77,21 @@ describe('the news list', () => {
       { status: 'draft', page: 1, per_page: 12 },
     ]);
   });
+
+  it('goes back to the last page once the one shown has emptied', async () => {
+    render(
+      <MemoryRouter>
+        <NewsPage />
+      </MemoryRouter>
+    );
+    await screen.findByText('Repas de Noël');
+    api.list.mockResolvedValueOnce({ items: [], total_count: 12 });
+
+    await userEvent.click(screen.getByRole('button', { name: /Suivant/ }));
+
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(3));
+    expect(api.list.mock.lastCall?.[1]).toEqual({ page: 1, per_page: 12 });
+  });
 });
 
 describe('the news editor', () => {
@@ -66,11 +101,7 @@ describe('the news editor', () => {
   });
 
   it('saves an undated item, pinned', async () => {
-    render(
-      <MemoryRouter>
-        <NewsEditPage />
-      </MemoryRouter>
-    );
+    openEditor();
 
     await userEvent.type(screen.getByPlaceholderText("Titre de l'actualité"), 'Repas de Noël');
     await userEvent.click(screen.getByRole('switch', { name: /À la une/ }));
@@ -82,5 +113,18 @@ describe('the news editor', () => {
       date: null,
       pinned: true,
     });
+  });
+
+  it('asks before leaving an unsaved item, and goes to it once created', async () => {
+    api.create.mockResolvedValue({ ...item, id: 9 });
+    const router = openEditor();
+    await userEvent.type(screen.getByPlaceholderText("Titre de l'actualité"), 'Repas de Noël');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Ailleurs' }));
+    expect(await screen.findByRole('alertdialog')).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: /Rester/ }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toMatch(/new$/));
   });
 });

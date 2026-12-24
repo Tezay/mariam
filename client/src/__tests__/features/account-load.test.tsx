@@ -1,4 +1,6 @@
 import { AxiosError, type AxiosResponse } from 'axios';
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -11,8 +13,18 @@ function answered(status: number) {
   return new AxiosError('refused', undefined, undefined, undefined, { status } as AxiosResponse);
 }
 
+const queryClient = new QueryClient();
+
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>{children}</AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
 async function load() {
-  const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+  const { result } = renderHook(() => useAuth(), { wrapper });
   await waitFor(() => expect(result.current.isLoading).toBe(false));
   return result;
 }
@@ -54,5 +66,14 @@ describe('reading the account of a session', () => {
     const result = await load();
     act(() => result.current.signIn(account));
     expect(result.current.loadError).toBeNull();
+  });
+
+  it('forgets what the previous account read', async () => {
+    vi.spyOn(userApi, 'get').mockResolvedValue(account);
+    const result = await load();
+    queryClient.setQueryData(['subscription'], { quote_ref: 'D-2026-1' });
+
+    act(() => result.current.signIn({ email: 'other@example.org' } as Account));
+    expect(queryClient.getQueryData(['subscription'])).toBeUndefined();
   });
 });

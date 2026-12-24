@@ -27,14 +27,15 @@ export function NotificationSection() {
   // Saved on change, so each row says so itself: there is no save bar here.
   const save = async (patch: Partial<NotifPreferences>) => {
     const key = Object.keys(patch)[0] as keyof NotifPreferences;
-    setPrefs({ ...prefs, ...patch });
+    setPrefs((current) => current && { ...current, ...patch });
     setSaveState({ key, state: 'saving' });
     try {
       await userApi.updateNotifPreferences(patch);
       setSaveState({ key, state: 'saved' });
       setTimeout(() => setSaveState((current) => (current?.key === key ? null : current)), 2000);
     } catch {
-      setPrefs(prefs);
+      // This change only: another may have been saved meanwhile.
+      setPrefs((current) => current && { ...current, [key]: prefs[key] });
       setSaveState(null);
       notify.error("La préférence n'a pas pu être enregistrée");
     }

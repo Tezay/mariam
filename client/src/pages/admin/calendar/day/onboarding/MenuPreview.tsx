@@ -30,12 +30,12 @@ function PreviewItemBox({
       style={{ backgroundColor: color.bg, borderBottom: `3px solid ${color.border}` }}
     >
       <span className="flex-1 truncate text-xs font-semibold" style={{ color: color.label }}>
-        {item.dish?.name ?? '…'}
+        {item.dish.name}
       </span>
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`Retirer ${item.dish?.name ?? 'ce plat'}`}
+        aria-label={`Retirer ${item.dish.name}`}
         className="shrink-0 rounded-full p-0.5 opacity-60 transition-opacity hover:opacity-100"
         style={{ color: color.label }}
       >
@@ -91,7 +91,7 @@ export function MenuPreview({ groups, editor }: MenuPreviewProps) {
                   key={item.id}
                   item={item}
                   color={color}
-                  onRemove={() => item.id !== undefined && editor.removeItem(item.id)}
+                  onRemove={() => editor.removeItem(item.id)}
                 />
               ))}
             </AnimatePresence>

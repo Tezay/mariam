@@ -31,7 +31,8 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { useOptionalSiteRef } from '@/contexts/SiteContext';
 import { sitePath } from '@/lib/dashboard-routes';
-import { longDate, parisNow } from '@/lib/date-utils';
+import { longDate } from '@/lib/date-utils';
+import { parseFrenchDay } from '@/lib/french-day';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { SETTINGS_SECTIONS } from '@/lib/settings-sections';
 import type { SiteTodo } from '@/lib/api/sites';
@@ -52,69 +53,6 @@ interface Found {
 }
 
 const NOTHING: Found = { dates: [], closures: [], dishes: [], news: [] };
-
-const DAY_FR: Record<string, number> = {
-  lundi: 1,
-  mardi: 2,
-  mercredi: 3,
-  jeudi: 4,
-  vendredi: 5,
-  samedi: 6,
-  dimanche: 0,
-};
-const MONTH_FR: Record<string, number> = {
-  janvier: 0,
-  février: 1,
-  mars: 2,
-  avril: 3,
-  mai: 4,
-  juin: 5,
-  juillet: 6,
-  août: 7,
-  septembre: 8,
-  octobre: 9,
-  novembre: 10,
-  décembre: 11,
-};
-
-function toYMD(d: Date): string {
-  return d.toISOString().split('T')[0];
-}
-
-function parseDateFR(q: string): string | null {
-  const low = q.trim().toLowerCase();
-  const today = parisNow();
-
-  if (low === "aujourd'hui" || low === 'auj') return toYMD(today);
-
-  if (low === 'demain') {
-    const d = new Date(today);
-    d.setDate(d.getDate() + 1);
-    return toYMD(d);
-  }
-
-  if (DAY_FR[low] !== undefined) {
-    const target = DAY_FR[low];
-    const d = new Date(today);
-    const diff = (target - d.getDay() + 7) % 7 || 7;
-    d.setDate(d.getDate() + diff);
-    return toYMD(d);
-  }
-
-  // "23 juin" or "23 juin 2026"
-  const m = low.match(/^(\d{1,2})\s+([a-zé]+)(?:\s+(\d{4}))?$/);
-  if (m) {
-    const day = parseInt(m[1], 10);
-    const month = MONTH_FR[m[2]];
-    const year = m[3] ? parseInt(m[3], 10) : today.getFullYear();
-    if (month !== undefined && day >= 1 && day <= 31) {
-      const d = new Date(year, month, day);
-      if (!isNaN(d.getTime())) return toYMD(d);
-    }
-  }
-
-  return null;
-}
 
 function nextMenuEntry(base: string, next: SiteTodo['next_service']): Entry[] {
   if (!next) return [];
@@ -191,11 +129,12 @@ export function GlobalSearch() {
     const q = debouncedQuery.trim();
     if (!site || !base || q.length < 2) {
       setFound(NOTHING);
+      setLoading(false);
       return;
     }
     let live = true;
     setLoading(true);
-    const date = parseDateFR(q);
+    const date = parseFrenchDay(q);
     Promise.allSettled([
       dishesApi.list(site, { q, per_page: 5 }),
       newsApi.list(site, { per_page: 200 }),
@@ -204,7 +143,14 @@ export function GlobalSearch() {
       if (!live) return;
       setFound({
         dates: date
-          ? [{ label: q, sub: date, to: `${base}/calendar?date=${date}`, icon: <CalendarDays /> }]
+          ? [
+              {
+                label: q,
+                sub: longDate(date, { year: true }),
+                to: `${base}/calendar?date=${date}`,
+                icon: <CalendarDays />,
+              },
+            ]
           : [],
         closures:
           closures.status === 'fulfilled'
@@ -213,7 +159,7 @@ export function GlobalSearch() {
                 .slice(0, 4)
                 .map((c) => ({
                   label: c.reason || 'Fermeture',
-                  sub: c.start_date,
+                  sub: longDate(c.start_date, { weekday: false, year: true }),
                   to: `${base}/calendar?date=${c.start_date}`,
                   icon: <CalendarOff />,
                 }))
@@ -233,7 +179,7 @@ export function GlobalSearch() {
                 .slice(0, 3)
                 .map((e) => ({
                   label: e.title,
-                  sub: e.date ?? undefined,
+                  sub: e.date ? longDate(e.date, { weekday: false, year: true }) : undefined,
                   to: `${base}/news/${e.id}/edit`,
                   icon: <Newspaper />,
                 }))

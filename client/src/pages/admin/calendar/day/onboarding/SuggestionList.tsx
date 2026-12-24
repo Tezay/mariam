@@ -1,4 +1,3 @@
-/** Presentational: ItemPickStep filters the dishes. */
 import type { Dish } from '@/lib/api/dishes';
 import type { CategoryColor } from '@/lib/category-colors';
 

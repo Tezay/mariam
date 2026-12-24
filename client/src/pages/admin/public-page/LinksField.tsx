@@ -12,11 +12,10 @@ import {
   type SiteLink,
 } from '@/lib/site-profile';
 import { IconButton } from './IconButton';
-import type { PublicPageState } from './usePublicPageState';
+import type { SettingsState } from '../settings/useSettingsState';
 
-export function LinksField({ state }: { state: PublicPageState }) {
+export function LinksField({ state }: { state: SettingsState }) {
   const { form, update, linkProblems, showLinkProblems } = state;
-  if (!form) return null;
   const links = form.links;
   const taken = new Set<LinkKind>(
     links.map((link) => link.kind).filter((kind) => kind !== 'website')

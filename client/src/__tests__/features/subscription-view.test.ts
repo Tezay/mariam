@@ -8,6 +8,7 @@ import {
   headline,
   longDate,
   nextReconduction,
+  quoteLabel,
   quoteMailto,
   renewalFacts,
   siteBadge,
@@ -306,5 +307,19 @@ describe('subscriptionBanner', () => {
     expect(subscriptionBanner(expired)).toBe(
       "L'abonnement de ce site est arrivé à échéance le 31 décembre 2027. Le service continue."
     );
+  });
+
+  it('speaks of a trial past its end as a trial, whose quote is a first one', () => {
+    const expired = standing({
+      state: 'expired',
+      end: null,
+      current: null,
+      past: [{ ...YEAR, kind: 'trial' }],
+    });
+
+    expect(subscriptionBanner(expired)).toBe(
+      "L'essai gratuit de ce site a pris fin le 31 décembre 2027. Le service continue."
+    );
+    expect(quoteLabel(expired)).toBe('Demander un devis');
   });
 });

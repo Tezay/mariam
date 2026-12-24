@@ -3,11 +3,10 @@ import { cn } from '@/lib/utils';
 import type { GroupState } from './useSelection';
 
 interface SelectionCheckboxProps {
-  /** 'some' shows as indeterminate; an item takes a boolean. */
-  state: GroupState | boolean;
+  /** 'some' shows as indeterminate. */
+  state: GroupState;
   onToggle: () => void;
   size?: 'sm' | 'md';
-  className?: string;
   'aria-label'?: string;
 }
 
@@ -15,11 +14,9 @@ export function SelectionCheckbox({
   state,
   onToggle,
   size = 'md',
-  className,
   ...aria
 }: SelectionCheckboxProps) {
-  const value: GroupState = typeof state === 'boolean' ? (state ? 'all' : 'none') : state;
-  const active = value !== 'none';
+  const active = state !== 'none';
   const box = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
   const icon = size === 'sm' ? 'w-2.5 h-2.5' : 'w-3 h-3';
 
@@ -27,7 +24,7 @@ export function SelectionCheckbox({
     <button
       type="button"
       role="checkbox"
-      aria-checked={value === 'some' ? 'mixed' : value === 'all'}
+      aria-checked={state === 'some' ? 'mixed' : state === 'all'}
       aria-label={aria['aria-label']}
       onClick={(e) => {
         e.stopPropagation();
@@ -38,12 +35,11 @@ export function SelectionCheckbox({
         box,
         active
           ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-muted-foreground/40 bg-transparent hover:border-primary/60',
-        className
+          : 'border-muted-foreground/40 bg-transparent hover:border-primary/60'
       )}
     >
-      {value === 'all' && <Check className={cn(icon)} strokeWidth={3} />}
-      {value === 'some' && <Minus className={cn(icon)} strokeWidth={3} />}
+      {state === 'all' && <Check className={icon} strokeWidth={3} />}
+      {state === 'some' && <Minus className={icon} strokeWidth={3} />}
     </button>
   );
 }

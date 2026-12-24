@@ -42,10 +42,8 @@ const DrawerContent = React.forwardRef<
       )}
       {...props}
     >
-      {/* Drag handle */}
       <div className="mx-auto mb-1 mt-3 h-1.5 w-12 shrink-0 rounded-full bg-gray-200 dark:bg-border" />
 
-      {/* Bouton fermeture */}
       {!hideClose && (
         <DrawerPrimitive.Close className="absolute right-4 top-4 rounded-full p-1 opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
           <X className="h-6 w-6" />

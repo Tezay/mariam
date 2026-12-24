@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, useEffect, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { authApi } from '@/lib/api/auth';
 import { hasSession, onSessionEnd } from '@/lib/api/session';
@@ -29,6 +30,7 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<Account | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -72,6 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadError,
     retryLoad: loadAccount,
     signIn: (account: Account) => {
+      // What another account read here must not show under this one.
+      queryClient.clear();
       setUser(account);
       setLoadError(null);
       void signalAcceptedPasskeys();

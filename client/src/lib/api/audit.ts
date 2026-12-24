@@ -1,4 +1,5 @@
 import { parisToday } from '../date-utils';
+import { downloadBlob } from '../download';
 import { api, scopePath, type OrgRef, type SiteRef } from './client';
 import type { components } from './schema.gen';
 
@@ -33,13 +34,6 @@ export const auditApi = {
       params: filters,
       responseType: 'blob',
     });
-    const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `audit_logs_${parisToday()}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
+    downloadBlob(response.data, `audit_logs_${parisToday()}.csv`);
   },
 };

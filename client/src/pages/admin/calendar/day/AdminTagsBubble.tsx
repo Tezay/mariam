@@ -2,8 +2,8 @@ import { TagIcon } from '@/components/TagIcon';
 import type { EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
 
 export function AdminTagsBubble({ item }: { item: EditorItem }) {
-  const tags = item.dish?.tags ?? [];
-  const certs = item.dish?.certifications ?? [];
+  const tags = item.dish.tags ?? [];
+  const certs = item.dish.certifications ?? [];
   const hasBadges = tags.length > 0 || certs.length > 0;
 
   if (!hasBadges) return null;

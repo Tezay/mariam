@@ -83,7 +83,6 @@ export function Topbar({
 
   return (
     <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3">
-      {/* Desktop: sidebar toggle */}
       <Button
         variant="ghost"
         size="icon"
@@ -98,7 +97,6 @@ export function Topbar({
         <PlaceSwitcher variant="button" />
       </div>
 
-      {/* Page title */}
       <div className="min-w-0">
         <h1 className="truncate text-base font-semibold text-foreground">{title}</h1>
         {place && user && (
@@ -108,7 +106,6 @@ export function Topbar({
         )}
       </div>
 
-      {/* Spacer */}
       <div className="flex-1" />
 
       {place?.place.kind === 'site' && (
@@ -123,7 +120,6 @@ export function Topbar({
         </a>
       )}
 
-      {/* Search - hidden on small mobile */}
       {showSearch && (
         <div className="hidden sm:flex">
           <GlobalSearch />
@@ -134,7 +130,6 @@ export function Topbar({
 
       {showNotifications && <NotificationBell />}
 
-      {/* User menu */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2">

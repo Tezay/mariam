@@ -5,13 +5,10 @@ import type { Dish } from '@/lib/api/dishes';
 import { getCategoryColor } from '@/lib/category-colors';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import type { UseOnboardingStateReturn } from '../useOnboardingState';
+import { isSameName, type UseOnboardingStateReturn } from '../useOnboardingState';
 import { SuggestionList } from '../SuggestionList';
 import { SuggestionCarousel } from '../SuggestionCarousel';
-
-const FUZZY_MATCH_THRESHOLD = 0.15;
-// The custom `sidebar` Tailwind breakpoint.
-const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+import { SIDEBAR_SCREEN } from '@/components/layout/Sidebar';
 
 interface ItemPickStepProps {
   state: UseOnboardingStateReturn;
@@ -31,7 +28,7 @@ export function ItemPickStep({ state, keyboardOpen, onSelectWithFly }: ItemPickS
 
   // Desktop only: on a phone, the keyboard would cover the carousel.
   useEffect(() => {
-    if (!window.matchMedia(DESKTOP_MEDIA_QUERY).matches) return;
+    if (!window.matchMedia(SIDEBAR_SCREEN).matches) return;
     const t = setTimeout(() => inputRef.current?.focus(), 120);
     return () => clearTimeout(t);
   }, []);
@@ -43,17 +40,8 @@ export function ItemPickStep({ state, keyboardOpen, onSelectWithFly }: ItemPickS
   }, [alreadyInMenu]);
 
   const fuse = useMemo(
-    () => new Fuse(availableDishes, { keys: ['name'], threshold: 0.4, includeScore: true }),
+    () => new Fuse(availableDishes, { keys: ['name'], threshold: 0.4 }),
     [availableDishes]
-  );
-
-  const menuDishesOfCategory = useMemo(
-    () => categoryItems.filter((it) => it.dish).map((it) => it.dish!),
-    [categoryItems]
-  );
-  const menuFuse = useMemo(
-    () => new Fuse(menuDishesOfCategory, { keys: ['name'], threshold: 0.4, includeScore: true }),
-    [menuDishesOfCategory]
   );
 
   const isSearching = query.trim().length > 0;
@@ -65,22 +53,14 @@ export function ItemPickStep({ state, keyboardOpen, onSelectWithFly }: ItemPickS
   const handleSubmit = () => {
     const q = query.trim();
     if (!q) return;
-    const inMenuFuzzy = menuFuse.search(q)[0];
-    if (
-      state.findInMenuByName(q) ||
-      (inMenuFuzzy && (inMenuFuzzy.score ?? 1) < FUZZY_MATCH_THRESHOLD)
-    ) {
+    if (state.isOnMenu(q)) {
       setAlreadyInMenu(q);
       return;
     }
-    const best = fuse.search(q)[0];
-    if (best && (best.score ?? 1) < FUZZY_MATCH_THRESHOLD) {
-      setQuery('');
-      onSelectWithFly(best.item, inputRef.current);
-      return;
-    }
     setQuery('');
-    state.startNewDish(q);
+    const known = availableDishes.find((dish) => isSameName(dish.name, q));
+    if (known) onSelectWithFly(known, inputRef.current);
+    else state.startNewDish(q);
   };
 
   const handleSelect = (dish: Dish, el: HTMLElement) => {
@@ -114,7 +94,7 @@ export function ItemPickStep({ state, keyboardOpen, onSelectWithFly }: ItemPickS
                   borderBottom: `2px solid ${color.border}`,
                 }}
               >
-                {item.dish?.name ?? '…'}
+                {item.dish.name}
               </span>
             ))}
           </div>

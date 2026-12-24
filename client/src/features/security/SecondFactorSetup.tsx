@@ -1,10 +1,4 @@
-/**
- * Second-factor enrolment: choosing a method, then setting it up.
- *
- * Shared by account activation and by the enrolment page an account without any
- * second factor is sent to. Only the calls differ between the two — activation
- * has no session yet — so they are injected; every screen and message lives here.
- */
+/** The calls are injected: activation has no session yet, the enrolment page has one. */
 import { useEffect, useRef, useState } from 'react';
 import { Fingerprint, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -40,30 +34,24 @@ export function SecondFactorSetup({ enrolment }: { enrolment: SecondFactorEnrolm
     enrolmentRef.current = enrolment;
   });
 
-  // Requested once and never again: a second call issues a new secret, which
-  // would void the code the user is reading off their application.
+  // Requested once, whatever the step when it answers: a second call issues a new
+  // secret, which would void the code the user is reading off their application.
   const totpRequested = useRef(false);
   useEffect(() => {
     if (step !== 'totp' || totpRequested.current) return;
     totpRequested.current = true;
-    let active = true;
     setIsLoading(true);
     enrolmentRef.current
       .beginTotp()
       .then(({ qrCode: qr, secret: key }) => {
-        if (!active) return;
         setQrCode(qr);
         setSecret(key);
       })
       .catch((err) => {
-        if (active) setError(getApiErrorMessage(err, 'Impossible de générer le QR code.'));
+        totpRequested.current = false;
+        setError(getApiErrorMessage(err, 'Impossible de générer le QR code.'));
       })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .finally(() => setIsLoading(false));
   }, [step]);
 
   const goTo = (next: Step) => {

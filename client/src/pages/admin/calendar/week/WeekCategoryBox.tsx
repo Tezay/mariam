@@ -53,17 +53,10 @@ export function WeekCategoryBox({
           color={itemColor}
           canEdit={canEdit}
           selectionMode={selectionMode}
-          isSelected={item.id !== undefined && selection.isItemSelected(item.id, date)}
+          isSelected={selection.isItemSelected(item.id, date)}
           date={date}
-          onRemove={() => editor.removeItem(item.id!)}
-          onToggleSelect={() =>
-            selection.toggleItem({
-              type: 'item',
-              itemId: item.id!,
-              date,
-              categoryId: item.category_id,
-            })
-          }
+          onRemove={() => editor.removeItem(item.id)}
+          onToggleSelect={() => selection.toggleItem({ itemId: item.id, date })}
         />
       ))}
     </div>

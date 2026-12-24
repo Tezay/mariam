@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { SiteProvider } from '@/contexts/SiteContext';
 import { PlaceProvider } from '@/contexts/PlaceContext';
 
@@ -30,17 +30,20 @@ function Where() {
 }
 
 function renderAt(path: string, role: 'admin' | 'editor' | 'supervisor' = 'editor') {
+  const page = (
+    <SiteProvider site={{ org: 'crous', site: 'nord' }}>
+      <PlaceProvider
+        value={{ place: { kind: 'site', org: 'crous', site: 'nord' }, role: role as never }}
+      >
+        <CalendarPage />
+        <Where />
+      </PlaceProvider>
+    </SiteProvider>
+  );
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <SiteProvider site={{ org: 'crous', site: 'nord' }}>
-        <PlaceProvider
-          value={{ place: { kind: 'site', org: 'crous', site: 'nord' }, role: role as never }}
-        >
-          <CalendarPage />
-          <Where />
-        </PlaceProvider>
-      </SiteProvider>
-    </MemoryRouter>
+    <RouterProvider
+      router={createMemoryRouter([{ path: '*', element: page }], { initialEntries: [path] })}
+    />
   );
 }
 

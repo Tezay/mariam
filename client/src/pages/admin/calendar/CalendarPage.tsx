@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
-import { addDays, longDate, parisToday } from '@/lib/date-utils';
+import {
+  addDays,
+  getMondayOf,
+  longDate,
+  MONTH_NAMES,
+  monthBounds,
+  parisToday,
+  weekdayOf,
+} from '@/lib/date-utils';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { categoriesApi } from '@/lib/api/categories';
-import type { Closure } from '@/lib/api/closures';
 import { News } from '@/lib/api/news';
 import type { MenuCategory } from '@/lib/api/categories';
 import { sitesApi, type CalendarSettings } from '@/lib/api/sites';
@@ -19,34 +28,6 @@ import { useCalendarData } from './useCalendarData';
 import { ClosureEditor } from './closure/ClosureEditor';
 import { YearView } from './views/YearView';
 import { DayViewSkeleton, MonthViewSkeleton, WeekViewSkeleton } from './CalendarSkeleton';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-
-function getMondayOfWeek(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00');
-  const day = d.getDay();
-  const back = (day + 6) % 7;
-  return addDays(dateStr, -back);
-}
-
-function getMonthRange(year: number, month: number): [string, string] {
-  const start = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const end = `${year}-${String(month + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
-  return [start, end];
-}
-
-function getYearRange(year: number): [string, string] {
-  return [`${year}-01-01`, `${year}-12-31`];
-}
 
 const FR_MONTHS_SHORT = [
   'Jan',
@@ -62,27 +43,13 @@ const FR_MONTHS_SHORT = [
   'Nov',
   'Déc',
 ];
-const FR_MONTHS_LONG = [
-  'Janvier',
-  'Février',
-  'Mars',
-  'Avril',
-  'Mai',
-  'Juin',
-  'Juillet',
-  'Août',
-  'Septembre',
-  'Octobre',
-  'Novembre',
-  'Décembre',
-];
 
 function formatWeekLabel(monday: string): string {
   const sunday = addDays(monday, 6);
   const m = new Date(monday + 'T12:00:00');
   const s = new Date(sunday + 'T12:00:00');
   if (m.getMonth() === s.getMonth()) {
-    return `${m.getDate()} – ${s.getDate()} ${FR_MONTHS_LONG[m.getMonth()]} ${m.getFullYear()}`;
+    return `${m.getDate()} – ${s.getDate()} ${MONTH_NAMES[m.getMonth()]} ${m.getFullYear()}`;
   }
   return `${m.getDate()} ${FR_MONTHS_SHORT[m.getMonth()]} – ${s.getDate()} ${FR_MONTHS_SHORT[s.getMonth()]} ${s.getFullYear()}`;
 }
@@ -94,10 +61,6 @@ function formatPhoneWeekLabel(monday: string): string {
   return from === to
     ? `${m.getDate()}–\u2060${s.getDate()} ${to}`
     : `${m.getDate()}\u00a0${from}\u00a0– ${s.getDate()}\u00a0${to}`;
-}
-
-function formatMonthLabel(year: number, month: number): string {
-  return `${FR_MONTHS_LONG[month]} ${year}`;
 }
 
 export function CalendarPage() {
@@ -114,6 +77,20 @@ export function CalendarPage() {
 
   const [desktopView, setDesktopView] = useState<DesktopView>('week');
   const [mobileView, setMobileView] = useState<MobileView>('day');
+  const [editorDirty, setEditorDirty] = useState(false);
+  const isWide = useMediaQuery('(min-width: 768px)');
+  const [wide, setWide] = useState(isWide);
+  const view: DesktopView = wide ? desktopView : mobileView;
+  if (wide !== isWide) {
+    setWide(isWide);
+    // Another view would drop the unsaved changes of the one on screen.
+    if (editorDirty && (view === 'day' || view === 'week')) {
+      setDesktopView(view);
+      setMobileView(view);
+    }
+  }
+  // What the label names and the arrows step by: a phone moves by whole weeks.
+  const step = wide ? desktopView : 'week';
   const [centerDate, setCenterDate] = useState(today);
 
   const [categories, setCategories] = useState<MenuCategory[]>([]);
@@ -123,83 +100,35 @@ export function CalendarPage() {
     categoriesApi
       .list(site)
       .then((cats) => {
-        const flat: MenuCategory[] = [];
-        for (const cat of cats) {
-          flat.push(cat);
-          for (const sub of cat.subcategories ?? []) flat.push(sub);
-        }
-        setCategories(flat);
+        setCategories(cats);
         setCategoriesReady(true);
       })
       .catch(() => {});
   }, [site]);
 
-  const [editorDirty, setEditorDirty] = useState(false);
-  const [dirtyGuardAction, setDirtyGuardAction] = useState<{ fn: () => void } | null>(null);
-
-  const guardedAction = useCallback(
-    (fn: () => void) => {
-      if (editorDirty) {
-        setDirtyGuardAction({ fn });
-      } else {
-        fn();
-      }
-    },
-    [editorDirty]
-  );
-
-  useEffect(() => {
-    if (!editorDirty) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [editorDirty]);
-
-  const isGuardDialogOpen = dirtyGuardAction !== null;
-
-  const handleGuardConfirm = useCallback(() => {
-    if (dirtyGuardAction) {
-      dirtyGuardAction.fn();
-      setDirtyGuardAction(null);
-    }
-  }, [dirtyGuardAction]);
-
-  const handleGuardCancel = useCallback(() => {
-    setDirtyGuardAction(null);
-  }, []);
+  const { guarded, dialog: guardDialog } = useUnsavedGuard(editorDirty);
 
   const handleNavigate = useCallback(
-    (view: DesktopView | MobileView, date: string) => {
-      guardedAction(() => {
+    (target: DesktopView, date: string) => {
+      guarded(() => {
         setCenterDate(date);
-        if (view === 'day' || view === 'week' || view === 'month' || view === 'year') {
-          setDesktopView(view as DesktopView);
-        }
+        setDesktopView(target);
       });
     },
-    [guardedAction]
+    [guarded]
   );
 
   const d = new Date(centerDate + 'T12:00:00');
   const curYear = d.getFullYear();
   const curMonth = d.getMonth();
 
-  const [rangeStart, rangeEnd] = useMemo(() => {
-    if (desktopView === 'week') {
-      const monday = getMondayOfWeek(centerDate);
-      return [monday, addDays(monday, 6)] as [string, string];
-    }
-    if (desktopView === 'day') {
-      return [centerDate, centerDate] as [string, string];
-    }
-    if (desktopView === 'year') {
-      return getYearRange(curYear);
-    }
-    return getMonthRange(curYear, curMonth);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desktopView, centerDate]);
+  const [rangeStart, rangeEnd] = useMemo<[string, string]>(() => {
+    if (step === 'month') return monthBounds(curYear, curMonth);
+    if (step === 'year') return [`${curYear}-01-01`, `${curYear}-12-31`];
+    // The day view shows its whole week too.
+    const monday = getMondayOf(centerDate);
+    return [monday, addDays(monday, 6)];
+  }, [step, centerDate, curYear, curMonth]);
 
   const { data, isLoading, error, reload, serviceDays } = useCalendarData(rangeStart, rangeEnd);
 
@@ -214,56 +143,43 @@ export function CalendarPage() {
   const hasAutoSelectedRef = useRef(false);
   useEffect(() => {
     if (hasAutoSelectedRef.current || serviceDays.length === 0) return;
-    const serviceDaySet = new Set(serviceDays);
-    const todayDow = (new Date(today + 'T12:00:00').getDay() + 6) % 7;
-    if (serviceDaySet.has(todayDow)) {
-      hasAutoSelectedRef.current = true;
-      return;
-    }
-    for (let i = 1; i <= 7; i++) {
-      const candidate = addDays(today, i);
-      const candidateDow = (new Date(candidate + 'T12:00:00').getDay() + 6) % 7;
-      if (serviceDaySet.has(candidateDow)) {
-        setCenterDate(candidate);
-        hasAutoSelectedRef.current = true;
-        return;
-      }
-    }
     hasAutoSelectedRef.current = true;
+    const upcoming = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+    const next = upcoming.find((date) => serviceDays.includes(weekdayOf(date)));
+    if (next) setCenterDate(next);
   }, [serviceDays, today]);
 
   const toolbarLabel = useMemo(() => {
-    if (desktopView === 'week') return formatWeekLabel(getMondayOfWeek(centerDate));
-    if (desktopView === 'day') return longDate(centerDate);
-    if (desktopView === 'year') return String(curYear);
-    return formatMonthLabel(curYear, curMonth);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desktopView, centerDate]);
+    if (step === 'week') return formatWeekLabel(getMondayOf(centerDate));
+    if (step === 'day') return longDate(centerDate);
+    if (step === 'year') return String(curYear);
+    return `${MONTH_NAMES[curMonth]} ${curYear}`;
+  }, [step, centerDate, curYear, curMonth]);
 
   const canGoPrev = useMemo(() => {
-    if (desktopView === 'day') return centerDate > navMinDate;
-    if (desktopView === 'week') return getMondayOfWeek(centerDate) > navMinDate;
-    if (desktopView === 'month')
+    if (step === 'day') return centerDate > navMinDate;
+    if (step === 'week') return getMondayOf(centerDate) > navMinDate;
+    if (step === 'month')
       return `${curYear}-${String(curMonth + 1).padStart(2, '0')}-01` > navMinDate;
     return curYear > new Date(navMinDate + 'T12:00:00').getFullYear();
-  }, [desktopView, centerDate, curYear, curMonth, navMinDate]);
+  }, [step, centerDate, curYear, curMonth, navMinDate]);
 
   const canGoNext = useMemo(() => {
-    if (desktopView === 'day') return centerDate < navMaxDate;
-    if (desktopView === 'week') return addDays(getMondayOfWeek(centerDate), 6) < navMaxDate;
-    if (desktopView === 'month')
+    if (step === 'day') return centerDate < navMaxDate;
+    if (step === 'week') return addDays(getMondayOf(centerDate), 6) < navMaxDate;
+    if (step === 'month')
       return `${curYear}-${String(curMonth + 1).padStart(2, '0')}-01` < navMaxDate;
     return curYear < new Date(navMaxDate + 'T12:00:00').getFullYear();
-  }, [desktopView, centerDate, curYear, curMonth, navMaxDate]);
+  }, [step, centerDate, curYear, curMonth, navMaxDate]);
 
   const handlePrev = useCallback(() => {
     if (!canGoPrev) return;
-    guardedAction(() => {
-      if (desktopView === 'day') {
+    guarded(() => {
+      if (step === 'day') {
         setCenterDate((prev) => addDays(prev, -1));
-      } else if (desktopView === 'week') {
-        setCenterDate((prev) => addDays(getMondayOfWeek(prev), -7));
-      } else if (desktopView === 'year') {
+      } else if (step === 'week') {
+        setCenterDate((prev) => addDays(getMondayOf(prev), -7));
+      } else if (step === 'year') {
         setCenterDate((prev) => {
           const y = new Date(prev + 'T12:00:00').getFullYear();
           return `${y - 1}-01-01`;
@@ -277,16 +193,16 @@ export function CalendarPage() {
         });
       }
     });
-  }, [canGoPrev, desktopView, guardedAction]);
+  }, [canGoPrev, step, guarded]);
 
   const handleNext = useCallback(() => {
     if (!canGoNext) return;
-    guardedAction(() => {
-      if (desktopView === 'day') {
+    guarded(() => {
+      if (step === 'day') {
         setCenterDate((prev) => addDays(prev, 1));
-      } else if (desktopView === 'week') {
-        setCenterDate((prev) => addDays(getMondayOfWeek(prev), 7));
-      } else if (desktopView === 'year') {
+      } else if (step === 'week') {
+        setCenterDate((prev) => addDays(getMondayOf(prev), 7));
+      } else if (step === 'year') {
         setCenterDate((prev) => {
           const y = new Date(prev + 'T12:00:00').getFullYear();
           return `${y + 1}-01-01`;
@@ -300,12 +216,9 @@ export function CalendarPage() {
         });
       }
     });
-  }, [canGoNext, desktopView, guardedAction]);
+  }, [canGoNext, step, guarded]);
 
-  const handleToday = useCallback(
-    () => guardedAction(() => setCenterDate(today)),
-    [today, guardedAction]
-  );
+  const handleToday = useCallback(() => guarded(() => setCenterDate(today)), [today, guarded]);
 
   const handleEditEvent = useCallback(
     (event: News) => {
@@ -315,7 +228,6 @@ export function CalendarPage() {
   );
 
   const [onboardingDate, setOnboardingDate] = useState<string | null>(null);
-  const topCategories = useMemo(() => categories.filter((c) => c.parent_id === null), [categories]);
 
   // `?date=` opens a day, `&compose` its creation; read once per navigation, so
   // the command palette reaches the calendar it is already on.
@@ -327,8 +239,9 @@ export function CalendarPage() {
     readNavigation.current = location.key;
     const date = searchParams.get('date');
     if (!date) return;
+    hasAutoSelectedRef.current = true;
     const compose = searchParams.has('compose');
-    guardedAction(() => {
+    guarded(() => {
       setCenterDate(date);
       setDesktopView('day');
       setMobileView('day');
@@ -343,7 +256,7 @@ export function CalendarPage() {
         { replace: true }
       );
     }
-  }, [location.key, searchParams, setSearchParams, guardedAction, canEdit]);
+  }, [location.key, searchParams, setSearchParams, guarded, canEdit]);
 
   useEffect(() => {
     if (!onboardingDate) return;
@@ -354,32 +267,15 @@ export function CalendarPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [onboardingDate]);
 
-  const handleStartOnboarding = useCallback((date: string) => {
-    setOnboardingDate(date);
-  }, []);
-
   const [closureEditorOpen, setClosureEditorOpen] = useState(false);
-  const [editingClosure, setEditingClosure] = useState<Closure | null>(null);
-  const [closurePrefillDate, setClosurePrefillDate] = useState<string | undefined>(undefined);
-
-  const openCreateClosure = useCallback((prefillDate?: string) => {
-    setEditingClosure(null);
-    setClosurePrefillDate(prefillDate);
-    setClosureEditorOpen(true);
-  }, []);
-
-  const closeClosureEditor = useCallback(() => {
-    setClosureEditorOpen(false);
-    setEditingClosure(null);
-    setClosurePrefillDate(undefined);
-  }, []);
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {onboardingDate && categoriesReady && (
         <MenuOnboardingWizard
+          key={onboardingDate}
           date={onboardingDate}
-          categories={topCategories}
+          categories={categories}
           onDone={() => {
             setOnboardingDate(null);
             reload();
@@ -388,175 +284,111 @@ export function CalendarPage() {
         />
       )}
 
-      <>
-        <CalendarToolbar
-          label={toolbarLabel}
-          phoneLabel={formatPhoneWeekLabel(getMondayOfWeek(centerDate))}
-          onPrev={handlePrev}
-          onNext={handleNext}
-          onToday={handleToday}
-          desktopView={desktopView}
-          onDesktopView={(v) => guardedAction(() => setDesktopView(v))}
-          mobileView={mobileView}
-          onMobileView={(v) => guardedAction(() => setMobileView(v))}
-          onAddMenu={(date) =>
-            guardedAction(() => {
-              setCenterDate(date);
-              setDesktopView('day');
-            })
-          }
-          onAddEvent={() => navigate(sitePage('/news/new?dated=1'))}
-          onAddClosure={() => openCreateClosure(today)}
-          canEdit={canEdit}
-          canGoPrev={canGoPrev}
-          canGoNext={canGoNext}
-        />
+      <CalendarToolbar
+        label={toolbarLabel}
+        phoneLabel={formatPhoneWeekLabel(getMondayOf(centerDate))}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        onToday={handleToday}
+        desktopView={desktopView}
+        onDesktopView={(v) => guarded(() => setDesktopView(v))}
+        mobileView={mobileView}
+        onMobileView={(v) => guarded(() => setMobileView(v))}
+        onAddMenu={(date) =>
+          guarded(() => {
+            setCenterDate(date);
+            setDesktopView('day');
+            setMobileView('day');
+          })
+        }
+        onAddEvent={() => navigate(sitePage('/news/new?dated=1'))}
+        onAddClosure={() => setClosureEditorOpen(true)}
+        canEdit={canEdit}
+        canGoPrev={canGoPrev}
+        canGoNext={canGoNext}
+      />
 
-        {isLoading && (
-          <>
-            <div className="hidden flex-1 flex-col overflow-hidden md:flex">
-              {desktopView === 'week' ? (
-                <WeekViewSkeleton />
-              ) : desktopView === 'day' ? (
-                <DayViewSkeleton />
-              ) : (
-                <MonthViewSkeleton />
-              )}
-            </div>
-            <div className="flex flex-1 flex-col overflow-hidden md:hidden">
-              {mobileView === 'week' ? <WeekViewSkeleton columnCount={7} /> : <DayViewSkeleton />}
-            </div>
-          </>
-        )}
-        {!isLoading && !!error && (
-          <div className="flex flex-1 items-center justify-center p-8">
-            <InlineError type={getErrorType(error)} onRetry={reload} />
-          </div>
-        )}
+      {isLoading &&
+        (view === 'week' ? (
+          <WeekViewSkeleton columnCount={wide ? undefined : 7} />
+        ) : view === 'day' ? (
+          <DayViewSkeleton />
+        ) : (
+          <MonthViewSkeleton />
+        ))}
+      {!isLoading && !!error && (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <InlineError type={getErrorType(error)} onRetry={reload} />
+        </div>
+      )}
 
-        {!isLoading && !error && (
-          <>
-            <div className="hidden flex-1 flex-col overflow-hidden md:flex">
-              {desktopView === 'day' && (
-                <DayView
-                  selectedDate={centerDate}
-                  data={data}
-                  canEdit={canEdit}
-                  serviceDays={serviceDays}
-                  categories={categories}
-                  onDateChange={setCenterDate}
-                  onReload={reload}
-                  onDirtyChange={setEditorDirty}
-                  onEditEvent={handleEditEvent}
-                  onStartOnboarding={handleStartOnboarding}
-                />
-              )}
-              {desktopView === 'week' && (
-                <WeekView
-                  weekStart={getMondayOfWeek(centerDate)}
-                  data={data}
-                  canEdit={canEdit}
-                  serviceDays={serviceDays}
-                  categories={categories}
-                  onReload={reload}
-                  onDirtyChange={setEditorDirty}
-                  onEditEvent={handleEditEvent}
-                  onStartOnboarding={handleStartOnboarding}
-                />
-              )}
-              {desktopView === 'month' && (
-                <MonthView
-                  year={curYear}
-                  month={curMonth}
-                  data={data}
-                  canEdit={canEdit}
-                  serviceDays={serviceDays}
-                  categories={categories}
-                  onNavigate={handleNavigate}
-                  onReload={reload}
-                  onEditEvent={handleEditEvent}
-                />
-              )}
-              {desktopView === 'year' && (
-                <YearView
-                  year={curYear}
-                  data={data}
-                  canEdit={canEdit}
-                  calendarSettings={calendarSettings}
-                  onNavigate={handleNavigate}
-                  onReload={reload}
-                />
-              )}
-            </div>
-
-            <div className="flex flex-1 flex-col overflow-hidden md:hidden">
-              {mobileView === 'day' && (
-                <DayView
-                  selectedDate={centerDate}
-                  data={data}
-                  canEdit={canEdit}
-                  serviceDays={serviceDays}
-                  categories={categories}
-                  onDateChange={setCenterDate}
-                  onReload={reload}
-                  onDirtyChange={setEditorDirty}
-                  onEditEvent={handleEditEvent}
-                  onStartOnboarding={handleStartOnboarding}
-                />
-              )}
-              {mobileView === 'week' && (
-                <WeekView
-                  weekStart={getMondayOfWeek(centerDate)}
-                  data={data}
-                  canEdit={canEdit}
-                  serviceDays={serviceDays}
-                  categories={categories}
-                  onReload={reload}
-                  onDirtyChange={setEditorDirty}
-                  onEditEvent={handleEditEvent}
-                  onStartOnboarding={handleStartOnboarding}
-                />
-              )}
-            </div>
-          </>
-        )}
-      </>
+      {!isLoading && !error && (
+        <>
+          {view === 'day' && (
+            <DayView
+              selectedDate={centerDate}
+              data={data}
+              canEdit={canEdit}
+              serviceDays={serviceDays}
+              categories={categories}
+              onDateChange={(date) => guarded(() => setCenterDate(date))}
+              onReload={reload}
+              onDirtyChange={setEditorDirty}
+              onEditEvent={handleEditEvent}
+              onStartOnboarding={setOnboardingDate}
+            />
+          )}
+          {view === 'week' && (
+            <WeekView
+              key={rangeStart}
+              weekStart={rangeStart}
+              data={data}
+              canEdit={canEdit}
+              serviceDays={serviceDays}
+              categories={categories}
+              onReload={reload}
+              onDirtyChange={setEditorDirty}
+              onEditEvent={handleEditEvent}
+              onStartOnboarding={setOnboardingDate}
+            />
+          )}
+          {view === 'month' && (
+            <MonthView
+              year={curYear}
+              month={curMonth}
+              data={data}
+              canEdit={canEdit}
+              serviceDays={serviceDays}
+              categories={categories}
+              onNavigate={handleNavigate}
+              onReload={reload}
+              onEditEvent={handleEditEvent}
+            />
+          )}
+          {view === 'year' && (
+            <YearView
+              year={curYear}
+              data={data}
+              canEdit={canEdit}
+              calendarSettings={calendarSettings}
+              onNavigate={handleNavigate}
+              onReload={reload}
+            />
+          )}
+        </>
+      )}
 
       <ClosureEditor
         open={closureEditorOpen}
-        closure={editingClosure}
-        prefillStart={closurePrefillDate}
-        onClose={closeClosureEditor}
+        prefillStart={today}
+        onClose={() => setClosureEditorOpen(false)}
         onSaved={() => {
-          closeClosureEditor();
+          setClosureEditorOpen(false);
           reload();
         }}
       />
 
-      <AlertDialog
-        open={isGuardDialogOpen}
-        onOpenChange={(open) => {
-          if (!open) handleGuardCancel();
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Modifications non sauvegardées</AlertDialogTitle>
-            <AlertDialogDescription>
-              Vous avez des modifications non enregistrées. Si vous continuez, elles seront perdues.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleGuardCancel}>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleGuardConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Continuer sans sauvegarder
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {guardDialog}
     </div>
   );
 }

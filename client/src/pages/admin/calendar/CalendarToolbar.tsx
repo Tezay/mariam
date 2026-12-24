@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { addDays, parisToday } from '@/lib/date-utils';
+import { MONTH_NAMES, monthBounds, monthGrid, parisToday } from '@/lib/date-utils';
 
 export type DesktopView = 'day' | 'week' | 'month' | 'year';
 export type MobileView = 'day' | 'week';
@@ -34,43 +34,7 @@ const DESKTOP_LABELS: Record<DesktopView, string> = {
 const MOBILE_VIEWS: MobileView[] = ['day', 'week'];
 const MOBILE_LABELS: Record<MobileView, string> = { day: 'Jour', week: 'Sem.' };
 
-const FR_MONTHS_LONG = [
-  'Janvier',
-  'Février',
-  'Mars',
-  'Avril',
-  'Mai',
-  'Juin',
-  'Juillet',
-  'Août',
-  'Septembre',
-  'Octobre',
-  'Novembre',
-  'Décembre',
-];
 const FR_DAYS_MINI = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-
-function getMondayOf(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00');
-  const back = (d.getDay() + 6) % 7;
-  return addDays(dateStr, -back);
-}
-
-function getMonthGrid(year: number, month: number): string[] {
-  const mm = String(month + 1).padStart(2, '0');
-  const first = `${year}-${mm}-01`;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const last = `${year}-${mm}-${String(daysInMonth).padStart(2, '0')}`;
-  const start = getMondayOf(first);
-  const end = addDays(getMondayOf(last), 6);
-  const days: string[] = [];
-  let c = start;
-  while (c <= end) {
-    days.push(c);
-    c = addDays(c, 1);
-  }
-  return days;
-}
 
 interface SingleDatePickerProps {
   onSelect: (date: string) => void;
@@ -84,10 +48,7 @@ function SingleDatePicker({ onSelect, onBack }: SingleDatePickerProps) {
   const [month, setMonth] = useState(d.getMonth());
   const [selected, setSelected] = useState<string | null>(null);
 
-  const days = getMonthGrid(year, month);
-  const mm = String(month + 1).padStart(2, '0');
-  const firstOfMonth = `${year}-${mm}-01`;
-  const lastOfMonth = `${year}-${mm}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`;
+  const [firstOfMonth, lastOfMonth] = monthBounds(year, month);
 
   const prevMonth = () => {
     if (month === 0) {
@@ -108,6 +69,7 @@ function SingleDatePicker({ onSelect, onBack }: SingleDatePickerProps) {
         <button
           type="button"
           onClick={onBack}
+          aria-label="Retour"
           className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -115,16 +77,18 @@ function SingleDatePicker({ onSelect, onBack }: SingleDatePickerProps) {
         <button
           type="button"
           onClick={prevMonth}
+          aria-label="Mois précédent"
           className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
         <span className="flex-1 text-center text-xs font-semibold">
-          {FR_MONTHS_LONG[month]} {year}
+          {MONTH_NAMES[month]} {year}
         </span>
         <button
           type="button"
           onClick={nextMonth}
+          aria-label="Mois suivant"
           className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
         >
           <ChevronRight className="h-3.5 w-3.5" />
@@ -143,7 +107,7 @@ function SingleDatePicker({ onSelect, onBack }: SingleDatePickerProps) {
       </div>
 
       <div className="grid grid-cols-7 gap-y-0.5">
-        {days.map((date) => {
+        {monthGrid(year, month).map((date) => {
           const inMonth = date >= firstOfMonth && date <= lastOfMonth;
           const isToday = date === today;
           const isSelected = date === selected;
@@ -336,7 +300,7 @@ export function CalendarToolbar({
             <DropdownMenuTrigger asChild>
               <Button size="sm" data-tour="calendar-new" className="gap-1.5 rounded-xl">
                 <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Nouveau</span>
+                <span className="sr-only sm:not-sr-only">Nouveau</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="p-1">

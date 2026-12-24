@@ -300,7 +300,7 @@ test('the policy lists the configured third parties and nothing else', async () 
   );
   assert.equal(
     directive('connect-src'),
-    "connect-src 'self' https://api.example.test https://stats.example.test https://errors.example.test"
+    "connect-src 'self' https://data.geopf.fr https://api.example.test https://stats.example.test https://errors.example.test"
   );
 });
 

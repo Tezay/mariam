@@ -1,19 +1,15 @@
-/**
- * Read-only week planner for one site, embedded in the director's site page.
- *
- * Reuses the site dashboard's WeekView so both dashboards render menus
- * identically; `canEdit` is what keeps every editing affordance out.
- */
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SiteProvider, useSiteRef } from '@/contexts/SiteContext';
 import { categoriesApi } from '@/lib/api/categories';
 import type { SiteRef } from '@/lib/api/sites';
-import { addDays, parisToday } from '@/lib/date-utils';
+import { addDays, getMondayOf, parisToday } from '@/lib/date-utils';
+import { getErrorType } from '@/lib/api/errors';
+import { InlineError } from '@/components/InlineError';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getMondayOf, useCalendarData } from '@/pages/admin/calendar/useCalendarData';
+import { useCalendarData } from '@/pages/admin/calendar/useCalendarData';
 import { WeekView } from '@/pages/admin/calendar/WeekView';
 
 function formatWeekLabel(monday: string): string {
@@ -42,7 +38,7 @@ function SiteWeek() {
   const monday = useMemo(() => addDays(getMondayOf(parisToday()), weekOffset * 7), [weekOffset]);
   const sunday = useMemo(() => addDays(monday, 6), [monday]);
 
-  const { data, isLoading, serviceDays, reload } = useCalendarData(monday, sunday);
+  const { data, isLoading, error, serviceDays, reload } = useCalendarData(monday, sunday);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['site-categories', site.org, site.site],
@@ -95,6 +91,8 @@ function SiteWeek() {
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-40 w-full" />
           </div>
+        ) : error ? (
+          <InlineError type={getErrorType(error)} onRetry={reload} showLogo={false} />
         ) : (
           <div className="max-h-[520px] overflow-auto">
             <WeekView

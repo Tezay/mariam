@@ -1,12 +1,20 @@
 """The audit log of a site, or of an organization: read with a second factor, exported confirmed."""
 import csv
 import io
+import re
+from pathlib import Path
+
+import pytest
 
 from app.extensions import db
 from app.models import AuditLog, Organization, User
 from app.models.passkey import Passkey
 from conftest import auth_headers, make_restaurant, make_user, membership_of, site_path, supervise
 from tests.auth_support import confirmed_headers, issue_session
+
+AUDIT_PAGE = (
+    Path(__file__).resolve().parents[2] / 'client/src/pages/admin/AuditLogsPage.tsx'
+)
 
 
 def _token(app, user_id):
@@ -210,3 +218,13 @@ class TestExport:
         headers = {**auth_headers(_token(app, user.id)), 'User-Agent': 'x' * 600}
 
         assert client.get(path, headers=headers).status_code == 200
+
+
+@pytest.mark.skipif(not AUDIT_PAGE.exists(), reason='the client sources are not mounted here')
+def test_the_client_names_every_action():
+    source = AUDIT_PAGE.read_text()
+    block = source[source.index('const ACTION_LABELS'):]
+    labelled = set(re.findall(r'^  (\w+):', block[:block.index('};')], re.M))
+
+    recorded = {value for name, value in vars(AuditLog).items() if name.startswith('ACTION_')}
+    assert recorded <= labelled

@@ -2,7 +2,7 @@
  * What a site's subscription page says, from the standing the API computes.
  * Dates are calendar days, never instants: they are read and drawn at noon UTC.
  */
-import { addDays } from '@/lib/date-utils';
+import { addDays, longDate as dayInWords } from '@/lib/date-utils';
 import type {
   Subscription,
   SubscriptionPeriod,
@@ -21,19 +21,13 @@ const TRIAL_BANNER_DAYS = 7;
 const DRAWN_RECONDUCTIONS = 4;
 
 const DAY = 86_400_000;
-const LONG = new Intl.DateTimeFormat('fr-FR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
 
 function noon(iso: string): number {
   return Date.parse(`${iso}T12:00:00Z`);
 }
 
 export function longDate(iso: string): string {
-  return LONG.format(noon(iso)).replace(/^1 /, '1er ');
+  return dayInWords(iso, { weekday: false, year: true });
 }
 
 /** The server's `add_years`: 29 February falls back to the 28th. */
@@ -153,10 +147,11 @@ export function headline(subscription: Subscription): Headline {
 export function subscriptionBanner(subscription: Subscription): string | null {
   const { state, current, past, days_left: daysLeft } = subscription;
   if (state === 'expired' && past.length) {
-    return (
-      `L'abonnement de ce site est arrivé à échéance le ${longDate(past[0].ends_on)}. ` +
-      'Le service continue.'
-    );
+    const what =
+      past[0].kind === 'trial'
+        ? "L'essai gratuit de ce site a pris fin"
+        : "L'abonnement de ce site est arrivé à échéance";
+    return `${what} le ${longDate(past[0].ends_on)}. Le service continue.`;
   }
   if (!canRequestRenewal(subscription) || !current || daysLeft === null) return null;
   const trial = current.kind === 'trial';
@@ -396,19 +391,22 @@ export function supportMailto(email: string, subject: string, intro: string, tex
   return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-export function quoteLabel(standing: SubscriptionSummary): string {
-  return standing.current?.kind === 'trial'
-    ? 'Demander un devis'
-    : 'Demander un devis de renouvellement';
+/** Whether the quote to ask for would be the site's first, after its trial. */
+function followsTrial({ current, past }: Subscription): boolean {
+  return (current ?? past[0])?.kind === 'trial';
+}
+
+export function quoteLabel(subscription: Subscription): string {
+  return followsTrial(subscription) ? 'Demander un devis' : 'Demander un devis de renouvellement';
 }
 
 export function quoteMailto(
   email: string,
-  standing: SubscriptionSummary,
+  subscription: Subscription,
   siteName: string,
   text: string
 ): string {
-  const trial = standing.current?.kind === 'trial';
+  const trial = followsTrial(subscription);
   const subject = trial
     ? `Abonnement après l'essai — ${siteName}`
     : `Renouvellement de l'abonnement — ${siteName}`;

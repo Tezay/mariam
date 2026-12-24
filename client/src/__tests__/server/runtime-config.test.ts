@@ -9,12 +9,14 @@ describe('contentSecurityPolicy', () => {
   it('names no third party when none is configured', () => {
     const policy = contentSecurityPolicy('abc', {});
     expect(directive(policy, 'script-src')).toBe("script-src 'self' 'nonce-abc'");
-    expect(directive(policy, 'connect-src')).toBe("connect-src 'self'");
+    expect(directive(policy, 'connect-src')).toBe("connect-src 'self' https://data.geopf.fr");
   });
 
   it('lets the browser reach an API on a host of its own', () => {
     const policy = contentSecurityPolicy('abc', { API_URL: 'https://api.example.test/v1' });
-    expect(directive(policy, 'connect-src')).toBe("connect-src 'self' https://api.example.test");
+    expect(directive(policy, 'connect-src')).toBe(
+      "connect-src 'self' https://data.geopf.fr https://api.example.test"
+    );
   });
 
   it('lets any page frame a framable page only', () => {
@@ -28,7 +30,9 @@ describe('contentSecurityPolicy', () => {
     const policy = contentSecurityPolicy('abc', {
       SENTRY_DSN: 'https://key@errors.example.test/1',
     });
-    expect(directive(policy, 'connect-src')).toBe("connect-src 'self' https://errors.example.test");
+    expect(directive(policy, 'connect-src')).toBe(
+      "connect-src 'self' https://data.geopf.fr https://errors.example.test"
+    );
     expect(policy).not.toContain('key@');
   });
 });

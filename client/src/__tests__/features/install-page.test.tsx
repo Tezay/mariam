@@ -1,13 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { Account } from '@/lib/api/user';
 
 let account: Partial<Account>;
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: account }) }));
+const confirmed = vi.hoisted(() => ({ value: false }));
 vi.mock('@/hooks/useStepUp', () => ({
   useStepUp: () => async () => false,
-  useIdentityConfirmed: () => false,
+  useIdentityConfirmed: () => confirmed.value,
+}));
+vi.mock('@/lib/api/auth', () => ({
+  authApi: {
+    generateSessionTransfer: async () => ({ transfer_token: 'signed-token', expires_in: 300 }),
+  },
 }));
 
 const { InstallPage } = await import('@/pages/admin/InstallPage');
@@ -44,5 +51,17 @@ describe('the install page', () => {
 
     expect(screen.getByText('Les ruptures, depuis la salle')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Passer' })).toBeDefined();
+  });
+
+  it('keeps the token that opens the session out of what the server receives', async () => {
+    confirmed.value = true;
+    const user = userEvent.setup();
+    open('/admin/install');
+
+    await user.click(await screen.findByRole('button', { name: /Copier/ }));
+
+    const link = new URL(await navigator.clipboard.readText());
+    expect(link.pathname + link.search).toBe('/admin/setup');
+    expect(link.hash).toBe('#signed-token');
   });
 });

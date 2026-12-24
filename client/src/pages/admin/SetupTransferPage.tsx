@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLinkToken } from '@/hooks/useLinkToken';
 import { authApi } from '@/lib/api/auth';
 import { getApiErrorMessage, isConfirmationRequired } from '@/lib/api/errors';
 import { passkeyRegistrationError } from '@/lib/passkey-errors';
@@ -14,15 +14,14 @@ import { Spinner } from '@/components/ui/spinner';
 type State = 'validating' | 'success' | 'passkey_pending' | 'passkey_done' | 'error';
 
 export function SetupTransferPage() {
-  const [searchParams] = useSearchParams();
-  const { user, refreshUser } = useAuth();
+  const token = useLinkToken();
+  const { user, signIn } = useAuth();
   const [state, setState] = useState<State>('validating');
   const [errorMsg, setErrorMsg] = useState('');
   const [passkeyError, setPasskeyError] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
 
   useEffect(() => {
-    const token = searchParams.get('transfer_token');
     if (!token) {
       setErrorMsg('Lien invalide ou incomplet.');
       setState('error');
@@ -31,8 +30,8 @@ export function SetupTransferPage() {
 
     authApi
       .validateSessionTransfer(token)
-      .then(async () => {
-        await refreshUser();
+      .then((account) => {
+        signIn(account);
         setState('success');
       })
       .catch((err) => {

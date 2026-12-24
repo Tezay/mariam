@@ -3,6 +3,8 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { QRCodeSVG } from 'qrcode.react';
 import { authApi } from '@/lib/api/auth';
+import { getApiErrorMessage, isConfirmationRequired } from '@/lib/api/errors';
+import { notify } from '@/lib/toast';
 import { needsSecuritySetup } from '@/hooks/useSecurityOnboarding';
 import { markInstallSeen } from '@/hooks/usePwaOnboarding';
 import { useIdentityConfirmed, useStepUp } from '@/hooks/useStepUp';
@@ -216,7 +218,10 @@ function DesktopInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
       setExpiresAt(Date.now() + expires_in * 1000);
       setSecondsLeft(expires_in);
       setAsksConfirmation(false);
-    } catch {
+    } catch (error) {
+      if (!isConfirmationRequired(error)) {
+        notify.error(getApiErrorMessage(error, "Le QR code n'a pas pu être créé."));
+      }
       setAsksConfirmation(true);
     } finally {
       setIsGenerating(false);
@@ -252,9 +257,7 @@ function DesktopInstructions({ app, onDone }: { app: DashboardApp; onDone: () =>
     return () => clearInterval(interval);
   }, [expiresAt]);
 
-  const qrUrl = transferToken
-    ? `${window.location.origin}/admin/setup?transfer_token=${transferToken}`
-    : null;
+  const qrUrl = transferToken ? `${window.location.origin}/admin/setup#${transferToken}` : null;
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');

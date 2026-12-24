@@ -1,8 +1,4 @@
-/**
- * Director view of a single site: its metrics, its week of menus and its users.
- * Read-only — a site's name and activation are contract matters handled by
- * Mariam, not by the organization's supervisor.
- */
+/** Read-only: a site's name and activation are contract matters, handled by the operator. */
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router';
 import { ArrowLeft, Users, CalendarClock, CheckCircle2 } from 'lucide-react';
@@ -11,7 +7,10 @@ import type { SiteRef } from '@/lib/api/client';
 import { SiteProvider } from '@/contexts/SiteContext';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
 import { useOrgRef } from '@/hooks/useOrgRef';
-import { StatTile, StatusPill, PrimaryButton } from './ui';
+import { StatTile, StatusPill } from './ui';
+import { Button } from '@/components/ui/button';
+import { InlineError } from '@/components/InlineError';
+import { getErrorType } from '@/lib/api/errors';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { Page } from '@/components/layout/Page';
 import { NotFoundIllustration } from '@/components/illustrations';
@@ -52,7 +51,7 @@ export function OrgSiteDetailPage() {
   const { site: slug } = useParams<{ site: string }>();
   const orgPage = useOrgPage();
   const org = useOrgRef()?.org;
-  const { data: sites, isPending } = useOrgSites();
+  const { data: sites, isPending, error, refetch } = useOrgSites();
   const site = sites?.find((candidate) => candidate.slug === slug) ?? null;
   const ref = useMemo<SiteRef | null>(
     () => (org && slug ? { org, site: slug } : null),
@@ -83,6 +82,13 @@ export function OrgSiteDetailPage() {
       </Page>
     );
   }
+  if (error) {
+    return (
+      <Page>
+        <InlineError type={getErrorType(error)} onRetry={refetch} />
+      </Page>
+    );
+  }
   if (!site || !ref) {
     return (
       <Page>
@@ -90,9 +96,9 @@ export function OrgSiteDetailPage() {
           illustration={<NotFoundIllustration />}
           title="Site introuvable"
           action={
-            <Link to={orgPage('/sites')}>
-              <PrimaryButton>Retour aux sites</PrimaryButton>
-            </Link>
+            <Button asChild>
+              <Link to={orgPage('/sites')}>Retour aux sites</Link>
+            </Button>
           }
         />
       </Page>

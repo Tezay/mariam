@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Redis refuses writes when full instead of evicting keys**, so a spent single-use code can never serve again.
 - **Invitation and password-reset links stay out of the database and the access logs**: only a hash is stored, and the token follows a `#` in the address. The links already sent keep working.
 - **Error reports leave out what a visitor typed**, email addresses and the tokens of emailed links.
+- **The QR code that opens a session on a phone** carries its token after a `#`, out of the server logs, and signing in clears what the previous account had read.
 
 ### Added
 
@@ -50,6 +51,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **iPhones no longer zoom into a field** when it is touched.
 - **« Autour de moi » finds the visitor**: a security header kept the position from our own pages.
 - **The dashboard no longer shows the sign-in page when the server fails to answer**: it says so and offers to try again.
+- **The calendar loses no dish**: one added while a menu is being saved stays, and a week read again keeps the changes not saved yet.
+- **Leaving with unsaved changes asks first**, by a link, the menu or the browser's back button, in the calendar, the news and the settings.
+- **The settings save only what changed**, give a day just added its hours, and say so when they cannot be read.
+- **The address search of the settings works again** in production, and its failure no longer blocks saving.
+- **The global search opens the right day**, no longer the one before, and understands « août ».
+- **Holidays turned into closures** cover the school year chosen, and a creation cut short can resume without doubles.
+- **The activity log names every action**, and its search finds them by that name.
+- **The dashboard works with a keyboard**: table rows, file drops and address suggestions, and a closed dialog gives the focus back.
 
 ## [0.24.0] - 2026-12-21
 

@@ -26,13 +26,13 @@ export function WeekMenuItemBox({
   onRemove,
   onToggleSelect,
 }: WeekMenuItemBoxProps) {
-  const name = item.dish?.name ?? '';
-  const isOos = item.is_out_of_stock ?? false;
+  const name = item.dish.name;
+  const isOos = item.is_out_of_stock;
 
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `week-drag-item-${item.id}`,
-    data: { dishId: item.dish_id, categoryId: item.category_id, date, item, color },
-    disabled: !canEdit || !item.id,
+    data: { date, item, color },
+    disabled: !canEdit,
   });
 
   // A drag ends in a click, which must not select.
@@ -40,8 +40,6 @@ export function WeekMenuItemBox({
   useEffect(() => {
     if (isDragging) wasDragged.current = true;
   }, [isDragging]);
-
-  const { onPointerDown, ...restListeners } = listeners ?? {};
 
   const handleClick = () => {
     if (wasDragged.current) {
@@ -54,18 +52,16 @@ export function WeekMenuItemBox({
   return (
     <div
       ref={setNodeRef}
-      {...restListeners}
+      {...listeners}
       {...attributes}
-      onPointerDown={(e) => {
+      onPointerDown={() => {
         wasDragged.current = false;
-        onPointerDown?.(e);
       }}
       onClick={handleClick}
       data-menu-item-id={item.id}
       data-menu-item-date={date}
-      data-menu-item-category-id={item.category_id}
       className={cn(
-        'group relative flex touch-none items-center gap-1.5 rounded-xl px-2 py-1.5',
+        'group relative flex touch-manipulation items-center gap-1.5 rounded-xl px-2 py-1.5',
         isSelected && 'ring-2 ring-inset ring-primary',
         isDragging && 'opacity-30',
         selectionMode && 'cursor-pointer',
@@ -82,9 +78,9 @@ export function WeekMenuItemBox({
           isOos && 'line-through opacity-40'
         )}
         style={{ color: color.label }}
-        title={name || undefined}
+        title={name}
       >
-        {name || <span className="italic opacity-40">Plat sans nom</span>}
+        {name}
       </p>
 
       {isOos && (
@@ -100,7 +96,8 @@ export function WeekMenuItemBox({
         <button
           type="button"
           onClick={onRemove}
-          className="shrink-0 rounded-lg p-0.5 opacity-0 transition-opacity hover:bg-black/10 group-hover:opacity-100"
+          aria-label={`Retirer ${name}`}
+          className="pointer-events-none shrink-0 rounded-lg p-0.5 opacity-0 transition-opacity hover:bg-black/10 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
         >
           <X className="h-3 w-3" style={{ color: color.label }} />
         </button>

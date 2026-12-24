@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useParams } from 'react-router';
 import { Toaster } from 'sonner';
 import { useAuth } from './contexts/AuthContext';
@@ -6,6 +6,8 @@ import { PwaInstallProvider } from './contexts/PwaInstallContext';
 import { SiteProvider } from './contexts/SiteContext';
 import { useTheme } from './contexts/ThemeProvider';
 import { InlineError } from './components/InlineError';
+import { SIDEBAR_SCREEN } from './components/layout/Sidebar';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { PageLoader } from './components/PageLoader';
 import { PlaceProvider, usePlace } from './contexts/PlaceContext';
 import { getApiErrorMessage, getErrorType } from './lib/api/errors';
@@ -171,7 +173,9 @@ function SiteRoute({ children }: { children: React.ReactNode }) {
   if (!value) return <Navigate to={LANDING_PATH} replace />;
   return (
     <PlaceProvider value={value}>
-      <SiteProvider site={value.place}>{children}</SiteProvider>
+      <SiteProvider key={`${org}/${site}`} site={value.place}>
+        {children}
+      </SiteProvider>
     </PlaceProvider>
   );
 }
@@ -247,16 +251,11 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 
 function ResponsiveToaster() {
   const { resolvedTheme } = useTheme();
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
-  useEffect(() => {
-    const handler = () => setIsMobile(window.innerWidth < 1024);
-    window.addEventListener('resize', handler);
-    return () => window.removeEventListener('resize', handler);
-  }, []);
+  const hasSidebar = useMediaQuery(SIDEBAR_SCREEN);
   return (
     <Toaster
       theme={resolvedTheme}
-      position={isMobile ? 'top-center' : 'bottom-right'}
+      position={hasSidebar ? 'bottom-right' : 'top-center'}
       richColors
       closeButton
     />

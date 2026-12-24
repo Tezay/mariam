@@ -2,7 +2,9 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   addDays,
   formatParisTime,
+  getMondayOf,
   longDate,
+  monthGrid,
   parisNow,
   parisToday,
   parisYear,
@@ -75,5 +77,19 @@ describe('longDate', () => {
 
   it('adds the year or drops the weekday on request', () => {
     expect(longDate('2027-01-01', { weekday: false, year: true })).toBe('1er janvier 2027');
+  });
+});
+
+describe('the weeks of a month', () => {
+  it('starts a week on Monday, on a Sunday too', () => {
+    expect(getMondayOf('2026-12-27')).toBe('2026-12-21');
+    expect(getMondayOf('2026-12-21')).toBe('2026-12-21');
+  });
+
+  it('covers whole weeks, from the last days of the month before', () => {
+    const days = monthGrid(2027, 0);
+    expect(days[0]).toBe('2026-12-28');
+    expect(days.at(-1)).toBe('2027-01-31');
+    expect(days).toHaveLength(35);
   });
 });

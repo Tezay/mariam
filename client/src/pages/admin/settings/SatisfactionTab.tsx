@@ -20,16 +20,8 @@ function leavesOf(category: MenuCategory): MenuCategory[] {
 
 export function SatisfactionTab({ state }: { state: SettingsState }) {
   const site = useSiteRef();
-  const {
-    voteEnabled,
-    setVoteEnabled,
-    voteCategoryIds,
-    setVoteCategoryIds,
-    voteIconPreset,
-    setVoteIconPreset,
-    showCrowdFavourites,
-    setShowCrowdFavourites,
-  } = state;
+  const { form, update } = state;
+  const { voteEnabled, voteIconPreset } = form;
   const [categories, setCategories] = useState<MenuCategory[]>([]);
 
   useEffect(() => {
@@ -39,10 +31,16 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
       .catch(() => setCategories([]));
   }, [site]);
 
+  // A category deleted from its own section may still be in the form.
+  const offered = categories.flatMap(leavesOf).map((category) => category.id);
+  const voteCategoryIds = form.voteCategoryIds.filter((id) => offered.includes(id));
+
   const toggle = (id: number) =>
-    setVoteCategoryIds((previous) =>
-      previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]
-    );
+    update({
+      voteCategoryIds: voteCategoryIds.includes(id)
+        ? voteCategoryIds.filter((value) => value !== id)
+        : [...voteCategoryIds, id],
+    });
 
   return (
     <Card>
@@ -56,7 +54,7 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
       <CardContent className="space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <Label className="flex items-center gap-1.5">
+            <Label htmlFor="vote-enabled" className="flex items-center gap-1.5">
               <SmilePlus className="h-4 w-4" />
               Proposer le vote
             </Label>
@@ -64,7 +62,11 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
               La carte disparaît de la page publique lorsque le vote est désactivé.
             </p>
           </div>
-          <Switch checked={voteEnabled} onCheckedChange={setVoteEnabled} />
+          <Switch
+            id="vote-enabled"
+            checked={voteEnabled}
+            onCheckedChange={(checked) => update({ voteEnabled: checked })}
+          />
         </div>
 
         <div className={cn('border-t border-border pt-6', !voteEnabled && 'opacity-50')}>
@@ -79,7 +81,7 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
                 key={preset.id}
                 type="button"
                 disabled={!voteEnabled}
-                onClick={() => setVoteIconPreset(preset.id)}
+                onClick={() => update({ voteIconPreset: preset.id })}
                 aria-pressed={voteIconPreset === preset.id}
                 className={cn(
                   'rounded-xl border-2 p-3 text-left transition-all disabled:pointer-events-none',
@@ -152,7 +154,7 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
 
         <div className="flex items-center justify-between gap-4 border-t border-border pt-6">
           <div>
-            <Label className="flex items-center gap-1.5">
+            <Label htmlFor="crowd-favourites" className="flex items-center gap-1.5">
               <Heart className="h-4 w-4" />
               Montrer les Coups de cœur
             </Label>
@@ -162,7 +164,11 @@ export function SatisfactionTab({ state }: { state: SettingsState }) {
               ont assez d’avis pour être fiables. Les plats les moins aimés ne sont jamais montrés.
             </p>
           </div>
-          <Switch checked={showCrowdFavourites} onCheckedChange={setShowCrowdFavourites} />
+          <Switch
+            id="crowd-favourites"
+            checked={form.showCrowdFavourites}
+            onCheckedChange={(checked) => update({ showCrowdFavourites: checked })}
+          />
         </div>
       </CardContent>
     </Card>
