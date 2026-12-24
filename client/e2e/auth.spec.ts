@@ -84,6 +84,16 @@ test('a passkey enrolled after a password sign-in then signs in from the address
     expect(await sessionDaysLeft(page)).toBeGreaterThan(29);
   });
 
+  await test.step('a page opens while a deployment replaces the page server', async () => {
+    // The service worker holds the assets.
+    const pageServer = (url: URL) => !/^\/(v1|assets)\//.test(url.pathname);
+    await page.route(pageServer, (route) => route.fulfill({ status: 404 }));
+    await page.getByRole('button', { name: 'demo' }).click();
+    await page.getByRole('menuitem', { name: 'Mon compte' }).click();
+    await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
+    await page.unroute(pageServer);
+  });
+
   await test.step('the dashboard is closed once signed out', async () => {
     await setPresence(cdp, authenticatorId, false);
     await signOut(page);

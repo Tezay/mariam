@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **iPhones no longer zoom into a field** when it is touched.
 - **« Autour de moi » finds the visitor**: a security header kept the position from our own pages.
 - **The dashboard no longer shows the sign-in page when the server fails to answer**: it says so and offers to try again.
+- **Changing page in the dashboard during an update** no longer ends on an error screen.
 - **The calendar loses no dish**: one added while a menu is being saved stays, and a week read again keeps the changes not saved yet.
 - **Leaving with unsaved changes asks first**, by a link, the menu or the browser's back button, in the calendar, the news and the settings.
 - **The settings save only what changed**, give a day just added its hours, and say so when they cannot be read.
