@@ -52,10 +52,8 @@ function request(path, { method = 'GET', headers = {} } = {}) {
   });
 }
 
-/** The markup alone: the data the page hydrates from also names every dish. */
-function markup(body) {
-  return body.replace(/<script[\s\S]*?<\/script>/g, '');
-}
+// Between two tags: the data the page hydrates from also names the dish.
+const DISH_MARKUP = '>Curry de pois chiches<';
 
 function organization(...sites) {
   return { status: 200, sites, orgs: ['demo'] };
@@ -458,7 +456,7 @@ test('a site page is rendered by the server, with its title, its dishes and its 
   assert.match(page.body, /<title>alpha – Demo : menu du jour, horaires et accès<\/title>/);
   assert.ok(page.body.includes(`<link rel="canonical" href="${ORIGIN}/demo/alpha"/>`));
   assert.ok(!page.body.includes('noindex'));
-  assert.ok(markup(page.body).includes('Curry de pois chiches'));
+  assert.ok(page.body.includes(DISH_MARKUP));
   assert.ok(page.body.includes('450 repas par service'));
   assert.ok(page.body.includes('Nos achats en 2025'));
   assert.ok(page.body.includes('href="https://legal.example.test"'));
@@ -496,7 +494,7 @@ test('an unknown site or page answers 404, an unreachable API 503', async () => 
 test('the TV display is rendered by the server, and signage players may frame it', async () => {
   const tv = await request('/demo/alpha/tv');
   assert.equal(tv.status, 200);
-  assert.ok(markup(tv.body).includes('Curry de pois chiches'));
+  assert.ok(tv.body.includes(DISH_MARKUP));
   assert.ok(tv.body.includes('450 repas par service'));
   assert.ok(tv.body.includes('<script src="/tv-watchdog.js">'));
   assert.equal(tv.headers['x-frame-options'], undefined);
