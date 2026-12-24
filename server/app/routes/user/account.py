@@ -68,9 +68,9 @@ def get_account():
 def patch_account(body):
     """Change the display name or the sign-in address, from a confirmed session.
 
-    A new address ends every other session and opens a new one for the caller,
-    which is not confirmed; the previous address is told by email. An account
-    changes address twice a day at most.
+    A new address ends every other session and withdraws this one's confirmation;
+    the previous address is told by email. An account changes address twice a day
+    at most.
     """
     user = get_current_user()
     name, email = body.get('username'), body.get('email')

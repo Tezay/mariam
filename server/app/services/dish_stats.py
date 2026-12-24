@@ -9,6 +9,7 @@ from ..extensions import db
 from ..models import DishCatalog, Menu, MenuItem, MenuVote, menu_vote_dishes
 from ..utils.time import paris_today
 from .ratings import dish_reading, liked_count, site_shares, threshold
+from .service_calendar import served_menus
 
 HISTORY_WEEKS = 52
 SERIES_DAYS = 90
@@ -44,7 +45,8 @@ def _usage(dish_ids: list[int], today: date) -> dict[int, dict]:
         .join(Menu, Menu.id == MenuItem.menu_id)
         .filter(
             MenuItem.dish_id.in_(dish_ids),
-            Menu.date >= today - timedelta(days=max(_WINDOWS.values())),
+            served_menus(),
+            Menu.date.between(today - timedelta(days=max(_WINDOWS.values())), today),
         )
         .group_by(MenuItem.dish_id)
         .all()
@@ -62,7 +64,8 @@ def _history(dish_ids: list[int], today: date) -> dict[int, list[dict]]:
         .join(Menu, Menu.id == MenuItem.menu_id)
         .filter(
             MenuItem.dish_id.in_(dish_ids),
-            Menu.date >= today - timedelta(weeks=HISTORY_WEEKS),
+            served_menus(),
+            Menu.date.between(today - timedelta(weeks=HISTORY_WEEKS), today),
         )
         .group_by(MenuItem.dish_id, week)
         .order_by(week)
@@ -212,13 +215,13 @@ def dish_stats(restaurant, dish_ids: list[int], period: str | None = None) -> di
 
 
 def last_served(dish_ids: list[int], today: date) -> dict[int, date]:
-    """The latest day each dish was on a menu, planned days ahead left out."""
+    """The latest day each dish was served, planned days ahead left out."""
     if not dish_ids:
         return {}
     rows = (
         db.session.query(MenuItem.dish_id, db.func.max(Menu.date))
         .join(Menu, Menu.id == MenuItem.menu_id)
-        .filter(MenuItem.dish_id.in_(dish_ids), Menu.date <= today)
+        .filter(MenuItem.dish_id.in_(dish_ids), served_menus(), Menu.date <= today)
         .group_by(MenuItem.dish_id)
         .all()
     )
@@ -226,7 +229,7 @@ def last_served(dish_ids: list[int], today: date) -> dict[int, date]:
 
 
 def recent_services(dish_ids: list[int], today: date) -> dict[int, list[str]]:
-    """Each dish's latest days on a menu, newest first."""
+    """The latest days each dish was served, newest first."""
     if not dish_ids:
         return {}
     rank = db.func.row_number().over(
@@ -235,7 +238,7 @@ def recent_services(dish_ids: list[int], today: date) -> dict[int, list[str]]:
     days = (
         db.session.query(MenuItem.dish_id.label('dish_id'), Menu.date.label('day'), rank)
         .join(Menu, Menu.id == MenuItem.menu_id)
-        .filter(MenuItem.dish_id.in_(dish_ids), Menu.date <= today)
+        .filter(MenuItem.dish_id.in_(dish_ids), served_menus(), Menu.date <= today)
         .group_by(MenuItem.dish_id, Menu.date)
         .subquery()
     )
@@ -252,7 +255,7 @@ def recent_services(dish_ids: list[int], today: date) -> dict[int, list[str]]:
 
 
 def first_served(site_ids: list[int], start: date, end: date) -> dict[int, date]:
-    """Dishes whose very first appearance in a menu falls inside the window.
+    """Dishes served for the very first time inside the window.
 
     The first service is read over the whole history, not over the window: a
     dish served last month and again this week is not a novelty.
@@ -262,7 +265,7 @@ def first_served(site_ids: list[int], start: date, end: date) -> dict[int, date]
     rows = (
         db.session.query(MenuItem.dish_id, db.func.min(Menu.date))
         .join(Menu, Menu.id == MenuItem.menu_id)
-        .filter(Menu.restaurant_id.in_(site_ids))
+        .filter(Menu.restaurant_id.in_(site_ids), served_menus())
         .group_by(MenuItem.dish_id)
         .all()
     )

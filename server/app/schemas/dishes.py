@@ -2,7 +2,7 @@ from marshmallow import EXCLUDE, Schema, ValidationError, fields, validate, vali
 
 from ..services.dish_stats import CATALOG_PERIODS, IDLE_PERIODS, MAX_BATCH
 from ..services.ratings import RELIABILITIES
-from .common import PageQuerySchema
+from .common import PageQuerySchema, PlainText
 from .taxonomy import CertificationSchema, DietaryTagSchema
 
 PERIODS = ['all', *CATALOG_PERIODS]
@@ -89,7 +89,7 @@ class DishInputSchema(Schema):
     class Meta:
         unknown = EXCLUDE
 
-    name = fields.Str(required=True, validate=validate.Length(min=1, max=200))
+    name = PlainText(200, required=True)
     category_id = fields.Int(required=True)
     tag_ids = fields.List(fields.Str(), load_default=list)
     certification_ids = fields.List(fields.Str(), load_default=list)
@@ -99,7 +99,7 @@ class DishPatchSchema(Schema):
     class Meta:
         unknown = EXCLUDE
 
-    name = fields.Str(validate=validate.Length(min=1, max=200))
+    name = PlainText(200)
     category_id = fields.Int()
     tag_ids = fields.List(fields.Str())
     certification_ids = fields.List(fields.Str())
@@ -201,7 +201,7 @@ class DishBatchUpdateSchema(DishIdsSchema):
 class KeptDishSchema(Schema):
     id = fields.Int(required=True)
     name = fields.Str(required=True)
-    usage_count = fields.Int(metadata={'description': "Menus that served it, when that kept it"})
+    usage_count = fields.Int(metadata={'description': "Menus that hold it, when that kept it"})
 
 
 class DishBatchDeleteResultSchema(Schema):

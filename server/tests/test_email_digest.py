@@ -6,9 +6,9 @@ import pytest
 
 from app.extensions import db
 from app.models import ExceptionalClosure, Menu, Organization, Restaurant, User
-from app.services import email_service
+from app.services import email_service, redis_client
 from app.utils.time import paris_now
-from conftest import join_site, make_restaurant, make_user, supervise
+from conftest import FakeRedis, join_site, make_restaurant, make_user, supervise
 
 
 def _org(slug):
@@ -62,7 +62,7 @@ def _director(app, *site_ids, slug='org-digest'):
 class TestConfiguration:
     def test_without_smtp_nothing_is_sent(self, app, monkeypatch):
         monkeypatch.delenv('SMTP_HOST', raising=False)
-        make_restaurant(app)
+        _served_last_week(app)
         _subscribe(make_user(app))
 
         assert email_service.send_weekly_digest(app) == 0
@@ -84,7 +84,7 @@ class TestRecipients:
         assert email_service.send_weekly_digest(app) == 1
 
     def test_a_recipient_waits_for_its_own_slot(self, app, smtp):
-        make_restaurant(app)
+        _served_last_week(app)
         _subscribe(make_user(app), slot='later')
 
         assert email_service.send_weekly_digest(app) == 0
@@ -106,11 +106,18 @@ class TestRecipients:
         assert smtp.sent[0]['To'] == 'sound@mariam.app'
 
     def test_an_editor_is_never_a_recipient(self, app, smtp):
-        rid = make_restaurant(app)
+        rid = _served_last_week(app)
         _subscribe(make_user(app, email='editor@mariam.app', role='editor', restaurant_id=rid))
 
         assert email_service.send_weekly_digest(app) == 0
 
+    def test_a_second_run_in_the_same_slot_sends_nothing_more(self, app, smtp, monkeypatch):
+        _served_last_week(app)
+        _subscribe(make_user(app))
+        monkeypatch.setattr(redis_client, 'get_redis', lambda store=FakeRedis(): store)
+
+        assert email_service.send_weekly_digest(app) == 1
+        assert email_service.send_weekly_digest(app) == 0
 
     def test_it_covers_the_sites_the_account_administers_only(self, app):
         administered = make_restaurant(app, name='Administré', code='RU_ADMIN')
@@ -234,6 +241,7 @@ class TestWeeklySlot:
 
     def test_a_week_closed_throughout_is_not_summarised(self, app):
         user, rid = self._site(app)
+        _publish(rid, REPORTED - timedelta(weeks=2))
         _close(rid, REPORTED - timedelta(weeks=1), MONDAY + timedelta(weeks=3))
 
         assert _owed(user, [rid]) is None
@@ -248,7 +256,7 @@ class TestWeeklySlot:
     def test_a_site_that_never_serves_is_never_summarised(self, app):
         user, rid = self._site(app)
         db.session.get(Restaurant, rid).service_days = []
-        db.session.commit()
+        _publish(rid, REPORTED)
 
         assert _owed(user, [rid]) is None
 
@@ -358,6 +366,7 @@ class TestJob:
         rid = make_restaurant(app)
         _subscribe(make_user(app))
         start, end = email_service.last_week()
+        _publish(rid, start - timedelta(weeks=1))
         _close(rid, start, end + timedelta(weeks=3))
 
         assert email_service.send_weekly_digest(app) == 0

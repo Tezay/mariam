@@ -98,7 +98,7 @@ class TestSubscribe:
         assert created.get_json()['id'] == endpoint_fingerprint(FCM)
         sub = PushSubscription.query.one()
         assert (sub.restaurant_id, sub.platform, sub.notify_events) == (rid, None, True)
-        assert sub.get_subscription_info()['keys'] == padded
+        assert sub.subscription_info()['keys'] == padded
 
     def test_subscribing_on_another_site_moves_it_there(self, app, client):
         first = make_restaurant(app)
@@ -118,16 +118,6 @@ class TestSubscribe:
 
         assert res.get_json()['code'] == 'subscription_id_mismatch'
         assert PushSubscription.query.count() == 0
-
-    def test_a_row_written_without_fingerprint_is_found_by_its_endpoint(self, app, client):
-        rid = make_restaurant(app)
-        db.session.add(PushSubscription(restaurant_id=rid, endpoint=FCM, **KEYS))
-        db.session.commit()
-
-        res = _subscribe(client, rid)
-
-        assert res.status_code == 200
-        assert PushSubscription.query.one().endpoint_sha256 == endpoint_fingerprint(FCM)
 
     @pytest.mark.parametrize('body', [
         {'endpoint': INTERNAL, 'keys': KEYS},
@@ -219,7 +209,7 @@ class TestSending:
         db.session.commit()
 
         sent = [
-            notification_service.send_push_notification(sub.get_subscription_info(), {'title': 'Menu'})
+            notification_service.send_push_notification(sub.subscription_info(), {'title': 'Menu'})
             for sub in PushSubscription.query.order_by(PushSubscription.id).all()
         ]
 

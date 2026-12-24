@@ -4,10 +4,8 @@ import type { components } from './schema.gen';
 type Schemas = components['schemas'];
 
 export type MenuImport = Schemas['MenuImport'];
-export type ColumnMapping = Schemas['ColumnMapping'];
-export type DateConfig = Schemas['DateConfig'];
+export type MenuImportInput = Schemas['MenuImportInput'];
 export type MenuImportPreview = Schemas['MenuImportPreview'];
-export type MenuImportConfirm = Schemas['MenuImportConfirm'];
 export type MenuImportResult = Schemas['MenuImportResult'];
 export type DishImport = Schemas['DishImport'];
 export type DishImportInput = Schemas['DishImportInput'];
@@ -32,22 +30,16 @@ export const menuImportsApi = {
   preview: async (
     ref: SiteRef,
     importId: string,
-    columnMapping: ColumnMapping[],
-    dateConfig: DateConfig
+    params: MenuImportInput
   ): Promise<MenuImportPreview> =>
-    (
-      await api.post(`${sitePath(ref)}/menu-imports/${importId}/preview`, {
-        column_mapping: columnMapping,
-        date_config: dateConfig,
-      })
-    ).data,
+    (await api.post(`${sitePath(ref)}/menu-imports/${importId}/preview`, params)).data,
 
   confirm: async (
     ref: SiteRef,
     importId: string,
-    request: MenuImportConfirm
+    params: MenuImportInput
   ): Promise<MenuImportResult> =>
-    (await api.post(`${sitePath(ref)}/menu-imports/${importId}/confirm`, request)).data,
+    (await api.post(`${sitePath(ref)}/menu-imports/${importId}/confirm`, params)).data,
 };
 
 export const dishImportsApi = {

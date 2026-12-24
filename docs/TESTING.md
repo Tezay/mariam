@@ -10,7 +10,6 @@ Two layers: pytest for the backend, through Docker, and Vitest for the frontend,
 | pytest-flask | Flask test client |
 | pytest-cov | Coverage report |
 | pytest-xdist | Parallel runs |
-| factory-boy | Test data factories |
 
 Declared under `[dependency-groups.dev]` in `server/pyproject.toml`.
 
@@ -18,8 +17,8 @@ Declared under `[dependency-groups.dev]` in `server/pyproject.toml`.
 
 ```bash
 docker compose exec backend uv run pytest
-docker compose exec backend uv run pytest tests/test_auth.py
-docker compose exec backend uv run pytest tests/test_auth.py::TestLogin
+docker compose exec backend uv run pytest tests/test_auth_login.py
+docker compose exec backend uv run pytest tests/test_auth_login.py::TestPasswordLogin
 docker compose exec backend uv run pytest -v
 docker compose exec backend uv run pytest -n 4
 ```
@@ -41,9 +40,9 @@ One file per domain in `server/tests/`, grouped roughly as:
 
 | Area | Files |
 |---|---|
-| Authentication and hardening | `test_auth.py`, `test_auth_<module>.py` (one per module of `routes/auth/`), `test_user_<module>.py` (one per module of `routes/user/`), `test_crypto.py`, `test_hardening.py` |
-| Site content | `test_site_settings.py`, `test_site_media.py`, `test_menus.py`, `test_categories.py`, `test_catalog.py`, `test_csv_import.py`, `test_events.py`, `test_closures.py`, `test_holidays.py` |
-| Public surface | `test_public_resources.py`, `test_push_subscriptions.py` |
+| Authentication and hardening | `test_auth_<module>.py` (one per module of `routes/auth/`), `test_user_<module>.py` (one per module of `routes/user/`), `test_crypto.py`, `test_hardening.py` |
+| Site content | `test_site_settings.py`, `test_site_media.py`, `test_menus.py`, `test_categories.py`, `test_catalog.py`, `test_csv_import.py`, `test_news.py`, `test_closures.py`, `test_holidays.py` |
+| Public surface | `test_public_resources.py`, `test_closed_days.py`, `test_push_subscriptions.py`, `test_notification_links.py` |
 | Analytics | `test_analytics_stats.py`, `test_telemetry.py`, `test_votes.py` |
 | Organization | `test_members.py`, `test_audit_access.py`, `test_org_catalog.py`, `test_alerts.py`, `test_email_digest.py` |
 | Cross-cutting | `test_tenant_isolation.py`, `test_retention.py`, `test_storage.py` |

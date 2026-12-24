@@ -40,19 +40,11 @@ class PushSubscription(db.Model):
     platform = db.Column(db.String(20), nullable=True)  # android, ios, desktop
     created_at = db.Column(db.DateTime, default=utc_now_naive, nullable=False)
     updated_at = db.Column(db.DateTime, default=utc_now_naive, onupdate=utc_now_naive, nullable=False)
-    last_notified_at = db.Column(db.DateTime, nullable=True)
 
     restaurant = db.relationship('Restaurant', backref=db.backref('push_subscriptions', lazy='dynamic'))
 
-    def get_subscription_info(self):
-        """In the shape pywebpush expects."""
-        return {
-            'endpoint': self.endpoint,
-            'keys': {
-                'p256dh': self.p256dh,
-                'auth': self.auth,
-            }
-        }
+    def subscription_info(self) -> dict:
+        return {'endpoint': self.endpoint, 'keys': {'p256dh': self.p256dh, 'auth': self.auth}}
 
     def __repr__(self):
         return f'<PushSubscription {self.id} ({self.platform or "unknown"})>'

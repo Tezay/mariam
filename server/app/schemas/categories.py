@@ -1,8 +1,9 @@
 from marshmallow import EXCLUDE, Schema, fields, validate
 
 from ..models.category import MenuCategory
+from .common import PlainText
 
-LABEL = validate.Length(min=1, max=100)
+LABEL_MAX = 100
 COLOR = validate.OneOf(MenuCategory.COLOR_KEYS)
 
 
@@ -27,7 +28,7 @@ class MenuCategoryListSchema(Schema):
 class MenuCategoryInputSchema(Schema):
     class Meta:
         unknown = EXCLUDE
-    label = fields.Str(required=True, validate=LABEL)
+    label = PlainText(LABEL_MAX, required=True)
     parent_id = fields.Int(
         allow_none=True, load_default=None, metadata={'description': "A top-level category"}
     )
@@ -41,7 +42,7 @@ class MenuCategoryInputSchema(Schema):
 class MenuCategoryPatchSchema(Schema):
     class Meta:
         unknown = EXCLUDE
-    label = fields.Str(validate=LABEL)
+    label = PlainText(LABEL_MAX)
     is_highlighted = fields.Bool()
     color_key = fields.Str(allow_none=True, validate=COLOR)
 

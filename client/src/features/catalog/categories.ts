@@ -29,3 +29,11 @@ export function pathLabel(path: CategoryPath | null): string {
   if (!path) return 'Sans catégorie';
   return path.parent ? `${path.parent.label} › ${path.leaf.label}` : path.leaf.label;
 }
+
+/** The categories that take dishes, for a list to choose from. */
+export function categoryOptions(categories: MenuCategory[]): { id: number; label: string }[] {
+  return leafCategories(categories).map(({ id }) => ({
+    id,
+    label: pathLabel(categoryPath(categories, id)),
+  }));
+}

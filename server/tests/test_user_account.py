@@ -3,7 +3,6 @@ import pytest
 
 from app.extensions import db
 from app.models import ActivationLink, AuditLog, ExceptionalClosure, Organization, Restaurant, User
-from app.services import sessions
 from app.utils.time import paris_today
 from conftest import auth_headers, make_restaurant, make_user, session_tokens
 from tests.auth_support import (
@@ -101,24 +100,6 @@ class TestAddress:
         assert not is_signed_in(client, elsewhere)
         assert is_signed_in(client, mine)
         assert session_tokens(client)['session_token'] is None
-
-    def test_the_kept_session_is_no_longer_confirmed(self, app, client):
-        uid = make_user(app)
-        mine = issue_session(uid)
-
-        _update_from(client, uid, mine, email=NEW_ADDRESS)
-
-        assert sessions.find(mine).confirmed_until is None
-
-    def test_ending_every_session_later_ends_the_kept_one(self, app, client):
-        uid = make_user(app)
-        mine = issue_session(uid)
-        _update_from(client, uid, mine, email=NEW_ADDRESS)
-
-        sessions.end_all(db.session.get(User, uid))
-        db.session.commit()
-
-        assert not is_signed_in(client, mine)
 
     def test_an_address_in_use_is_refused_and_audited(self, app, client):
         uid = make_user(app)

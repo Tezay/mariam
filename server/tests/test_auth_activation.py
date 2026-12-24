@@ -44,7 +44,7 @@ class TestLinkCheck:
         body = client.post('/v1/auth/check-activation', json={'token': token}).get_json()
 
         assert body == {
-            'link_type': 'invite', 'email': 'new@mariam.app', 'role': 'admin',
+            'email': 'new@mariam.app', 'role': 'admin',
             'site': None, 'organization': None,
         }
 
@@ -224,7 +224,6 @@ class TestActivation:
             'email': 'chosen@mariam.app',
             'invited_email': 'suggested@mariam.app',
             'role': 'editor',
-            'link_type': 'invite',
             'invitation_id': link.id,
             'invited_by': inviter,
         }

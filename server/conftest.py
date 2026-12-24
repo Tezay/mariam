@@ -91,9 +91,33 @@ def no_ambient_redis(monkeypatch):
     local instance would otherwise leak state between tests and across runs.
     A suite that needs Redis substitutes its own double.
     """
-    from app.services import account_push, analytics_stats, ratings, redis_client, telemetry
-    for module in (redis_client, account_push, analytics_stats, ratings, telemetry):
+    from app import security
+    from app.services import (
+        account_push,
+        analytics_stats,
+        holidays,
+        ratings,
+        redis_client,
+        telemetry,
+        votes,
+    )
+    for module in (
+        security, redis_client, account_push, analytics_stats, holidays, ratings, telemetry, votes,
+    ):
         monkeypatch.setattr(module, 'get_redis', lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def no_ambient_services(monkeypatch):
+    """No email, no image store, no public API: a developer's own settings would
+    otherwise send real mail and write to a real bucket.
+    """
+    from app.services import holidays
+    from app.services.storage import storage
+    monkeypatch.delenv('SMTP_HOST', raising=False)
+    monkeypatch.setattr(storage, 'client', None)
+    monkeypatch.setattr(holidays, 'get_jours_feries', lambda year: [])
+    monkeypatch.setattr(holidays, 'get_school_holidays', lambda year, zone: [])
 
 
 @pytest.fixture(autouse=True)
@@ -163,7 +187,7 @@ def documented_auth_responses(app):
 def single_use(monkeypatch):
     """Spent single-use tokens held in memory for one test, instead of the ambient Redis."""
     store = MemoryClaims()
-    monkeypatch.setattr('app.security._get_redis', lambda: store)
+    monkeypatch.setattr('app.security.get_redis', lambda: store)
     return store
 
 

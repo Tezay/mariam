@@ -11,6 +11,7 @@ from app.models import (
     MenuItem,
     MenuVote,
     Organization,
+    PageViewRollup,
     Restaurant,
     ServiceLiveStatus,
 )
@@ -314,12 +315,11 @@ class TestPunctuality:
 
 
 class TestCompleteness:
-    def test_rates_reflect_filled_categories_photos_and_notes(self, app, client):
+    def test_rates_reflect_photos_and_notes(self, app, client):
         org = _org('co1')
         rid = _site(org, 'CO1')
         _director(rid, org)
         starters = _category(rid, 'Entrées', order=0)
-        _category(rid, 'Plat principal', order=1)
         monday, friday = _last_full_week()
         menu_id = _menu(
             rid, monday, published_at=_utc_naive(monday, 9), chef_note='Bon appétit'
@@ -329,24 +329,61 @@ class TestCompleteness:
 
         body = _publications(client, get_token(client, email='dir@mariam.app'), monday, friday)
         completeness = body['summary']['completeness']
-        assert completeness['categories_filled_rate'] == 0.5
         assert completeness['photo_rate'] == 0.5
         assert completeness['chef_note_rate'] == 1.0
 
-    def test_subcategory_items_count_for_their_parent(self, app, client):
-        org = _org('co2')
-        rid = _site(org, 'CO2')
-        _director(rid, org)
-        main = _category(rid, 'Plat principal')
-        sub = MenuCategory(restaurant_id=rid, label='Protéines', parent_id=main, order=0)
-        db.session.add(sub)
-        db.session.commit()
-        monday, friday = _last_full_week()
-        menu_id = _menu(rid, monday, published_at=_utc_naive(monday, 9))
-        _item(menu_id, rid, sub.id, 'Poulet rôti')
 
-        body = _publications(client, get_token(client, email='dir@mariam.app'), monday, friday)
-        assert body['summary']['completeness']['categories_filled_rate'] == 1.0
+class TestComparison:
+    """Whole weeks before: a Monday against Mondays, and no day in progress."""
+
+    def _views(self, rid, first, days, views):
+        for offset in range(days):
+            db.session.add(PageViewRollup(
+                restaurant_id=rid, date=first + datetime.timedelta(days=offset), hour=12,
+                page_kind='menu', views=views,
+            ))
+        db.session.commit()
+
+    def _site_seen_twice_as_much(self):
+        org = _org('cmp')
+        rid = _site(org, 'CMP', service_days=range(7))
+        _director(rid, org)
+        today = paris_today()
+        self._views(rid, today - datetime.timedelta(days=13), 7, 10)
+        self._views(rid, today - datetime.timedelta(days=6), 6, 20)
+        self._views(rid, today, 1, 1)
+        return rid
+
+    def _changes(self, client, period):
+        token = get_token(client, email='dir@mariam.app')
+        overview = _analytics(client, token, 'overview', f'period={period}')
+        traffic = _analytics(client, token, 'traffic', f'period={period}')
+        return overview['kpis']['views'], traffic['by_site'][0]
+
+    def test_today_counts_in_the_figure_but_not_in_its_change(self, app, client):
+        self._site_seen_twice_as_much()
+
+        views, site = self._changes(client, '7d')
+
+        assert (views['value'], views['delta_pct']) == (121, 100.0)
+        assert (site['views'], site['delta_pct']) == (121, 100.0)
+
+    def test_a_day_in_progress_is_compared_with_nothing(self, app, client):
+        self._site_seen_twice_as_much()
+
+        views, site = self._changes(client, '1d')
+
+        assert (views['value'], views['delta_pct'], site['delta_pct']) == (1, None, None)
+
+    def test_fewer_days_open_give_no_change(self, app, client):
+        rid = self._site_seen_twice_as_much()
+        closed = paris_today() - datetime.timedelta(days=10)
+        db.session.add(ExceptionalClosure(restaurant_id=rid, start_date=closed, end_date=closed))
+        db.session.commit()
+
+        views, site = self._changes(client, '7d')
+
+        assert (views['value'], views['delta_pct'], site['delta_pct']) == (121, None, None)
 
 
 class TestOverview:

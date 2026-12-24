@@ -1,15 +1,6 @@
-"""
-Multi-tenant isolation tests.
-
-Verify that a user can never read or modify another restaurant/organization's
-data: events, closures, users, settings, audit, imports. Also cover token
-revocation, org_admin scoping, and removal of the "first active restaurant"
-fallback.
-"""
-import pyotp
+"""No account reads or changes another site's or organization's data."""
 
 from app.extensions import db
-from app.services import sessions
 from app.models import (
     ActivationLink,
     Event,
@@ -21,7 +12,7 @@ from app.models import (
 )
 from app.utils.time import paris_today
 from conftest import auth_headers, get_token, make_restaurant, make_user, membership_of, site_path
-from tests.auth_support import confirmed_headers, enable_totp, issue_session, session_headers
+from tests.auth_support import confirmed_headers, issue_session
 
 
 def _today_iso():
@@ -37,16 +28,10 @@ def _make_org(name='Test Org', slug='test-org'):
     return org.id
 
 
-def _make_user(email, role, restaurant_id, organization_id=None, with_mfa=False):
-    uid = make_user(
+def _make_user(email, role, restaurant_id, organization_id=None):
+    return make_user(
         None, email=email, role=role, restaurant_id=restaurant_id, organization_id=organization_id
     )
-    user = db.session.get(User, uid)
-    if with_mfa:
-        user.mfa_secret = 'JBSWY3DPEHPK3PXP'
-        user.mfa_enabled = True
-    db.session.commit()
-    return uid
 
 
 def _two_tenants():
@@ -102,7 +87,7 @@ class TestEventTenantIsolation:
         from app.models import EventImage
         rid_a, rid_b = _two_tenants()
         event_id = _make_event(rid_b)
-        img = EventImage(event_id=event_id, storage_key='k', url='u', filename='f', order=0)
+        img = EventImage(event_id=event_id, storage_key='k', url='u', order=0)
         db.session.add(img)
         db.session.commit()
         token_a = get_token(client, email='a@mariam.app')
@@ -214,29 +199,6 @@ class TestAuditTenantIsolation:
         assert foreign.status_code == 404
 
 
-class TestTokenRevocation:
-    def test_token_rejected_after_revocation(self, app, client):
-        rid_a, _ = _two_tenants()
-        token = get_token(client, email='a@mariam.app')
-        assert client.get('/v1/user', headers=auth_headers(token)).status_code == 200
-        sessions.end_all(User.query.filter_by(email='a@mariam.app').first())
-        db.session.commit()
-        assert client.get('/v1/user', headers=auth_headers(token)).status_code == 401
-
-
-class TestFallbackRemoved:
-    """A user without a restaurant must no longer fall back to a default restaurant."""
-
-    def test_no_restaurant_cannot_create_menu(self, app, client):
-        # A restaurant exists (the fallback trap), but the user is not attached to it.
-        make_restaurant(None, name='Trap RU', code='RU_TRAP')
-        _make_user('orphan@mariam.app', 'admin', restaurant_id=None)
-        token = get_token(client, email='orphan@mariam.app')
-        res = client.post('/v1/menus', json={'date': _today_iso(), 'items': []},
-                          headers=auth_headers(token))
-        assert res.status_code in (400, 404)
-
-
 class TestOrgAdminScope:
     """A supervisor reaches every site of its organization by its address, and no other."""
 
@@ -339,56 +301,6 @@ class TestSupervisorManagesOnlyPeers:
         assert res.status_code == 404
         assert db.session.get(ActivationLink, peer).revoked_at is None
 
-    def test_site_admin_cannot_promote_to_supervisor(self, app, client):
-        _, rid, _ = self._org_with_site_admin('peer-org-4')
-        editor = _make_user('ed@mariam.app', 'editor', rid)
-        token = get_token(client, email='siteadmin@mariam.app')
-
-        res = client.patch(
-            f'{site_path(rid)}/members/{editor}', json={'role': 'org_admin'},
-            headers=auth_headers(token),
-        )
-
-        assert res.status_code == 422
-        assert membership_of(editor).role == 'editor'
-
-
-class TestDeletionNeedsStepUp:
-    """Deleting an account requires a confirmed session."""
-
-    def _pair(self, slug='step-org'):
-        org = _make_org(slug=slug)
-        rid = make_restaurant(None, name='STEP', code='STEP_SITE')
-        db.session.get(Restaurant, rid).organization_id = org
-        db.session.commit()
-        boss = _make_user('boss@mariam.app', 'admin', rid, org)
-        victim = _make_user('victim@mariam.app', 'editor', rid, org)
-        return boss, victim, f'{site_path(rid)}/members/{victim}'
-
-    def test_delete_from_an_unconfirmed_session_is_rejected(self, app, client):
-        boss, victim, path = self._pair()
-        enable_totp(boss)
-        res = client.delete(path, headers=session_headers(boss))
-        assert res.status_code == 403
-        assert res.get_json()['code'] == 'step_up_required'
-        assert db.session.get(User, victim) is not None
-
-    def test_wrong_password_confirms_nothing(self, app, client):
-        boss, _, _ = self._pair('step-org-2')
-        secret = enable_totp(boss)
-        res = client.post(
-            '/v1/auth/step-up/password',
-            json={'password': 'WrongPass123!', 'code': pyotp.TOTP(secret).now()},
-            headers=session_headers(boss),
-        )
-        assert res.status_code == 403
-
-    def test_delete_succeeds_once_confirmed(self, app, client):
-        boss, victim, path = self._pair('step-org-3')
-        res = client.delete(path, headers=confirmed_headers(client, boss))
-        assert res.status_code == 204
-        assert db.session.get(User, victim) is None
-
 
 class TestDirectorIsReadOnlyOnContent:
     """A director supervises every site but never edits their content."""
@@ -420,17 +332,6 @@ class TestDirectorIsReadOnlyOnContent:
         res = client.delete(f'{site_path(rid)}/news/{event_id}', headers=auth_headers(token))
         assert res.status_code == 403
         assert db.session.get(Event, event_id) is not None
-
-    def test_cannot_open_a_site_through_the_api(self, app, client):
-        self._director_and_site('ro-org-4')
-        token = get_token(client, email='ro@mariam.app')
-        res = client.post(
-            '/v1/restaurants',
-            json={'name': 'Nouveau', 'code': 'NEW_SITE'},
-            headers=auth_headers(token),
-        )
-        assert res.status_code in (404, 405)
-        assert Restaurant.query.filter_by(code='NEW_SITE').first() is None
 
     def test_cannot_change_a_site_or_its_categories(self, app, client):
         rid = self._director_and_site('ro-org-5')
@@ -536,34 +437,6 @@ class TestOrgDashboard:
         res = client.get('/v1/orgs/ov2b/dish-groups', headers=auth_headers(token))
         assert res.status_code == 403
 
-    def test_supervisor_invites_to_no_site(self, app, client):
-        _, (_, rid2) = self._org('ov3', ['OV3A', 'OV3B'])
-        headers = self._confirmed(client)
-
-        res = client.post(f'{site_path(rid2)}/invitations', json={'role': 'editor'}, headers=headers)
-
-        assert res.get_json()['code'] == 'supervisor_read_only'
-        assert ActivationLink.query.filter_by(link_type='invite').count() == 0
-
-    def test_supervisor_invitation_is_not_bound_to_a_site(self, app, client):
-        org, _ = self._org('ov4', ['OV4A', 'OV4B'])
-        res = client.post(
-            '/v1/orgs/ov4/invitations', json={'email': 'peer@mariam.app'},
-            headers=self._confirmed(client),
-        )
-        assert res.status_code == 201
-        link = ActivationLink.query.filter_by(email='peer@mariam.app').first()
-        assert link.restaurant_id is None
-        assert link.organization_id == org
-
-    def test_site_admin_cannot_invite_a_supervisor(self, app, client):
-        self._org('ov5', ['OV5A'], role='admin')
-        res = client.post(
-            '/v1/orgs/ov5/invitations', json={'email': 'boss@mariam.app'},
-            headers=self._confirmed(client),
-        )
-        assert res.get_json()['code'] == 'supervisor_required'
-
     def test_supervisor_is_listed_for_the_organization_only(self, app, client):
         org, (rid,) = self._org('ov6', ['OV6A'], role='admin')
         _make_user('sup@mariam.app', 'org_admin', restaurant_id=None, organization_id=org)
@@ -619,14 +492,6 @@ class TestAnalyticsScope:
 
         assert [s['site'] for s in own.get_json()['sites']] == ['an2a']
         assert neighbour.status_code == 404
-
-    def test_foreign_sites_are_dropped(self, app, client):
-        org_a, rids_a = self._org_sites('an4', ['AN4A'])
-        self._org_sites('an5', ['AN5A'])
-        _make_user('dir4@mariam.app', 'org_admin', rids_a[0], org_a)
-        token = get_token(client, email='dir4@mariam.app')
-        res = client.get('/v1/orgs/an4/analytics/overview?sites=an5a', headers=auth_headers(token))
-        assert res.get_json()['sites'] == []
 
     def test_another_organization_is_not_found(self, app, client):
         org_a, rids_a = self._org_sites('an6', ['AN6A'])

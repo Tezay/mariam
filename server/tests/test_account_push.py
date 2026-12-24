@@ -107,7 +107,7 @@ def pushed(monkeypatch):
     sent = []
     monkeypatch.setattr(account_push, 'get_redis', FakeRedis)
     monkeypatch.setattr(
-        account_push, 'send_push_notification',
+        notification_service, 'send_push_notification',
         lambda info, payload: sent.append((info['endpoint'], payload)) or True,
     )
     return sent

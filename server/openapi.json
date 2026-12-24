@@ -1159,8 +1159,7 @@
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
-        "summary": "Full dietary tag and certification catalog.",
-        "description": "No authentication required. Returns all tag categories (with their tags)\nand certification categories (with SVG logos), sorted by `sort_order`.\n\nUsed by the frontend to:\n- Display labels, icons and colors\n- Render SVG logos for certifications\n- Populate selectors in the admin interface",
+        "summary": "The dietary tags and certifications, by category.",
         "tags": [
           "taxonomy"
         ],
@@ -1337,7 +1336,7 @@
           }
         },
         "summary": "Change the display name or the sign-in address, from a confirmed session.",
-        "description": "A new address ends every other session and opens a new one for the caller,\nwhich is not confirmed; the previous address is told by email. An account\nchanges address twice a day at most.",
+        "description": "A new address ends every other session and withdraws this one's confirmation;\nthe previous address is told by email. An account changes address twice a day\nat most.",
         "tags": [
           "user"
         ]
@@ -3105,7 +3104,7 @@
           }
         },
         "summary": "Change an account's role on the site, or turn it off: its sessions end at once.",
-        "description": "Turning off an account that holds places beyond the caller's reach is refused\n(403 `account_shared`), as are resetting its password or its second factors.",
+        "description": "Turning off an account that holds places beyond the caller's reach is refused\n(403 `account_shared`).",
         "tags": [
           "members"
         ]
@@ -6828,7 +6827,7 @@
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
-        "summary": "Delete a dish that no menu has served.",
+        "summary": "Delete a dish that no menu holds.",
         "tags": [
           "dishes"
         ]
@@ -7010,7 +7009,7 @@
             }
           }
         },
-        "summary": "Delete the given dishes, keeping those a menu has served.",
+        "summary": "Delete the given dishes, keeping those a menu holds.",
         "tags": [
           "dishes"
         ]
@@ -7357,7 +7356,7 @@
           }
         },
         "summary": "Send a CSV or Excel file of menus: one row a day, one column a category.",
-        "description": "The answer suggests which column holds the date, and which category each\nother column fills. The import stays open thirty minutes.",
+        "description": "The answer suggests which category each column fills. The import stays open\nthirty minutes.",
         "tags": [
           "imports"
         ]
@@ -7413,7 +7412,7 @@
             }
           }
         },
-        "summary": "The menus a mapping of the columns would give, each day that has a menu flagged.",
+        "summary": "The menus a mapping of the columns would give, one a day from `start_date`,\neach day that has a menu flagged.",
         "tags": [
           "imports"
         ]
@@ -7473,13 +7472,12 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MenuImportConfirm"
+                "$ref": "#/components/schemas/MenuImportInput"
               }
             }
           }
         },
-        "summary": "Write the menus, as drafts unless `auto_publish`, and close the import.",
-        "description": "A day that has a menu is skipped, replaced or merged, as `duplicate_action` says.",
+        "summary": "Write the menus, a new day as a draft, in place of the dishes of a day that\nhas a menu, and close the import.",
         "tags": [
           "imports"
         ]
@@ -8969,7 +8967,7 @@
     },
     {
       "name": "taxonomy",
-      "description": "Taxonomy \u2014 Dietary tag and certification catalog"
+      "description": "Dietary tags and certifications"
     },
     {
       "name": "holidays",
@@ -9177,13 +9175,6 @@
       "ActivationLink": {
         "type": "object",
         "properties": {
-          "link_type": {
-            "type": "string",
-            "enum": [
-              "invite",
-              "first_admin"
-            ]
-          },
           "email": {
             "type": "string",
             "format": "email",
@@ -9224,7 +9215,6 @@
         },
         "required": [
           "email",
-          "link_type",
           "organization",
           "role",
           "site"
@@ -10284,18 +10274,12 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
-          },
-          "last_notified_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
           }
         },
         "required": [
           "created_at",
           "device_name",
-          "id",
-          "last_notified_at"
+          "id"
         ],
         "additionalProperties": false
       },
@@ -11379,7 +11363,7 @@
           },
           "shared": {
             "type": "boolean",
-            "description": "It holds places beyond the caller's reach: it can be removed from here, but not turned off nor reset"
+            "description": "It holds places beyond the caller's reach: it can be removed from here but not turned off, and its password link leaves by email only"
           }
         },
         "required": [
@@ -11767,10 +11751,6 @@
       "Completeness": {
         "type": "object",
         "properties": {
-          "categories_filled_rate": {
-            "type": "number",
-            "nullable": true
-          },
           "photo_rate": {
             "type": "number",
             "nullable": true
@@ -11781,7 +11761,6 @@
           }
         },
         "required": [
-          "categories_filled_rate",
           "chef_note_rate",
           "photo_rate"
         ],
@@ -11838,9 +11817,6 @@
             "type": "string",
             "format": "date"
           },
-          "published_sites": {
-            "type": "integer"
-          },
           "views": {
             "type": "integer",
             "nullable": true
@@ -11857,7 +11833,6 @@
         },
         "required": [
           "date",
-          "published_sites",
           "share",
           "unique_visitors",
           "views"
@@ -12054,10 +12029,6 @@
       "PublicationSite": {
         "type": "object",
         "properties": {
-          "categories_filled_rate": {
-            "type": "number",
-            "nullable": true
-          },
           "photo_rate": {
             "type": "number",
             "nullable": true
@@ -12087,7 +12058,6 @@
         },
         "required": [
           "avg_lead_time_hours",
-          "categories_filled_rate",
           "chef_note_rate",
           "name",
           "photo_rate",
@@ -12210,19 +12180,12 @@
           "delta_pct": {
             "type": "number",
             "nullable": true
-          },
-          "sparkline": {
-            "type": "array",
-            "items": {
-              "type": "integer"
-            }
           }
         },
         "required": [
           "delta_pct",
           "name",
           "site",
-          "sparkline",
           "unique_visitors",
           "views"
         ],
@@ -14457,9 +14420,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "type": "string"
           },
           "category_id": {
             "type": "integer"
@@ -14486,9 +14447,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "type": "string"
           },
           "category_id": {
             "type": "integer"
@@ -14712,7 +14671,7 @@
           },
           "usage_count": {
             "type": "integer",
-            "description": "Menus that served it, when that kept it"
+            "description": "Menus that hold it, when that kept it"
           }
         },
         "required": [
@@ -14811,30 +14770,10 @@
         ],
         "additionalProperties": false
       },
-      "AutoMapping": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "description": "The column that looks like a date"
-          },
-          "categories": {
-            "type": "object",
-            "description": "Column to category id",
-            "additionalProperties": {
-              "type": "integer"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
       "MenuImport": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
-          },
-          "filename": {
             "type": "string"
           },
           "columns": {
@@ -14843,114 +14782,40 @@
               "type": "string"
             }
           },
-          "preview_rows": {
-            "type": "array",
-            "description": "The first ten rows",
-            "items": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
+          "suggested_mapping": {
+            "type": "object",
+            "description": "Column to category id",
+            "additionalProperties": {
+              "type": "integer"
             }
-          },
-          "row_count": {
-            "type": "integer"
-          },
-          "delimiter": {
-            "type": "string",
-            "nullable": true
-          },
-          "auto_mapping": {
-            "$ref": "#/components/schemas/AutoMapping"
-          },
-          "detected_date_format": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
-          "auto_mapping",
           "columns",
-          "delimiter",
-          "detected_date_format",
-          "filename",
           "id",
-          "preview_rows",
-          "row_count"
+          "suggested_mapping"
         ],
         "additionalProperties": false
-      },
-      "ColumnMapping": {
-        "type": "object",
-        "properties": {
-          "csv_column": {
-            "type": "string"
-          },
-          "target_field": {
-            "type": "string",
-            "enum": [
-              "date",
-              "category",
-              "ignore"
-            ]
-          },
-          "category_id": {
-            "type": "integer",
-            "nullable": true
-          }
-        },
-        "required": [
-          "csv_column",
-          "target_field"
-        ]
-      },
-      "DateConfig": {
-        "type": "object",
-        "properties": {
-          "mode": {
-            "type": "string",
-            "default": "from_file",
-            "enum": [
-              "from_file",
-              "align_week",
-              "start_date"
-            ]
-          },
-          "start_date": {
-            "type": "string",
-            "description": "YYYY-MM-DD",
-            "nullable": true
-          },
-          "skip_weekends": {
-            "type": "boolean",
-            "default": true
-          },
-          "date_format": {
-            "type": "string",
-            "description": "A strptime format",
-            "nullable": true
-          },
-          "auto_detect_tags": {
-            "type": "boolean",
-            "default": true
-          }
-        }
       },
       "MenuImportInput": {
         "type": "object",
         "properties": {
           "column_mapping": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ColumnMapping"
+            "type": "object",
+            "description": "Column to category id, without the columns to ignore",
+            "additionalProperties": {
+              "type": "integer"
             }
           },
-          "date_config": {
-            "$ref": "#/components/schemas/DateConfig"
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the first row; each row is the next day"
           }
         },
         "required": [
-          "column_mapping"
+          "column_mapping",
+          "start_date"
         ]
       },
       "ImportedItem": {
@@ -14961,9 +14826,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "order": {
-            "type": "integer"
           },
           "tags": {
             "type": "array",
@@ -14982,7 +14844,6 @@
           "category_id",
           "certifications",
           "name",
-          "order",
           "tags"
         ],
         "additionalProperties": false
@@ -15020,54 +14881,12 @@
             "items": {
               "$ref": "#/components/schemas/ImportedMenu"
             }
-          },
-          "total_count": {
-            "type": "integer"
-          },
-          "duplicates_count": {
-            "type": "integer"
-          },
-          "new_count": {
-            "type": "integer"
           }
         },
         "required": [
-          "duplicates_count",
-          "menus",
-          "new_count",
-          "total_count"
+          "menus"
         ],
         "additionalProperties": false
-      },
-      "MenuImportConfirm": {
-        "type": "object",
-        "properties": {
-          "column_mapping": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ColumnMapping"
-            }
-          },
-          "date_config": {
-            "$ref": "#/components/schemas/DateConfig"
-          },
-          "duplicate_action": {
-            "type": "string",
-            "default": "skip",
-            "enum": [
-              "skip",
-              "replace",
-              "merge"
-            ]
-          },
-          "auto_publish": {
-            "type": "boolean",
-            "default": false
-          }
-        },
-        "required": [
-          "column_mapping"
-        ]
       },
       "MenuImportResult": {
         "type": "object",
@@ -15077,15 +14896,11 @@
           },
           "replaced_count": {
             "type": "integer"
-          },
-          "skipped_count": {
-            "type": "integer"
           }
         },
         "required": [
           "imported_count",
-          "replaced_count",
-          "skipped_count"
+          "replaced_count"
         ],
         "additionalProperties": false
       },
@@ -15095,31 +14910,11 @@
           "id": {
             "type": "string"
           },
-          "filename": {
-            "type": "string"
-          },
           "columns": {
             "type": "array",
             "items": {
               "type": "string"
             }
-          },
-          "preview_rows": {
-            "type": "array",
-            "description": "The first ten rows",
-            "items": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
-            }
-          },
-          "row_count": {
-            "type": "integer"
-          },
-          "delimiter": {
-            "type": "string",
-            "nullable": true
           },
           "suggested_name_column": {
             "type": "string",
@@ -15144,13 +14939,9 @@
         "required": [
           "category_paths",
           "columns",
-          "delimiter",
-          "filename",
           "id",
           "is_catalog_export",
           "known_categories",
-          "preview_rows",
-          "row_count",
           "suggested_name_column"
         ],
         "additionalProperties": false
@@ -15349,9 +15140,7 @@
         "type": "object",
         "properties": {
           "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "type": "string"
           },
           "parent_id": {
             "type": "integer",
@@ -15392,9 +15181,7 @@
         "type": "object",
         "properties": {
           "label": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "type": "string"
           },
           "is_highlighted": {
             "type": "boolean"

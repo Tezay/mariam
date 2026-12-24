@@ -41,6 +41,7 @@ class TestLoginHardening:
         res = client.post('/v1/auth/login',
                          json={'email': 'off@mariam.app', 'password': TEST_PASSWORD})
         assert res.status_code == 403
+        assert res.get_json()['code'] == 'account_disabled'
 
 
 class TestMfaTokenSingleUse:
@@ -62,10 +63,10 @@ class TestMfaTokenSingleUse:
         assert first.status_code == 200
         assert session_tokens(client)['session_token']
 
-        # Replaying the same MFA token must be rejected (single-use).
         replay = client.post('/v1/auth/mfa/verify',
                             json={'mfa_token': mfa_token, 'code': pyotp.TOTP(secret).now()})
         assert replay.status_code == 401
+        assert replay.get_json()['code'] == 'mfa_token_invalid'
 
 
 class TestAuthenticationComesFirst:

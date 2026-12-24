@@ -1,12 +1,12 @@
 """Retention for the dashboard's own records: the audit trail and ended sessions."""
 import logging
-import os
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 from ..extensions import db
 from ..models import AuditLog
-from ..utils.time import paris_today
+from ..utils.time import paris_today, utc_now_naive
 from . import sessions
+from .anti_abuse import env_cap
 from .redis_client import acquire_job_lock
 
 logger = logging.getLogger(__name__)
@@ -14,19 +14,11 @@ logger = logging.getLogger(__name__)
 _DEFAULT_AUDIT_DAYS = 180
 
 
-def _retention_days(name: str, default: int) -> int:
-    try:
-        return int(os.environ.get(name, default))
-    except ValueError:
-        return default
-
-
 def purge_audit_logs(app) -> int:
     """Drop audit entries past the retention window."""
     with app.app_context():
-        days = _retention_days('AUDIT_RETENTION_DAYS', _DEFAULT_AUDIT_DAYS)
-        # AuditLog stamps naive UTC, so the cutoff has to be naive UTC too.
-        cutoff = (datetime.now(UTC) - timedelta(days=days)).replace(tzinfo=None)
+        days = env_cap('AUDIT_RETENTION_DAYS', _DEFAULT_AUDIT_DAYS)
+        cutoff = utc_now_naive() - timedelta(days=days)
         try:
             deleted = AuditLog.query.filter(AuditLog.created_at < cutoff).delete()
             db.session.commit()

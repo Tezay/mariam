@@ -1,34 +1,24 @@
-"""Shared Redis accessor for features that degrade gracefully without it.
-
-Distinct from `app.security`, which owns the rate limiter and the single-use
-tokens: those fail closed, while callers here (analytics caches, telemetry)
-must keep working when Redis is absent — local dev may run without it.
+"""The process's Redis client. What to do when Redis is missing or down is the
+caller's choice: caches and telemetry carry on, single-use tokens fail closed.
 """
 import logging
 import os
+from functools import cache
 
-try:
-    import redis as _redis_lib
-    _REDIS_AVAILABLE = True
-except ImportError:  # pragma: no cover - redis is a hard dependency in practice
-    _REDIS_AVAILABLE = False
+import redis
 
 logger = logging.getLogger(__name__)
 
-_client = None
-_resolved = False
 
-
+# Kept by the cache, not by a module flag: a second thread would read None, "no
+# Redis", while the first still connects, and let a spent token through.
+@cache
 def get_redis():
     """Return a shared Redis client, or None when Redis is not configured."""
-    global _client, _resolved
-    if not _resolved:
-        _resolved = True
-        if _REDIS_AVAILABLE:
-            url = os.environ.get('REDIS_URL', '')
-            if url and not url.startswith('memory://'):
-                _client = _redis_lib.from_url(url, decode_responses=True)
-    return _client
+    url = os.environ.get('REDIS_URL', '')
+    if not url or url.startswith('memory://'):
+        return None
+    return redis.from_url(url, decode_responses=True)
 
 
 def acquire_job_lock(key: str, ttl_seconds: int) -> bool:

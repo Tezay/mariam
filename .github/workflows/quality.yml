@@ -212,6 +212,10 @@ jobs:
         working-directory: server
         run: uv run flask db upgrade
 
+      - name: Check that the migrations follow the models
+        working-directory: server
+        run: uv run flask db check
+
       - name: Run tests
         working-directory: server
         run: uv run pytest -n auto

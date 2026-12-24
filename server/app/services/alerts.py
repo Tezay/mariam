@@ -9,19 +9,19 @@ thirty-site bell readable.
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from enum import Enum
 from functools import cached_property
 
 from ..extensions import db
 from ..models import AuditLog, Menu, Restaurant, User
 from ..models.restaurant import RestaurantServiceHours
-from ..utils.time import format_date_fr, paris_now
+from ..utils.time import format_date_fr, paris_now, utc_now_naive
 from . import holidays
 from .access import ADMIN, member_site_ids, supervised_site_ids
 from .analytics_stats import uniques_per_site, views_per_site, votes_per_site
 from .anti_abuse import env_cap
-from .service_calendar import closures_by_site, is_open_on
+from .service_calendar import closures_by_site, is_closed, is_open_on, open_days_by_site
 from .subscriptions import EXPIRED, due_reminder, end_ahead, periods_by_site, standing
 
 
@@ -185,21 +185,19 @@ def _traffic_drop(context: Context) -> list[dict]:
     yesterday = context.today - timedelta(days=1)
     floor = env_cap('ALERT_MIN_VIEWS', 50)
     ratio = _threshold('ALERT_TRAFFIC_DROP_PCT', 0.5)
-    current = views_per_site(context.site_ids, yesterday, yesterday)
-
     # Same weekday only: a Monday is not comparable to a Sunday on a campus.
-    baselines: dict[int, list[int]] = {}
-    for week in range(1, TRAFFIC_BASELINE_WEEKS + 1):
-        day = yesterday - timedelta(weeks=week)
-        counts = views_per_site(context.site_ids, day, day)
-        for site_id in context.site_ids:
-            baselines.setdefault(site_id, []).append(counts.get(site_id, 0))
+    earlier = [yesterday - timedelta(weeks=week) for week in range(1, TRAFFIC_BASELINE_WEEKS + 1)]
+    views = {day: views_per_site(context.site_ids, day, day) for day in (yesterday, *earlier)}
+    closures = closures_by_site(context.site_ids, earlier[-1], yesterday)
 
     findings = []
     for site in context.sites:
-        history = baselines.get(site.id) or []
+        ranges = closures.get(site.id, [])
+        if not is_open_on(site, yesterday, ranges):
+            continue
+        history = [views[day].get(site.id, 0) for day in earlier if not is_closed(day, ranges)]
         average = sum(history) / len(history) if history else 0
-        seen = current.get(site.id, 0)
+        seen = views[yesterday].get(site.id, 0)
         if average >= floor and seen < average * ratio:
             findings.append(Finding(
                 site.id, site.name,
@@ -224,7 +222,7 @@ def _low_satisfaction(context: Context) -> list[dict]:
         if count >= floor and average < threshold:
             findings.append(Finding(
                 site.id, site.name,
-                f'{round(average, 2)} sur 3 cette semaine, sur {count} avis.',
+                f'{average:.1f} sur 3 cette semaine, sur {count} avis.'.replace('.', ',', 1),
             ))
     return _entry(
         f'low_satisfaction:{context.today}', 'warning',
@@ -242,7 +240,7 @@ def _vote_anomaly(context: Context) -> list[dict]:
 
     findings = []
     for site in context.sites:
-        count = totals.get(site.id, (0, 0.0))[0]
+        count, _ = totals.get(site.id, (0, 0.0))
         seen = uniques.get(site.id, 0)
         if count >= floor and seen and count > seen * ratio:
             findings.append(Finding(
@@ -259,8 +257,7 @@ def _vote_anomaly(context: Context) -> list[dict]:
 def _site_inactive(context: Context) -> list[dict]:
     """Only a director can act on this: a site admin would be the silent one."""
     days = env_cap('ALERT_INACTIVE_DAYS', 7)
-    # AuditLog stamps naive UTC, so the cutoff has to be naive UTC too.
-    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
+    cutoff = utc_now_naive() - timedelta(days=days)
     rows = (
         db.session.query(AuditLog.restaurant_id, db.func.max(AuditLog.created_at))
         .filter(AuditLog.restaurant_id.in_(context.site_ids))
@@ -268,11 +265,15 @@ def _site_inactive(context: Context) -> list[dict]:
         .all()
     )
     last_seen = {site_id: seen for site_id, seen in rows}
+    open_days = open_days_by_site(
+        context.sites, context.today - timedelta(days=days), context.today - timedelta(days=1)
+    )
     findings = [
         Finding(site.id, site.name,
                 f'Aucune action enregistrée depuis plus de {days} jours.')
         for site in context.sites
-        if (seen := last_seen.get(site.id)) is None or seen < cutoff
+        if open_days[site.id]
+        and ((seen := last_seen.get(site.id)) is None or seen < cutoff)
     ]
     return _entry(
         f'site_inactive:{context.today}', 'warning',
@@ -323,7 +324,7 @@ def _subscription(context: Context) -> list[dict]:
 
 
 def _holidays(context: Context) -> list[dict]:
-    """Not site-scoped: the calendar is national, so one entry per date."""
+    """One entry per date, whatever the number of sites: the calendar is national."""
     days_before = int(context.prefs.get('holiday_alert_days_before', 5))
     horizon = context.today + timedelta(days=days_before)
     feries = holidays.get_jours_feries(context.today.year) or []
@@ -336,7 +337,7 @@ def _holidays(context: Context) -> list[dict]:
             day = date.fromisoformat(ferie['date'])
         except ValueError:
             continue
-        if not context.today <= day <= horizon:
+        if not context.today <= day <= horizon or not any(_serves(context, day).values()):
             continue
         delta = (day - context.today).days
         label = 'demain' if delta == 1 else f'dans {delta}j' if delta > 1 else "aujourd'hui"
@@ -344,7 +345,7 @@ def _holidays(context: Context) -> list[dict]:
             'key': f'holiday:{ferie["date"]}',
             'severity': 'info',
             'title': f'Jour férié {label}',
-            'body': f'{ferie["description"]} — {ferie["date"]}',
+            'body': f'{ferie["description"]} — {format_date_fr(day, weekday=True, year=False)}',
             'sites': [],
         })
     return alerts

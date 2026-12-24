@@ -359,7 +359,7 @@ campus behind a single address rather than for one visitor.
 | Method | Route | Description |
 |--------|-------|-------------|
 | `GET` | `/v1/sites` | Search the active sites of every organization (see Site search) |
-| `GET` | `/v1/servings` | Where and when a dish is served in the published menus of the next 30 days: `q` (2 characters at least, typos forgiven), `org`; each match is a dish (as in a published menu: photo, tags, certifications), its category, a site and a day, soonest first, with the site's page on that day (`url`) |
+| `GET` | `/v1/servings` | Where and when a dish is served in the published menus, as far ahead as each site shows them: `q` (2 characters at least, typos forgiven), `org`; each match is a dish (as in a published menu: photo, tags, certifications), its category, a site and a day, soonest first, with the site's page on that day (`url`) |
 | `GET` | `/v1/orgs` | The active organizations, by name, with `site_count`, `cities` and `serving_count` (sites serving now) |
 | `GET` | `/v1/orgs/{org}` | An organization |
 | `GET` | `/v1/orgs/{org}/overview` | At a glance: sites serving now or full, closures within 14 days, how many sites offer each formula, payment method and service, the quality of the dishes served over 30 days, and every site as in Site search, the most visited first |
@@ -588,7 +588,7 @@ Notes:
   answer `409 dish_duplicate` with `dish_id` and `dish_name`, naming the dish
   already there; `batch-update` leaves such a dish as it was and lists it under
   `kept`.
-- `batch-delete` answers `{deleted, kept}`: a dish still served in a menu is kept,
+- `batch-delete` answers `{deleted, kept}`: a dish still in a menu is kept,
   with its name and usage count. `batch-update` answers `{updated, kept}`.
 - The `satisfaction` block of a dish's stats reports why it carries no rating:
   `enabled` (the site collects votes), `votable` (the dish's category is offered
@@ -633,7 +633,7 @@ the organization's under `O`, for its supervisors.
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `GET` | `S/analytics/overview`, `O/analytics/overview` | Period KPIs with previous-period comparison, daily trend, per-site table |
+| `GET` | `S/analytics/overview`, `O/analytics/overview` | Period KPIs and their change, daily trend, per-site table |
 | `GET` | `S/analytics/publications`, `O/analytics/publications` | Publication rate, punctuality, lead time, completeness, site × day status matrix |
 | `GET` | `S/analytics/satisfaction`, `O/analytics/satisfaction` | Menu ratings: share of positive votes, distribution, series, per-site comparison and every dish voted on |
 | `GET` | `S/analytics/traffic`, `O/analytics/traffic` | Public-page consultation: daily series, per-site table, hour profile, page-kind split, services said full |
@@ -656,6 +656,9 @@ Notes:
 - A menu is *punctual* when `published_at` precedes the service opening time for
   that weekday (`11:30` when the site has no service hours).
 - Rates are `null` when their denominator is zero.
+- A change reads the finished days of the period against the same weekdays, a whole number of
+  weeks before. It is `null` for today alone, and for views and visitors when the sites did
+  not open as many days.
 - The status matrix covers the last 30 days, whatever the period.
 - Traffic excludes signage screens (`page_kind` `tv`), which refresh unattended;
   those appear only in the page-kind split. `totals.screens` is the most screens
@@ -668,7 +671,7 @@ Notes:
   agent, salted with a key that rotates daily and is never persisted. No cookie,
   no identifier stored on the device, nothing per-visitor in the database.
 - Satisfaction reads votes as a share of positive ones (`share`, its `delta` in
-  points against the previous period). Its series runs by hour over one day, by
+  points). Its series runs by hour over one day, by
   day up to 31 days and by week beyond, a week named by its Monday. `dishes`
   lists every dish voted on, best `adjusted` share first, read as in the
   catalogue against its site; `to_watch` marks one with at least
@@ -889,9 +892,9 @@ role.
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `POST` | `S/menu-imports` | Send a file of menus, one row a day and one column a category (multipart `file`); `201` with the import's `id`, its columns, the first rows and a suggested mapping |
-| `POST` | `S/menu-imports/{import_id}/preview` | The menus a `column_mapping` and a `date_config` give, each day that has a menu flagged |
-| `POST` | `S/menu-imports/{import_id}/confirm` | Write them: `duplicate_action` (`skip`, `replace` or `merge`) for a day that has a menu, `auto_publish` |
+| `POST` | `S/menu-imports` | Send a file of menus, one row a day and one column a category (multipart `file`); `201` with the import's `id`, its columns and a suggested mapping |
+| `POST` | `S/menu-imports/{import_id}/preview` | The menus a `column_mapping` (column to category id) gives, one a day from `start_date`, each day that has a menu flagged |
+| `POST` | `S/menu-imports/{import_id}/confirm` | Write them: a new day as a draft, in place of the dishes of a day that has a menu |
 | `POST` | `S/dish-imports` | Send a file of dishes; suggests the name column |
 | `POST` | `S/dish-imports/{import_id}/preview` | The dishes it would add, with the labels found and the duplicates |
 | `POST` | `S/dish-imports/{import_id}/confirm` | Add them, skipping the duplicates |

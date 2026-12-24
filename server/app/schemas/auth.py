@@ -121,7 +121,6 @@ class LoginResponseSchema(Schema):
 
 
 class ActivationLinkSchema(Schema):
-    link_type = fields.Str(required=True, validate=validate.OneOf(['invite', 'first_admin']))
     email = fields.Email(
         required=True, allow_none=True, metadata={'description': "Suggested by the inviter, if any"}
     )

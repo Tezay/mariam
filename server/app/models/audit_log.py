@@ -32,7 +32,6 @@ class AuditLog(db.Model):
     ACTION_SESSION_END = 'session_end'
     ACTION_SESSIONS_END = 'sessions_end'
     ACTION_MFA_SETUP = 'mfa_setup'
-    ACTION_USER_CREATE = 'user_create'
     ACTION_USER_UPDATE = 'user_update'
     ACTION_USER_DELETE = 'user_delete'
     ACTION_MEMBER_JOIN = 'member_join'
@@ -97,7 +96,7 @@ class AuditLog(db.Model):
             target_id=target_id,
             details=json.dumps(details) if details else None,
             ip_address=ip_address,
-            user_agent=user_agent
+            user_agent=(user_agent or '')[:500] or None,
         )
         db.session.add(log_entry)
         return log_entry

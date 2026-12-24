@@ -244,7 +244,7 @@ def reset_password(email):
     # either there is nothing to prove the holder of the link is the owner.
     if not user.has_second_factor():
         raise click.ClickException(
-            f'{email} has no second factor: use `user invite` to re-enrol the account.'
+            f'{email} has no second factor: delete the account, then invite it again.'
         )
 
     link, token = ActivationLink.create_password_reset_link(email=user.email, expires_hours=72)

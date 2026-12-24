@@ -1,13 +1,7 @@
-"""Outgoing email, over plain SMTP.
+"""Outgoing email, over plain SMTP; without `SMTP_HOST` a send is a logged no-op.
 
-The stdlib is enough: a provider SDK would add a dependency and a vendor lock
-for a handful of messages. Without `SMTP_HOST` every send is a logged no-op, so a
-deployment that never configures mail simply has none.
-
-Wording and layout live in `app/templates/emails/`, one folder per language
-(`EMAIL_LOCALE`, French by default) over a shared shell; only the figures are
-shaped here. No image and no SVG: Gmail, Yahoo and Outlook drop the latter, and
-a blocked image would take the whole reading with it.
+Templates carry no image and no SVG: some clients drop the latter, and a blocked
+image would take the reading with it.
 """
 import os
 import smtplib
@@ -31,7 +25,7 @@ from ..models import (
     User,
 )
 from ..security import spend
-from ..utils.time import format_date_fr, paris_now, paris_today
+from ..utils.time import WEEKDAYS_FR, format_date_fr, paris_now, paris_today
 from ..utils.urls import api_base_url, frontend_base_url
 from .access import ADMIN, member_site_ids, supervised_site_ids, supervises
 from .alerts import live_alerts
@@ -40,19 +34,20 @@ from .dish_stats import first_served
 from .redis_client import acquire_job_lock
 from .service_calendar import ClosureRanges, closures_by_site, first_open_day, is_open_on
 
-DIGEST_LOCK_TTL = 3600
+DIGEST_LOCK_TTL = 7 * 24 * 3600
 DEFAULT_LOCALE = 'fr'
 UNSUBSCRIBE_SALT = 'digest-unsubscribe'
 
 DAY_LABELS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
-WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+
 LEVEL_LABELS = {'1': 'Pas aimé', '2': 'Aimé', '3': 'Adoré'}
 LEVEL_COLORS = {'1': '#dc2626', '2': '#4ade80', '3': '#16a34a'}
 PAGE_LABELS = {
     'today': 'Menu du jour',
     'tomorrow': 'Menu de demain',
-    'week': 'Semaine',
-    'events': 'Événements',
+    'day': 'Menu d’un autre jour',
+    'screen_qr': 'QR code de l’écran',
+    'poster_qr': 'QR code de l’affiche',
 }
 TOP_DISHES = 3
 # Weeks open without a published menu after which the digest says so, then
@@ -193,20 +188,6 @@ def last_week(today: date | None = None) -> tuple[date, date]:
     return end - timedelta(days=6), end
 
 
-def _scope_for(site_ids: list[int], start: date, end: date) -> Scope:
-    span = (end - start).days + 1
-    previous_end = start - timedelta(days=1)
-    return Scope(
-        site_ids=sorted(site_ids),
-        start=start,
-        end=end,
-        prev_start=previous_end - timedelta(days=span - 1),
-        prev_end=previous_end,
-    )
-
-
-def _base_url() -> str:
-    return frontend_base_url()
 
 
 def _number(value) -> str:
@@ -231,9 +212,11 @@ def _change(metric: dict, kind: str) -> dict:
 
 def _lead_time(hours) -> str:
     """Same reading as the dashboard: a negative delay means published late."""
-    if not hours:
+    if hours is None:
         return 'non mesuré'
-    return f'{abs(round(hours))} heures {"avant" if hours > 0 else "après"} le service'
+    count = abs(round(hours))
+    delay = f'{count} heure{"s" if count > 1 else ""}' if count else 'moins d’une heure'
+    return f'{delay} {"avant" if hours >= 0 else "après"} le service'
 
 
 def _metric_blocks(kpis: dict) -> dict:
@@ -316,7 +299,6 @@ def _site_blocks(data: dict, satisfaction: dict, traffic: dict) -> dict:
             'label': DAY_LABELS[date.fromisoformat(row['date']).weekday()],
             'value': _number(row['views']),
             'percent': round((row['views'] or 0) / busiest * 100),
-            'color': '#093EAA',
         }
         for row in traffic['series']
     ]
@@ -362,13 +344,9 @@ def _org_blocks(data: dict) -> dict:
     )
 
     def line(site):
-        return {
-            'name': site['name'],
-            'detail': (
-                f'{_percent(site["share"])} ont aimé '
-                f'({_percent(site["publication_rate"])} publié)'
-            ),
-        }
+        rate = site['publication_rate']
+        published = '' if rate is None else f' ({_percent(rate)} publié)'
+        return {'name': site['name'], 'detail': f'{_percent(site["share"])} ont aimé{published}'}
 
     leaders = [line(site) for site in rated[:WATCHED_SITES]]
     laggards = (
@@ -376,10 +354,12 @@ def _org_blocks(data: dict) -> dict:
         if len(rated) > WATCHED_SITES * 2 else []
     )
 
+    # A site closed all week has no rate, and nothing to be watched for.
+    opened = [site for site in sites if site['publication_rate'] is not None]
     watch = [
         f'{site["name"]} : {_percent(site["publication_rate"])} des jours publiés'
-        for site in sorted(sites, key=lambda row: row['publication_rate'] or 0)
-        if (site['publication_rate'] or 0) < 1
+        for site in sorted(opened, key=lambda row: row['publication_rate'])
+        if site['publication_rate'] < 1
     ][:WATCHED_SITES]
     watch += [
         f'{site["name"]} : {_percent(site["share"])} ont aimé'
@@ -389,7 +369,7 @@ def _org_blocks(data: dict) -> dict:
 
     total = len(sites) or 1
     collecting = sum(1 for site in sites if (site.get('votes') or 0) > 0)
-    complete = sum(1 for site in sites if (site.get('publication_rate') or 0) >= 1)
+    complete = sum(1 for site in opened if site['publication_rate'] >= 1)
     return {
         'leaders': leaders,
         'laggards': laggards,
@@ -403,8 +383,8 @@ def _org_blocks(data: dict) -> dict:
             },
             {
                 'label': 'Sites publiant chaque jour',
-                'value': f'{complete} sur {len(sites)}',
-                'percent': complete * 100 // total,
+                'value': f'{complete} sur {len(opened)}',
+                'percent': complete * 100 // (len(opened) or 1),
                 'color': '#16a34a',
             },
         ],
@@ -419,19 +399,19 @@ def _dashboard(user, site_ids: list[int], *pages: str) -> tuple[bool, list[str]]
     sites = Restaurant.query.filter(Restaurant.id.in_(site_ids)).all()
     if len(sites) == 1 and sites[0].id in member_site_ids(user):
         site = sites[0]
-        base = f'{_base_url()}/admin/{site.organization.slug}/{site.slug}'
+        base = f'{frontend_base_url()}/admin/{site.organization.slug}/{site.slug}'
         return False, [base + page for page in pages]
     organizations = {site.organization for site in sites}
-    target = f'{_base_url()}/admin'
+    target = f'{frontend_base_url()}/admin'
     if len(organizations) == 1:
         (organization,) = organizations
         if supervises(user, organization.id):
-            target = f'{_base_url()}/org/{organization.slug}'
+            target = f'{frontend_base_url()}/org/{organization.slug}'
     return True, [target] * len(pages)
 
 
 def _account_url() -> str:
-    return _base_url() + '/admin/account'
+    return frontend_base_url() + '/admin/account'
 
 
 def digest_site_ids(user) -> list[int]:
@@ -446,7 +426,7 @@ def build_digest(
     user, site_ids: list[int], start: date, end: date, *, silent_notice: bool = False
 ) -> dict:
     """Subject, plain text and HTML of one recipient's weekly summary."""
-    scope = _scope_for(site_ids, start, end)
+    scope = Scope(sorted(site_ids), start, end)
     data = overview(scope)
     satisfaction = satisfaction_stats(scope)
     alerts = live_alerts(user, site_ids, digest=True)
@@ -474,7 +454,7 @@ def build_digest(
         'silent_notice': silent_notice,
         'overview': general,
         'calendar_url': calendar_url,
-        'send_day': WEEKDAYS[min(6, max(0, user.get_notification_preferences().get('digest_day', 0)))],
+        'send_day': WEEKDAYS_FR[min(6, max(0, user.get_notification_preferences().get('digest_day', 0)))],
     }
 
     if multi:

@@ -26,6 +26,7 @@ import { TagIcon } from '@/components/TagIcon';
 import { cn } from '@/lib/utils';
 import { CsvStepIndicator } from '@/components/csv-import/CsvStepIndicator';
 import { CsvDropzone } from '@/components/csv-import/CsvDropzone';
+import { categoryOptions } from '@/features/catalog/categories';
 
 type Step = 'upload' | 'configure' | 'preview';
 
@@ -69,19 +70,7 @@ export function CatalogueImportDialog({
 
   const isExport = uploadData?.is_catalog_export ?? false;
 
-  const categoryOptions = useMemo(() => {
-    const opts: { id: number; label: string }[] = [];
-    for (const c of categories) {
-      if (c.subcategories?.length) {
-        for (const sub of c.subcategories)
-          opts.push({ id: sub.id, label: `${c.label} › ${sub.label}` });
-      } else {
-        opts.push({ id: c.id, label: c.label });
-      }
-    }
-    return opts;
-  }, [categories]);
-
+  const options = useMemo(() => categoryOptions(categories), [categories]);
   const tagMap = useMemo(() => new Map(allTags.map((t) => [t.id, t])), [allTags]);
   const certMap = useMemo(() => new Map(allCerts.map((c) => [c.id, c])), [allCerts]);
 
@@ -119,8 +108,8 @@ export function CatalogueImportDialog({
         )
       );
       setStep('configure');
-    } catch {
-      setError('Erreur lors du chargement du fichier.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Erreur lors du chargement du fichier.'));
     } finally {
       setIsLoading(false);
     }
@@ -144,8 +133,8 @@ export function CatalogueImportDialog({
       const data = await dishImportsApi.preview(site, uploadData!.id, importParams());
       setPreviewData(data);
       setStep('preview');
-    } catch {
-      setError('Erreur lors de la prévisualisation.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Erreur lors de la prévisualisation.'));
     } finally {
       setIsLoading(false);
     }
@@ -204,7 +193,7 @@ export function CatalogueImportDialog({
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-2">
           {step === 'upload' && (
             <CsvDropzone
-              accept=".csv,.xlsx,.xls"
+              accept=".csv,.xlsx"
               hint="CSV ou Excel — une ligne par plat"
               onFile={handleUpload}
             />
@@ -237,7 +226,7 @@ export function CatalogueImportDialog({
                         className="w-full rounded-xl border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
                       >
                         <option value={CREATE}>Créer cette catégorie</option>
-                        {categoryOptions.map((opt) => (
+                        {options.map((opt) => (
                           <option key={opt.id} value={String(opt.id)}>
                             {opt.label}
                           </option>
@@ -264,7 +253,7 @@ export function CatalogueImportDialog({
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
                 >
                   <option value="">Choisir une catégorie…</option>
-                  {categoryOptions.map((opt) => (
+                  {options.map((opt) => (
                     <option key={opt.id} value={String(opt.id)}>
                       {opt.label}
                     </option>

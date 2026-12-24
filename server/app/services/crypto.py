@@ -1,13 +1,6 @@
-"""Symmetric encryption for secrets stored at rest (TOTP MFA secrets).
-
-Uses Fernet (AES-128-CBC + HMAC) with the key from ``MFA_ENCRYPTION_KEY``. When
-the key is unset the helpers pass values through in cleartext — acceptable in
-development only; production requires the key (enforced by the startup guard in
-``create_app``).
-
-``EncryptedSecret`` is a SQLAlchemy column type that encrypts on write and
-decrypts on read, so model code keeps assigning/reading plaintext. Never use an
-encrypted column in a ``WHERE`` clause — ciphertext is non-deterministic.
+"""Encryption at rest of the TOTP secrets, under `MFA_ENCRYPTION_KEY`; without it
+they stay in cleartext, which `create_app` refuses in production. Never filter on
+an encrypted column: the same secret encrypts differently each time.
 """
 import os
 
@@ -20,7 +13,7 @@ def _fernet() -> Fernet | None:
     key = os.environ.get('MFA_ENCRYPTION_KEY')
     if not key:
         return None
-    return Fernet(key.encode() if isinstance(key, str) else key)
+    return Fernet(key.encode())
 
 
 def encrypt_secret(plaintext: str | None) -> str | None:

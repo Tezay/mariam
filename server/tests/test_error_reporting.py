@@ -26,7 +26,7 @@ def reports(app, monkeypatch):
     monkeypatch.setenv('SENTRY_DSN', 'https://key@errors.example.test/1')
     error_reporting.init_error_reporting()
     yield sent
-    init()
+    init(dsn='')
 
 
 def _text(events) -> str:

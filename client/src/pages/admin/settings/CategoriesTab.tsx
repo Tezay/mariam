@@ -232,8 +232,9 @@ export function CategoriesTab() {
             <AlertDialogHeader>
               <AlertDialogTitle>Supprimer cette catégorie ?</AlertDialogTitle>
               <AlertDialogDescription>
-                Ses sous-catégories et les items de menu associés seront également supprimés. La
-                suppression est refusée tant que des plats du catalogue y sont rattachés.
+                Ses sous-catégories seront également supprimées. La suppression est refusée tant que
+                des plats du catalogue y sont rattachés ; dans les menus, les plats déjà déplacés
+                passent dans leur nouvelle catégorie.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

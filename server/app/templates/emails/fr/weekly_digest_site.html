@@ -33,7 +33,7 @@
 </p>
 {% else %}
 <p style="margin:16px 0 0;font-size:13px;color:#64748b">
-  Aucun avis cette semaine. Le vote se règle dans Réglages, onglet Satisfaction.
+  Aucun avis cette semaine. Le vote se règle dans Réglages, « Avis des étudiants ».
 </p>
 {% endif %}
 
@@ -49,7 +49,7 @@
   {{ ui.row('Page la plus consultée', traffic.top_page) }}
 </table>
 
-{% if top_dishes or new_dishes %}
+{% if top_dishes or flop_dishes or new_dishes %}
 {{ ui.heading('Les plats de la semaine') }}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
   {% for dish in top_dishes %}

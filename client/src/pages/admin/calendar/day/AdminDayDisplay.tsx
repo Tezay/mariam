@@ -262,7 +262,7 @@ export function AdminDayDisplay({
       <DayImportCsv
         open={mode === 'import-csv'}
         targetDate={date}
-        categories={categories}
+        categories={topCategories}
         onClose={() => setMode('view')}
         onImported={() => {
           setMode('view');

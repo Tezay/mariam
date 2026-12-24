@@ -25,7 +25,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/
 import type { ChartConfig } from '@/components/ui/chart';
 import { notify } from '@/lib/toast';
 import { getCategoryColor } from '@/lib/category-colors';
-import { formatDayLabel, formatNumber, plural } from '@/features/analytics/format';
+import { getApiErrorMessage } from '@/lib/api/errors';
+import { formatDayLabel, formatNumber } from '@/features/analytics/format';
 import { ReviewPanel } from './ui/ReviewPanel';
 import { metricsOf } from './metrics';
 import { DishMetrics } from './ui/DishMetrics';
@@ -154,7 +155,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
       queryClient.invalidateQueries({ queryKey: ['catalogue'] });
       navigate(sitePage('/catalogue'));
     },
-    onError: () => notify.error("Le plat n'a pas pu être supprimé"),
+    onError: (err) => notify.error(getApiErrorMessage(err, "Le plat n'a pas pu être supprimé")),
   });
 
   if (dishQuery.isPending) {
@@ -468,8 +469,7 @@ export function DishDetailView({ dishId }: { dishId: number }) {
         </Button>
         {served && (
           <p className="text-sm text-muted-foreground">
-            Ce plat figure dans {formatNumber(dish.usage_count)} {plural(dish.usage_count, 'menu')}{' '}
-            et ne peut pas être supprimé.
+            Ce plat a été servi {formatNumber(dish.usage_count)} fois et ne peut pas être supprimé.
           </p>
         )}
       </div>

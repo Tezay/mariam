@@ -85,7 +85,7 @@ def complete_login(user: User, *, method: str, persistent: bool) -> dict:
         user_id=user.id,
         details={'method': method, 'persistent': session.persistent},
         ip_address=get_client_ip(),
-        user_agent=request.headers.get('User-Agent', '')[:500] or None,
+        user_agent=request.headers.get('User-Agent'),
     )
     db.session.commit()
     if method in _TOLD_OF_SIGN_IN:
@@ -123,9 +123,7 @@ def invitation_link(token: str, *, lock: bool = False) -> ActivationLink:
     `lock` holds the row until commit: a second request with the same token waits,
     then finds the link spent.
     """
-    query = ActivationLink.by_token(token).filter(
-        ActivationLink.link_type.in_(ActivationLink.ACCOUNT_CREATION_TYPES)
-    )
+    query = ActivationLink.by_token(token).filter_by(link_type='invite')
     link = (query.with_for_update() if lock else query).first()
     if not link:
         raise Problem(404, 'link_unknown', "Ce lien d'activation n'existe pas.")

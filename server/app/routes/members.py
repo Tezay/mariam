@@ -377,7 +377,7 @@ def patch_site_member(body, org: str, site: str, user_id: int):
     """Change an account's role on the site, or turn it off: its sessions end at once.
 
     Turning off an account that holds places beyond the caller's reach is refused
-    (403 `account_shared`), as are resetting its password or its second factors.
+    (403 `account_shared`).
     """
     restaurant = member_site(org, site)
     return _patch(_site_member(restaurant, user_id), body, restaurant, restaurant.organization)

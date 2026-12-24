@@ -11,15 +11,14 @@ from ..data.site_profile import (
     SERVICES,
 )
 from ..models.menu_vote import VOTE_ICON_PRESETS
+from ..services.holidays import SCHOOL_ZONES
 from ..services.menu_window import DAYS_AHEAD_MAX, DAYS_BACK_MAX, REMINDER_HOURS
 from ..services.service_calendar import MENU_STATUSES
 from ..services.todo import SETUP_STEPS
-from .common import FileUploadSchema, HttpsUrl, PlainText, RequestSchema, SiteName
+from .common import HOUR, FileUploadSchema, HttpsUrl, PlainText, RequestSchema, SiteName
 from .public import PublicSitePhotoSchema, PublicSiteSchema
 
 DAYS = [str(day) for day in range(7)]
-HOUR = validate.Regexp(r'^([01]\d|2[0-3]):[0-5]\d$', error='Une heure au format HH:MM.')
-ZONES = ['A', 'B', 'C']
 
 
 EDITORS = "For the site's editors"
@@ -184,7 +183,7 @@ class CalendarSettingsSchema(Schema):
     show_public_holidays = fields.Bool(required=True)
     show_school_vacations = fields.Bool(required=True)
     school_vacation_zone = fields.Str(
-        allow_none=True, required=True, validate=validate.OneOf(ZONES)
+        allow_none=True, required=True, validate=validate.OneOf(SCHOOL_ZONES)
     )
 
 
@@ -194,7 +193,7 @@ class CalendarSettingsPatchSchema(Schema):
 
     show_public_holidays = fields.Bool()
     show_school_vacations = fields.Bool()
-    school_vacation_zone = fields.Str(allow_none=True, validate=validate.OneOf(ZONES))
+    school_vacation_zone = fields.Str(allow_none=True, validate=validate.OneOf(SCHOOL_ZONES))
 
 
 class VotePosterQuerySchema(Schema):

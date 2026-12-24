@@ -191,7 +191,6 @@ class PushDeviceSchema(Schema):
     id = fields.Str(required=True, metadata={'description': "SHA-256 of the endpoint, in base64url"})
     device_name = fields.Str(required=True)
     created_at = fields.DateTime(required=True)
-    last_notified_at = fields.DateTime(required=True, allow_none=True)
 
 
 class PushDeviceListSchema(Schema):

@@ -19,7 +19,6 @@ def device_view(device) -> dict:
         'id': device.endpoint_sha256,
         'device_name': device.device_name,
         'created_at': device.created_at,
-        'last_notified_at': device.last_notified_at,
     }
 
 

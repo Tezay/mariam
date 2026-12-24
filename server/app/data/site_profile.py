@@ -1,6 +1,6 @@
 """What a site may say about itself, from closed lists the client mirrors."""
 
-# Kept in step with PAYMENT_OPTIONS (client/src/pages/admin/settings/settings-shared.ts).
+# Kept in step with PAYMENT_OPTIONS (client/src/lib/site-profile.ts).
 PAYMENT_METHODS = ('izly', 'cb', 'cash', 'ticket_restaurant')
 
 FORMULAS = ('restaurant', 'cafeteria', 'brasserie', 'quick_service', 'grocery', 'food_truck')

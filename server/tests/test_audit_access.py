@@ -57,8 +57,6 @@ class TestSecondFactorGate:
 
     def test_a_secret_awaiting_confirmation_does_not_count(self, app, client):
         user, path = _reader(app, 'halfway@mariam.app')
-        # The setup route stores the secret before the code is verified; the
-        # account is not protected until that confirmation lands.
         user.mfa_secret = 'JBSWY3DPEHPK3PXP'
         db.session.commit()
 
@@ -205,3 +203,10 @@ class TestExport:
 
         rows = list(csv.reader(io.StringIO(res.get_data(as_text=True))))
         assert [row[2] for row in rows[1:]] == ["'=1+1@mariam.app"]
+
+    def test_a_browser_with_an_endless_name_is_recorded(self, app, client):
+        user, path = _reader(app, 'long@mariam.app')
+        _with_passkey(user.id, b'long-cred')
+        headers = {**auth_headers(_token(app, user.id)), 'User-Agent': 'x' * 600}
+
+        assert client.get(path, headers=headers).status_code == 200

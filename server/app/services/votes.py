@@ -11,7 +11,7 @@ import hmac
 import logging
 import os
 import secrets
-from datetime import date, timedelta
+from datetime import date
 
 from sqlalchemy.exc import IntegrityError
 
@@ -29,6 +29,7 @@ from ..models import (
 from ..utils.time import paris_now, paris_today
 from .anti_abuse import claim_budget, daily_salt, digest, env_cap
 from .redis_client import get_redis
+from .service_calendar import served_menus
 
 logger = logging.getLogger(__name__)
 
@@ -106,8 +107,8 @@ def recent_service_days(restaurant_id: int) -> list[date]:
         db.session.query(Menu.date)
         .filter(
             Menu.restaurant_id == restaurant_id,
-            Menu.status == 'published',
             Menu.date <= paris_today(),
+            served_menus(),
         )
         .order_by(Menu.date.desc())
         .limit(SERVICE_DAYS_SHOWN)
@@ -116,9 +117,9 @@ def recent_service_days(restaurant_id: int) -> list[date]:
     return [day for (day,) in rows]
 
 
-def published_menu_today(restaurant_id: int) -> Menu | None:
-    return Menu.query.filter_by(
-        restaurant_id=restaurant_id, date=paris_today(), status='published'
+def served_menu_today(restaurant_id: int) -> Menu | None:
+    return Menu.query.filter(
+        Menu.restaurant_id == restaurant_id, Menu.date == paris_today(), served_menus()
     ).first()
 
 
@@ -256,7 +257,6 @@ def _store(restaurant, menu: Menu, day: date, device: str, rating: int,
             device_id=device,
             rating=rating,
             dishes=dishes,
-            icon_preset=restaurant.vote_icon_preset,
         ))
         try:
             db.session.commit()
@@ -274,7 +274,6 @@ def _store(restaurant, menu: Menu, day: date, device: str, rating: int,
     existing.rating = rating
     # The 1.x-style relationship carries no element type for mypy.
     existing.dishes = dishes  # type: ignore[assignment]
-    existing.icon_preset = restaurant.vote_icon_preset
     db.session.commit()
     return 'updated'
 
@@ -310,7 +309,7 @@ def validate_and_record_vote(restaurant, token: str | None, rating: int,
     if not restaurant.vote_enabled:
         raise VoteError(409, 'voting_disabled', "Le vote n'est pas proposé sur ce site.")
 
-    menu = published_menu_today(restaurant.id)
+    menu = served_menu_today(restaurant.id)
     if menu is None or not voting_open(restaurant):
         raise VoteError(409, 'voting_not_open', "Le vote n'est pas encore ouvert pour aujourd'hui.")
 
@@ -333,17 +332,18 @@ def validate_and_record_vote(restaurant, token: str | None, rating: int,
     return _store(restaurant, menu, day, device, rating, dishes, existing)
 
 
-def forget_device_ids(app, before: date | None = None) -> int:
+def forget_device_ids(app) -> int:
     """Strip the device token from votes that can no longer be edited.
 
     Uniqueness only has to hold within a day, and NULLs never collide, so the
     constraint keeps working on the rows that still matter.
     """
     with app.app_context():
-        cutoff = before or (paris_today() - timedelta(days=1))
         try:
             cleared = (
-                MenuVote.query.filter(MenuVote.date < cutoff, MenuVote.device_id.isnot(None))
+                MenuVote.query.filter(
+                    MenuVote.date < paris_today(), MenuVote.device_id.isnot(None)
+                )
                 .update({'device_id': None}, synchronize_session=False)
             )
             db.session.commit()

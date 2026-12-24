@@ -2,6 +2,7 @@ import datetime
 from datetime import UTC
 
 from flask_smorest import Blueprint
+from sqlalchemy.orm import selectinload
 
 from ..extensions import db
 from ..models import AuditLog, DishCatalog, Menu, MenuItem, Restaurant
@@ -31,13 +32,14 @@ from ..services.ratings import crowd_favourites
 from ..services.votes import (
     VoteError,
     get_own_vote,
-    published_menu_today,
     recent_service_days,
+    served_menu_today,
     validate_and_record_vote,
     vote_dish_groups,
     voting_open,
 )
 from ..utils.time import as_utc, paris_today
+from .categories import leaf_ids
 from .helpers import audit, editor_required, get_current_user, get_or_create_dish
 from .scope import SESSION_OPTIONAL, finish_public_read, member_site, public_site, readable_site
 
@@ -52,8 +54,14 @@ def _menu_not_found() -> Problem:
     return Problem(404, 'menu_not_found', 'Menu introuvable.')
 
 
+def _top_categories(restaurant: Restaurant) -> list[MenuCategory]:
+    return MenuCategory.query.options(
+        selectinload(MenuCategory.subcategories)  # type: ignore[arg-type]
+    ).filter_by(restaurant_id=restaurant.id, parent_id=None).order_by(MenuCategory.order).all()
+
+
 def _category_tree(
-    restaurant: Restaurant, items: list[MenuItem], favourites: dict[int, dict]
+    categories: list[MenuCategory], items: list[MenuItem], favourites: dict[int, dict]
 ) -> list[dict]:
     by_category: dict[int, list[dict]] = {}
     for item in items:
@@ -72,9 +80,7 @@ def _category_tree(
         }
 
     tree = []
-    for category in MenuCategory.query.filter_by(
-        restaurant_id=restaurant.id, parent_id=None
-    ).order_by(MenuCategory.order):
+    for category in categories:
         entry = node(category)
         if category.subcategories:
             entry['subcategories'] = [
@@ -87,8 +93,13 @@ def _category_tree(
     return tree
 
 
-def menu_view(menu, member: bool, favourites: dict[int, dict] | None = None) -> dict:
+def menu_view(
+    menu, member: bool, favourites: dict[int, dict] | None = None,
+    categories: list[MenuCategory] | None = None,
+) -> dict:
     """The one representation of a menu, with the editors' fields when `member`."""
+    if categories is None:
+        categories = _top_categories(menu.restaurant)
     favourites = favourites or {}
     items = list(menu.items)
     served = {item.category_id for item in items}
@@ -108,7 +119,7 @@ def menu_view(menu, member: bool, favourites: dict[int, dict] | None = None) -> 
     view = {
         'date': menu.date,
         'chef_note': menu.chef_note,
-        'by_category': _category_tree(menu.restaurant, items, favourites),
+        'by_category': _category_tree(categories, items, favourites),
         'substitutions': substitutes,
     }
     if member:
@@ -128,11 +139,7 @@ def _site_menu(restaurant: Restaurant, date: datetime.date):
 
 
 def _check_categories(restaurant: Restaurant, items: list[dict]) -> None:
-    leaves = {
-        category.id
-        for category in MenuCategory.query.filter_by(restaurant_id=restaurant.id)
-        if category.is_leaf
-    }
+    leaves = leaf_ids(restaurant)
     wrong = [index for index, item in enumerate(items) if item['category_id'] not in leaves]
     if wrong:
         raise Problem(
@@ -192,6 +199,15 @@ def mark_published(menu) -> None:
     menu.published_by_id = get_current_user().id
 
 
+def _audit_published(menu, restaurant: Restaurant, action: str) -> None:
+    """A draft changes unrecorded; a change to a published menu reaches the public."""
+    if menu.status == 'published':
+        audit(
+            AuditLog.ACTION_MENU_UPDATE, restaurant, target_type='menu', target_id=menu.id,
+            details={'action': action, 'date': menu.date.isoformat()},
+        )
+
+
 @menus_bp.route('', methods=['GET'])
 @menus_bp.doc(security=SESSION_OPTIONAL)
 @limiter.limit(public_limit)
@@ -216,8 +232,8 @@ def list_menus(query, org: str, site: str):
         start, end = max(start, window_start), min(end, window_end)
         menus = menus.filter(Menu.status == 'published')
     menus = menus.filter(Menu.date >= start, Menu.date <= end).order_by(Menu.date)
-    favourites = crowd_favourites([restaurant])
-    return {'items': [menu_view(menu, member, favourites) for menu in menus]}
+    favourites, categories = crowd_favourites([restaurant]), _top_categories(restaurant)
+    return {'items': [menu_view(menu, member, favourites, categories) for menu in menus]}
 
 
 @menus_bp.route('/<date:date>', methods=['GET'])
@@ -284,8 +300,10 @@ def put_menu(body, org: str, site: str, date: datetime.date):
 @menus_bp.response(200, MenuSchema)
 def patch_menu(body, org: str, site: str, date: datetime.date):
     """Change the chef's note of a menu."""
-    menu = _site_menu(member_site(org, site), date)
+    restaurant = member_site(org, site)
+    menu = _site_menu(restaurant, date)
     menu.chef_note = body['chef_note'] or None
+    _audit_published(menu, restaurant, 'chef_note')
     db.session.commit()
     return menu_view(menu, True)
 
@@ -393,6 +411,7 @@ def put_substitutes(body, org: str, site: str, date: datetime.date, category_id:
         for order, dish_id in enumerate(wanted)
     ]
     db.session.add_all(substitutes)
+    _audit_published(menu, restaurant, 'substitutes')
     db.session.commit()
     return {'items': [{'dish': owned[sub.dish_id].to_dict(), 'order': sub.order} for sub in substitutes]}
 
@@ -414,7 +433,7 @@ def get_vote(headers, org: str, site: str, date: datetime.date):
     """
     restaurant = public_site(org, site)
     _only_today(date)
-    menu = published_menu_today(restaurant.id) if restaurant.vote_enabled else None
+    menu = served_menu_today(restaurant.id) if restaurant.vote_enabled else None
     vote = get_own_vote(restaurant.organization_id, headers.get('device_id'))
     is_open = menu is not None and voting_open(restaurant)
     return {

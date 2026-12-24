@@ -7,7 +7,7 @@ import zipfile
 import pytest
 
 from app.extensions import db
-from app.models import DishCatalog, Restaurant, RestaurantPhoto
+from app.models import CategorySubstitution, DishCatalog, Menu, Restaurant, RestaurantPhoto
 from app.models.menu_vote import MenuVote
 from app.services import catalog_csv
 
@@ -29,6 +29,13 @@ def archive(app, bucket, tmp_path):
         RestaurantPhoto(restaurant_id=site.id, storage_key='photos/gone.jpg',
                         url='https://i/gone.jpg', alt='Cour', order=1),
     ])
+    db.session.commit()
+    menu = Menu.query.filter_by(restaurant_id=site.id).order_by(Menu.date).first()
+    served = menu.items.first()
+    menu.chef_note = 'Pain fait maison'
+    menu.substitutions = [
+        CategorySubstitution(category_id=served.category_id, dish_id=served.dish_id, order=0)
+    ]
     db.session.commit()
     bucket.objects['photos/here.jpg'] = b'jpeg bytes'
     out = tmp_path / 'demo.zip'
@@ -52,6 +59,16 @@ class TestTheArchive:
         } <= set(opened.namelist())
         assert json.loads(opened.read('site.json'))['slug'] == 'demo'
         assert len(_read_csv(opened, 'menus.csv')) > 1
+
+    def test_it_holds_what_the_team_wrote_beside_the_dishes(self, archive):
+        opened, _ = archive
+        first = Menu.query.order_by(Menu.date).first()
+
+        assert [first.date.isoformat(), 'Pain fait maison'] in _read_csv(opened, 'notes_du_chef.csv')
+        (_, replacement) = _read_csv(opened, 'plats_de_remplacement.csv')
+        assert (replacement[0], replacement[-1]) == (
+            first.date.isoformat(), first.substitutions[0].dish.name
+        )
 
     def test_its_catalogue_reads_back_into_the_import(self, archive):
         opened, _ = archive

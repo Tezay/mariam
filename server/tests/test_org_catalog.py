@@ -122,6 +122,7 @@ class TestUsage:
         dish = _dish(rid, 'Gratin')
         _serve(rid, category, dish, paris_today() - datetime.timedelta(days=5))
         _serve(rid, category, dish, paris_today() - datetime.timedelta(days=200))
+        _serve(rid, category, dish, paris_today() + datetime.timedelta(days=2))
         _director(rid, org)
         token = get_token(client, email='dir@mariam.app')
 

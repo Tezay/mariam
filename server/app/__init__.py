@@ -7,21 +7,7 @@ from flask_cors import CORS
 from .converters import IsoDateConverter
 from .error_reporting import init_error_reporting
 from .extensions import db, migrate
-from .models import (
-    AuditLog,
-    CategorySubstitution,
-    DishCatalog,
-    Event,
-    EventImage,
-    ImportSession,
-    Menu,
-    MenuCategory,
-    MenuItem,
-    Organization,
-    PushSubscription,
-    Restaurant,
-    User,
-)
+from .models import User
 from .problems import Api, Problem, answer_problem
 from .security import SESSION_COOKIE, limiter, public_limit
 from .services.ratings import read_thresholds
@@ -232,7 +218,7 @@ def create_app(config_class=None):
         # pull a working backend out of rotation whenever the scheduler stops.
         from sqlalchemy import text
 
-        from .security import _get_redis
+        from .services.redis_client import get_redis
         from .services.telemetry import flush_is_recent
         checks = {'db': False, 'redis': None, 'scheduler': None}
         healthy = True
@@ -243,7 +229,7 @@ def create_app(config_class=None):
         except Exception:
             healthy = False
 
-        redis_client = _get_redis()
+        redis_client = get_redis()
         if redis_client is not None:  # None in dev (no REDIS_URL) — not required
             try:
                 redis_client.ping()
@@ -262,21 +248,6 @@ def create_app(config_class=None):
         )
 
     import click
-
-    @app.cli.command('seed-categories')
-    def seed_categories_cmd():
-        """Create the default categories of the active restaurant, if it has none."""
-
-        restaurant = Restaurant.query.filter_by(is_active=True).first()
-        if not restaurant:
-            click.echo("No active restaurant found.")
-            return
-        if MenuCategory.query.filter_by(restaurant_id=restaurant.id).count() > 0:
-            click.echo(f"{restaurant.name} already has categories, nothing to do.")
-            return
-        MenuCategory.create_defaults(restaurant.id)
-        db.session.commit()
-        click.echo(f"Default categories created for {restaurant.name}")
 
     @app.cli.command('send-digest')
     @click.option('--to', required=True, help="The recipient's address, which must have an account")

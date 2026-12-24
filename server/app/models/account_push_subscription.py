@@ -20,7 +20,6 @@ class AccountPushSubscription(db.Model):
     created_at = db.Column(
         db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
-    last_notified_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     user = db.relationship(
         'User', backref=db.backref('push_devices', lazy='select', cascade='all, delete-orphan',

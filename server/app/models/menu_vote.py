@@ -46,9 +46,6 @@ class MenuVote(db.Model):
     rating = db.Column(db.SmallInteger, nullable=False)
     # Single-valued today; the column keeps a non-web source separable.
     source = db.Column(db.String(20), nullable=False, default='web')
-    # Recorded per vote: reading the site's current setting would misattribute
-    # every vote cast under a previous one.
-    icon_preset = db.Column(db.String(20), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(UTC))
     updated_at = db.Column(
         db.DateTime(timezone=True),
@@ -62,8 +59,8 @@ class MenuVote(db.Model):
         db.UniqueConstraint(
             'organization_id', 'date', 'device_id', name='uq_vote_org_date_device'
         ),
-        # The unique constraint no longer leads with the site, which the per-site
-        # aggregates filter on.
+        # The unique constraint leads with the organization; the per-site
+        # aggregates filter on the site.
         db.Index('ix_menu_votes_site_date', 'restaurant_id', 'date'),
         db.CheckConstraint(
             f'rating >= {RATING_MIN} AND rating <= {RATING_MAX}', name='ck_menu_vote_rating'

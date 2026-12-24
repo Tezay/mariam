@@ -181,11 +181,7 @@ export function Activate() {
         <div className="flex flex-col items-center text-center">
           <Logo className="h-20 w-auto" />
           <p className="mt-4 text-muted-foreground">
-            {user
-              ? 'Invitation'
-              : linkInfo?.link_type === 'first_admin'
-                ? 'Configuration du premier administrateur'
-                : 'Création de votre compte'}
+            {user ? 'Invitation' : 'Création de votre compte'}
           </p>
         </div>
 

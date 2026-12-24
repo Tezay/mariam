@@ -130,9 +130,6 @@ class Restaurant(db.Model):
     def get_service_days(self):
         return self.service_days if self.service_days is not None else DEFAULT_SERVICE_DAYS
     
-    def get_menu_categories_list(self):
-        return self.menu_categories.filter_by(parent_id=None).order_by('order').all()
-
     def get_config(self):
         """Until the site customises them, its tags and certifications are the defaults of
         data/taxonomy.py.
@@ -148,13 +145,10 @@ class Restaurant(db.Model):
                 Certification.id.in_(DEFAULT_ENABLED_CERT_IDS)
             ).order_by(Certification.sort_order).all()
 
-        categories = self.get_menu_categories_list()
         return {
             'service_days': self.get_service_days(),
-            'service_hours': self.get_service_hours_dict(),
             'vote_enabled': self.vote_enabled,
             'vote_icon_preset': self.vote_icon_preset,
-            'menu_categories': [c.to_dict() for c in categories],
             'dietary_tags': [t.to_dict() for t in tags],
             'certifications': [c.to_dict() for c in certs],
         }
@@ -174,8 +168,8 @@ class Restaurant(db.Model):
             for h in self.service_hours
         }
 
-    def to_dict(self, include_config=False):
-        data = {
+    def to_dict(self):
+        return {
             'id': self.id,
             'name': self.name,
             'code': self.code,
@@ -190,9 +184,6 @@ class Restaurant(db.Model):
             'wheelchair_access': self.wheelchair_access,
             'service_hours': self.get_service_hours_dict(),
         }
-        if include_config:
-            data['config'] = self.get_config()
-        return data
     
     def __repr__(self):
         return f'<Restaurant {self.code}: {self.name}>'

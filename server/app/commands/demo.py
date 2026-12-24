@@ -1,13 +1,5 @@
-"""
-flask seed-demo — Create a complete demo dataset for client presentations.
-
-Creates (or reuses) a demo restaurant, an admin account without MFA,
-and a full published week of realistic CROUS-style menus.
-Idempotent: re-running wipes and regenerates this week's menus and the demo
-site's own analytics history, leaving every other site untouched.
-
-Usage:
-    docker compose exec backend flask seed-demo
+"""`flask seed-demo`: a demo organization, its sites, accounts, menus and analytics.
+Running it again regenerates them and leaves every other site untouched.
 """
 import json
 import random
