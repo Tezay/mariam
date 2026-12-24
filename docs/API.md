@@ -42,10 +42,10 @@ session sees more (a site's drafts); Swagger UI counts its anonymous option as a
 - **JSON.** snake_case; an empty field is `null`, never left out. A field reserved to a
   site's editors is left out for anyone else, and the specification says so.
 - **Versions.** The public reads, the `GET` routes under Organizations and sites, change only in
-  compatible ways: a new field, parameter or value may appear, and what one of them retires
-  answers `Deprecation` and `Sunset` (RFC 9745, RFC 8594) for a release first. Every other route
-  serves the dashboard and Mariam's own pages, and may change with any release: the
-  [changelog](../CHANGELOG.md) says so.
+  compatible ways: a new field, parameter or value may appear, and none is renamed or removed
+  before the next major version of Mariam. One due to go answers `Deprecation` and `Sunset`
+  (RFC 9745, RFC 8594) until then. Every other route serves the dashboard and Mariam's own pages,
+  and may change with any release: the [changelog](../CHANGELOG.md) says so.
 - **Rate limits.** A limited route answers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and
   `X-RateLimit-Reset`; a `429` adds `Retry-After`.
 

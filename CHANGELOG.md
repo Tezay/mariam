@@ -5,68 +5,61 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-24
+
+First stable release, after ten months of production use in a university restaurant.
+
+The public API, the documented reads that need no account, is now stable: it changes only in compatible ways until 2.0. The routes behind the dashboard stay internal and may change with any release. See [Integrating Mariam](https://github.com/Tezay/mariam/blob/v1.0.0/docs/INTEGRATING.md).
+
+**Upgrading from 0.24.0:** back up the database first, this release migrates it. Integrators rename the fields listed under Changed.
 
 ### Security
 
+- **Invitation, password-reset and QR code links stay out of the server logs**, and the database keeps only a hash of the first two; the links already sent keep working.
 - **Redis refuses writes when full instead of evicting keys**, so a spent single-use code can never serve again.
-- **Invitation and password-reset links stay out of the database and the access logs**: only a hash is stored, and the token follows a `#` in the address. The links already sent keep working.
 - **Error reports leave out what a visitor typed**, email addresses and the tokens of emailed links.
-- **The QR code that opens a session on a phone** carries its token after a `#`, out of the server logs, and signing in clears what the previous account had read.
 
 ### Added
 
-- **Browser errors in Sentry point at the original source line and name the release**; where it is on, the privacy pages say what a report holds.
+- **« Nouveau lien » on a pending invitation** replaces its link, which is now shown at creation only.
 - **« Accessibilité » in the footer of the public pages** links the operator's statement, from `ACCESSIBILITY_URL`.
 - **`/.well-known/security.txt`** tells where to report a vulnerability, from `SUPPORT_EMAIL`.
-- **« Nouveau lien » on a pending invitation** replaces its link, which is now shown at creation only.
+- **Browser errors in Sentry point at the original source line and name the release**; where it is on, the privacy pages say what a report holds.
 
 ### Changed
 
-- **Dependencies updated**: React 19, React Router 8, marshmallow 4, gunicorn 27, SQLAlchemy 2.0.59, pyotp 2.12, qrcode 8, TipTap 3.35, Radix UI, SimpleWebAuthn 14, Lucide 1, Framer Motion 15 and the Sentry SDKs.
-- **The public API names its fields for good**: `pmr_access`, `?pmr=` and `pmr_count` become `wheelchair_access`, `?wheelchair_access=` and `wheelchair_access_count`, `logo_filename` becomes the full `logo_url`, and `vote_disabled` becomes `voting_disabled`.
-- **The compatibility promise covers the public reads**; the other routes serve the dashboard and may change with any release.
-- **The dashboard is larger on phones**, and « Petite » joins the text sizes there, public pages included. Signing in keeps the smallest one, to fit the screen.
-- **On phones**, dish photos sit inside their coloured box, and a dish name takes two lines before it is cut.
-- **Statistics compare whole weeks**, a Monday with Mondays: today is left out of the change, and a week with a closure shows none for its visits.
+- **Public API fields renamed**: `pmr_access`, `?pmr=` and `pmr_count` become `wheelchair_access`, `?wheelchair_access=` and `wheelchair_access_count`, `logo_filename` becomes the full `logo_url`, and `vote_disabled` becomes `voting_disabled`.
+- **The dashboard is larger on phones**, where « Petite » joins the text sizes, public pages included.
+- **On phones, a dish name takes two lines before it is cut**, and dish photos sit inside their coloured box.
+- **Statistics compare whole weeks**, a Monday with Mondays, leaving out today and the weeks with a closure.
 - **News and closure reminders leave from 8 a.m.**, no longer at midnight.
-- **The dish search shows each site's menus as far ahead as its own page does**, no longer thirty days everywhere.
-- **The activity log records the chef's note and replacement dishes** of a published menu, and a site's export holds them.
-- **A release rolled back starts on the newer database**, whose schema it can read, instead of refusing to start.
-- **The deployment example leaves its secrets empty**, so a forgotten one stops the start, and the database pool follows `GUNICORN_THREADS`.
+- **The dish search looks as far ahead as each site's page does**, no longer thirty days everywhere.
+- **The activity log names every action**, and records the chef's note and replacement dishes of a published menu.
+- **A release rolled back starts on the newer database** instead of refusing to start.
+- **The deployment example leaves its secrets empty**, so a forgotten one stops the start.
+- **Dependencies updated**, among them React 19, React Router 8, marshmallow 4, gunicorn 27 and the Sentry SDKs.
 
 ### Removed
 
-- **Menu import options the dashboard never offered**, `.xls` files, which never opened, and the `flask seed-categories` command.
 - **`MARIAM_DB_RESET`, `MARIAM_MIGRATION_AUTOSTAMP` and `RESET_PASSWORD_EMAIL`**: no setting can wipe the database any more, and `flask user reset-password` gives the link.
+- **Menu import options the dashboard never offered**, `.xls` files, which never opened, and the `flask seed-categories` command.
 
 ### Fixed
 
-- **A closed day serves nothing**: its menu, if one was published, is no longer announced, rated, found by the search or counted, and a closed site no longer raises an attendance alert.
-- **An import no longer guesses a label from part of a word**: "cabillaud" is not organic, nor "spaghetti" pork-free.
-- **A damaged or uneven file, a category that groups others or a name too long** gives a clear message instead of failing an import.
-- **Moving dishes to another category takes their menus along**, and the category they left can be deleted.
+- **A closed day serves nothing**: its menu, if one was published, is no longer shown, announced, rated, found by the search or counted.
+- **The calendar and the catalogue lose nothing typed**, during a save or a photo change, and leaving with unsaved changes asks first.
+- **An import no longer guesses a label from part of a word**: "cabillaud" is not organic, nor "spaghetti" pork-free; a damaged file gives a clear message.
+- **The settings save only what changed**, and their address search works again in production.
 - **The low-rating alert reads the average rating**, and a failed reminder is not sent again to everyone.
-- **School holidays end the day before classes resume.**
-- **A vote forgets its device the next day**, as the privacy page says, no longer two days later.
-- **An account that imported a file can be deleted.**
-- **iPhones no longer zoom into a field** when it is touched.
+- **The public page and the TV screen move to the new day at midnight**, and the page stays up when its news cannot be read.
 - **« Autour de moi » finds the visitor**: a security header kept the position from our own pages.
-- **The dashboard no longer shows the sign-in page when the server fails to answer**: it says so and offers to try again.
-- **Changing page in the dashboard during an update** no longer ends on an error screen.
-- **The calendar loses no dish**: one added while a menu is being saved stays, and a week read again keeps the changes not saved yet.
-- **Leaving with unsaved changes asks first**, by a link, the menu or the browser's back button, in the calendar, the news and the settings.
-- **The settings save only what changed**, give a day just added its hours, and say so when they cannot be read.
-- **The address search of the settings works again** in production, and its failure no longer blocks saving.
-- **The global search opens the right day**, no longer the one before, and understands « août ».
-- **Holidays turned into closures** cover the school year chosen, and a creation cut short can resume without doubles.
-- **The activity log names every action**, and its search finds them by that name.
-- **The dashboard works with a keyboard**: table rows, file drops and address suggestions, and a closed dialog gives the focus back.
-- **The public page and the TV screen move to the new day at midnight**, show no menu on a closed day, and no longer say closed on a day opened exceptionally.
-- **« Votre avis sur ce menu » leaves the screen** once the visitor has scrolled past the rating card.
-- **A public page stays up when its news or suggestions cannot be read**, and a failed search says so.
-- **`robots.txt` no longer hides an organization whose address starts with "org".**
-- **A dish being edited keeps its unsaved fields** when its photo changes.
+- **An outage or an update no longer breaks the dashboard**: it offers to try again instead of showing the sign-in page or an error screen.
+- **Moved dishes take their menus along**, and the category they left can be deleted, as can an account that imported a file.
+- **School holidays end the day before classes resume**, and the closures made from them have no doubles.
+- **The global search opens the right day**, no longer the one before.
+- **The dashboard works with a keyboard**: table rows, file drops and address suggestions.
+- **iPhones no longer zoom into a field** when it is touched.
+- **A vote forgets its device the next day**, as the privacy page says, no longer two days later.
 
 ## [0.24.0] - 2026-12-21
 
