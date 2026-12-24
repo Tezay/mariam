@@ -1,4 +1,4 @@
-import { api, sitePath, type SiteRef } from './client';
+import { api, fileForm, sitePath, UPLOAD, type SiteRef } from './client';
 import type { components } from './schema.gen';
 
 type Schemas = components['schemas'];
@@ -83,16 +83,8 @@ export const dishesApi = {
     await api.delete(`${dishesPath(ref)}/${dishId}`);
   },
 
-  uploadImage: async (ref: SiteRef, dishId: number, file: File): Promise<Dish> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return (
-      await api.put(`${dishesPath(ref)}/${dishId}/image`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 30000,
-      })
-    ).data;
-  },
+  uploadImage: async (ref: SiteRef, dishId: number, file: File): Promise<Dish> =>
+    (await api.put(`${dishesPath(ref)}/${dishId}/image`, fileForm(file), UPLOAD)).data,
 
   removeImage: async (ref: SiteRef, dishId: number): Promise<void> => {
     await api.delete(`${dishesPath(ref)}/${dishId}/image`);

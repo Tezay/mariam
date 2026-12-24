@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { useEditor, useEditorState, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -29,6 +30,7 @@ import {
   Palette,
   Image as ImageIcon,
 } from 'lucide-react';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { isRichTextHtml } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
@@ -172,15 +174,7 @@ export function NewsEditPage() {
   const [deletedImageIds, setDeletedImageIds] = useState<number[]>([]);
   const [imagesReordered, setImagesReordered] = useState(false);
 
-  useEffect(() => {
-    if (!isDirty) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [isDirty]);
+  const { dialog: unsavedDialog } = useUnsavedGuard(isDirty);
 
   const editor = useEditor({
     extensions: [
@@ -308,7 +302,8 @@ export function NewsEditPage() {
           setStatus(savedEvent.status ?? status);
         }
 
-        setIsDirty(false);
+        // Rendered now: the guard would otherwise hold back the navigation below.
+        flushSync(() => setIsDirty(false));
         notify.success(
           isCreating ? 'Actualité créée' : 'Modifications enregistrées',
           publish ? 'Publiée sur votre page' : undefined
@@ -517,6 +512,8 @@ export function NewsEditPage() {
                 checked={dated}
                 onCheckedChange={(checked) => {
                   setDated(checked);
+                  // The TV shows dated items only.
+                  if (!checked && visibility === 'tv') setVisibility('all');
                   setIsDirty(true);
                 }}
               />
@@ -564,12 +561,14 @@ export function NewsEditPage() {
                 <button
                   key={v}
                   type="button"
+                  aria-pressed={visibility === v}
+                  disabled={v === 'tv' && !dated}
                   onClick={() => {
                     setVisibility(v);
                     setIsDirty(true);
                   }}
                   className={cn(
-                    'w-full rounded-xl px-3 py-2 text-left text-sm transition-colors',
+                    'w-full rounded-xl px-3 py-2 text-left text-sm transition-colors disabled:opacity-50',
                     visibility === v
                       ? 'bg-primary font-medium text-primary-foreground'
                       : 'bg-muted text-muted-foreground hover:bg-muted/80'
@@ -579,21 +578,28 @@ export function NewsEditPage() {
                 </button>
               ))}
             </div>
+            {!dated && (
+              <p className="text-xs text-muted-foreground">
+                L'écran TV ne montre que les actualités datées.
+              </p>
+            )}
           </div>
           <div className="hidden flex-col gap-2 lg:flex">
-            <Button
-              variant="outline"
-              onClick={() => handleSave(false)}
-              disabled={isSaving}
-              className="w-full gap-2"
-            >
-              {isSaving && !status ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              {isUploading ? 'Upload…' : 'Enregistrer le brouillon'}
-            </Button>
+            {status !== 'published' && (
+              <Button
+                variant="outline"
+                onClick={() => handleSave(false)}
+                disabled={isSaving}
+                className="w-full gap-2"
+              >
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                {isUploading ? 'Envoi…' : 'Enregistrer le brouillon'}
+              </Button>
+            )}
             <Button onClick={() => handleSave(true)} disabled={isSaving} className="w-full gap-2">
               {isSaving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -611,20 +617,22 @@ export function NewsEditPage() {
             <span className="shrink-0 text-xs font-medium text-amber-600">Non enregistré</span>
           )}
           <div className="flex-1" />
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleSave(false)}
-            disabled={isSaving}
-            className="gap-1.5"
-          >
-            {isSaving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )}
-            {isUploading ? 'Upload…' : 'Brouillon'}
-          </Button>
+          {status !== 'published' && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleSave(false)}
+              disabled={isSaving}
+              className="gap-1.5"
+            >
+              {isSaving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              {isUploading ? 'Envoi…' : 'Brouillon'}
+            </Button>
+          )}
           <Button
             size="sm"
             onClick={() => handleSave(true)}
@@ -636,6 +644,7 @@ export function NewsEditPage() {
           </Button>
         </div>
       </ActionBar>
+      {unsavedDialog}
     </Page>
   );
 }

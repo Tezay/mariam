@@ -14,10 +14,11 @@ import { getApiErrorMessage } from '@/lib/api/errors';
 import { userApi, type PushDevice } from '@/lib/api/user';
 import { installPath } from '@/lib/dashboard-routes';
 import { isPushSupported } from '@/lib/push';
+import { formatParisDate } from '@/lib/date-utils';
 import { notify } from '@/lib/toast';
 
 function since(value: string): string {
-  return new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return formatParisDate(value, { day: 'numeric', month: 'short' });
 }
 
 type Blocker = 'unsupported' | 'ios_not_installed' | 'denied' | null;
@@ -28,7 +29,7 @@ function blocker(): Blocker {
   return Notification.permission === 'denied' ? 'denied' : null;
 }
 
-export function DevicePush({ onDevicesChange }: { onDevicesChange?: (count: number) => void }) {
+export function DevicePush({ onDevicesChange }: { onDevicesChange: (count: number) => void }) {
   const { user } = useAuth();
   const [devices, setDevices] = useState<PushDevice[] | null>(null);
   const [thisId, setThisId] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function DevicePush({ onDevicesChange }: { onDevicesChange?: (count: numb
   const [blocked, setBlocked] = useState<Blocker>(null);
 
   useEffect(() => {
-    if (devices) onDevicesChange?.(devices.length);
+    if (devices) onDevicesChange(devices.length);
   }, [devices, onDevicesChange]);
 
   useEffect(() => {

@@ -52,7 +52,7 @@ export function MenuOnboardingWizard({
   const state = useOnboardingState({
     date,
     categories,
-    onExit: () => onDone(),
+    onExit: onDone,
   });
   const { editor, step } = state;
 

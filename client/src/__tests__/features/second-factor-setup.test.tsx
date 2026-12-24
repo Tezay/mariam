@@ -64,4 +64,29 @@ describe('second-factor enrolment', () => {
 
     await waitFor(() => expect(enrolment.confirmTotp).toHaveBeenCalledWith('123456'));
   });
+
+  it('shows the QR code that arrives after a step back', async () => {
+    let answer = (_enrolment: { qrCode: string; secret: string }) => {};
+    enrolment.beginTotp.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(<SecondFactorSetup enrolment={enrolment} />);
+
+    await userEvent.click(screen.getByText("Application d'authentification"));
+    await userEvent.click(screen.getByText(/Choisir une autre méthode/));
+    answer({ qrCode: 'data:image/png;base64,zzz', secret: 'ABCD1234' });
+    await userEvent.click(screen.getByText("Application d'authentification"));
+
+    expect(await screen.findByText('ABCD1234')).toBeTruthy();
+  });
+
+  it('asks again after a failure', async () => {
+    enrolment.beginTotp.mockRejectedValueOnce(new Error('offline'));
+    render(<SecondFactorSetup enrolment={enrolment} />);
+
+    await userEvent.click(screen.getByText("Application d'authentification"));
+    await screen.findByText('Impossible de générer le QR code.');
+    await userEvent.click(screen.getByText(/Choisir une autre méthode/));
+    await userEvent.click(screen.getByText("Application d'authentification"));
+
+    expect(await screen.findByText('ABCD1234')).toBeTruthy();
+  });
 });

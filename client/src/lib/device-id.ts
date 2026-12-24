@@ -1,10 +1,7 @@
 /**
- * The anonymous token identifying a device for the menu vote.
- *
- * Deliberate exception to "no localStorage on the public pages": this is a
- * security token, not business cache. It is replicated across three stores
- * because clearing one of them is the cheapest way to vote twice; any surviving
- * copy restores the others.
+ * The anonymous token identifying a device for the menu vote. Kept in three
+ * stores: clearing one is the cheapest way to vote twice, and any surviving copy
+ * restores the others.
  */
 import { devicesApi } from './api/devices';
 

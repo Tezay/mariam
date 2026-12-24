@@ -19,9 +19,21 @@ import type { MenuCategoryPatch } from '@/lib/api/categories';
 export type CategoryPatch = MenuCategoryPatch;
 type ColorKey = NonNullable<MenuCategoryPatch['color_key']>;
 
+const COLOR_NAMES: Record<string, string> = {
+  indigo: 'Indigo',
+  sky: 'Bleu ciel',
+  mint: 'Menthe',
+  saffron: 'Safran',
+  clay: 'Terre cuite',
+  lilac: 'Lilas',
+};
+
+/** Answers whether the change was saved. */
+type UpdateCategory = (id: number, data: CategoryPatch) => Promise<boolean>;
+
 interface CategoryRowProps {
   category: MenuCategory;
-  onUpdate: (id: number, data: CategoryPatch) => void;
+  onUpdate: UpdateCategory;
   onDelete: (id: number) => void;
   indent?: boolean;
 }
@@ -34,10 +46,10 @@ export function CategoryRow({ category, onUpdate, onDelete, indent = false }: Ca
     id: category.id,
   });
 
-  const handleLabelBlur = () => {
-    if (label.trim() && label !== category.label) {
-      onUpdate(category.id, { label: label.trim() });
-    }
+  const handleLabelBlur = async () => {
+    const name = label.trim();
+    if (name === category.label) return;
+    if (!name || !(await onUpdate(category.id, { label: name }))) setLabel(category.label);
   };
 
   useEffect(() => {
@@ -61,7 +73,7 @@ export function CategoryRow({ category, onUpdate, onDelete, indent = false }: Ca
           {...listeners}
           {...attributes}
           className="shrink-0 cursor-grab touch-none text-muted-foreground/40 transition-colors hover:text-muted-foreground active:cursor-grabbing"
-          aria-label="Réordonner"
+          aria-label={`Réordonner « ${category.label} »`}
         >
           <GripVertical className="h-4 w-4" />
         </div>
@@ -72,6 +84,7 @@ export function CategoryRow({ category, onUpdate, onDelete, indent = false }: Ca
           onBlur={handleLabelBlur}
           className="min-w-0 flex-1 rounded-xl text-sm"
           placeholder="Nom de la catégorie"
+          aria-label={`Nom de la catégorie « ${category.label} »`}
         />
 
         <div className="hidden shrink-0 items-center gap-1 sm:flex">
@@ -99,7 +112,7 @@ export function CategoryRow({ category, onUpdate, onDelete, indent = false }: Ca
 interface ActionButtonsProps {
   category: MenuCategory;
   hasSubcategories: boolean;
-  onUpdate: (id: number, data: CategoryPatch) => void;
+  onUpdate: UpdateCategory;
   onDelete: (id: number) => void;
 }
 
@@ -114,6 +127,7 @@ function ActionButtons({ category, hasSubcategories, onUpdate, onDelete }: Actio
               size="icon"
               className="h-8 w-8 shrink-0 rounded-xl border-0"
               title="Couleur de la catégorie"
+              aria-label={`Couleur de « ${category.label} »`}
               style={
                 category.color_key
                   ? {
@@ -136,7 +150,9 @@ function ActionButtons({ category, hasSubcategories, onUpdate, onDelete }: Actio
                 <button
                   key={key}
                   type="button"
-                  title={key}
+                  title={COLOR_NAMES[key]}
+                  aria-label={COLOR_NAMES[key]}
+                  aria-pressed={category.color_key === key}
                   onClick={() => onUpdate(category.id, { color_key: key as ColorKey })}
                   className="flex h-8 w-8 items-center justify-center rounded-full transition-transform hover:scale-110"
                   style={{
@@ -163,8 +179,10 @@ function ActionButtons({ category, hasSubcategories, onUpdate, onDelete }: Actio
           title={
             category.is_highlighted
               ? 'Retirer la mise en avant'
-              : 'Mettre en avant (items affichés en grand)'
+              : 'Mettre en avant (plats affichés en grand)'
           }
+          aria-label={`Mettre en avant « ${category.label} »`}
+          aria-pressed={category.is_highlighted}
           className={`rounded-xl p-2 transition-colors ${
             category.is_highlighted
               ? 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
@@ -193,6 +211,7 @@ function ActionButtons({ category, hasSubcategories, onUpdate, onDelete }: Actio
           variant="ghost"
           size="icon"
           onClick={() => onDelete(category.id)}
+          aria-label={`Supprimer « ${category.label} »`}
           className="shrink-0 rounded-xl text-destructive hover:text-destructive"
         >
           <Trash2 className="h-4 w-4" />
@@ -204,7 +223,7 @@ function ActionButtons({ category, hasSubcategories, onUpdate, onDelete }: Actio
 
 interface SortableCatListProps {
   items: MenuCategory[];
-  onUpdate: (id: number, data: CategoryPatch) => void;
+  onUpdate: UpdateCategory;
   onDelete: (id: number) => void;
   onReorderDone: (reordered: MenuCategory[]) => Promise<void>;
   indent?: boolean;

@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { getApiErrorMessage } from '@/lib/api/errors';
 import { Trash2, CalendarOff } from 'lucide-react';
 import { closuresApi } from '@/lib/api/closures';
 import type { Closure } from '@/lib/api/closures';
@@ -30,9 +32,16 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useSiteRef } from '@/contexts/SiteContext';
 
+/** An existing closure to change, or the days of a new one. */
+export interface ClosureTarget {
+  closure?: Closure;
+  start?: string;
+  end?: string;
+}
+
 interface ClosureEditorProps {
   open: boolean;
-  closure?: Closure | null;
+  closure?: Closure;
   prefillStart?: string;
   prefillEnd?: string;
   onClose: () => void;
@@ -55,18 +64,6 @@ const EMPTY: FormData = {
   description: '',
 };
 
-function useIsMobile(breakpoint = 640): boolean {
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth < breakpoint
-  );
-  useEffect(() => {
-    const handler = () => setIsMobile(window.innerWidth < breakpoint);
-    window.addEventListener('resize', handler);
-    return () => window.removeEventListener('resize', handler);
-  }, [breakpoint]);
-  return isMobile;
-}
-
 export function ClosureEditor({
   open,
   closure,
@@ -77,7 +74,7 @@ export function ClosureEditor({
 }: ClosureEditorProps) {
   const site = useSiteRef();
   const isEditing = !!closure;
-  const isMobile = useIsMobile();
+  const isMobile = !useMediaQuery('(min-width: 640px)');
   const [form, setForm] = useState<FormData>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -129,8 +126,8 @@ export function ClosureEditor({
     const payload = {
       start_date: form.start_date,
       end_date: form.isSingleDay ? form.start_date : form.end_date,
-      reason: form.reason.trim() || undefined,
-      description: form.description.trim() || undefined,
+      reason: form.reason.trim() || null,
+      description: form.description.trim() || null,
     };
     try {
       if (closure) {
@@ -139,8 +136,8 @@ export function ClosureEditor({
         await closuresApi.create(site, payload);
       }
       onSaved();
-    } catch {
-      setError('Erreur lors de la sauvegarde. Veuillez réessayer.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Erreur lors de la sauvegarde. Veuillez réessayer.'));
     } finally {
       setIsSaving(false);
     }
@@ -152,8 +149,8 @@ export function ClosureEditor({
     try {
       await closuresApi.remove(site, closure.id);
       onSaved();
-    } catch {
-      setError('Erreur lors de la suppression.');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Erreur lors de la suppression.'));
     } finally {
       setIsDeleting(false);
       setDeleteConfirmOpen(false);
@@ -176,6 +173,7 @@ export function ClosureEditor({
           <button
             key={String(opt.value)}
             type="button"
+            aria-pressed={form.isSingleDay === opt.value}
             onClick={() => set('isSingleDay', opt.value)}
             className={cn(
               'rounded-lg py-2 text-sm font-medium transition-colors',
@@ -191,10 +189,14 @@ export function ClosureEditor({
 
       <div className={cn('grid gap-3', !form.isSingleDay && 'grid-cols-2')}>
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+          <label
+            htmlFor="closure-start"
+            className="mb-1.5 block text-xs font-medium text-muted-foreground"
+          >
             {form.isSingleDay ? 'Date' : 'Début'}
           </label>
           <input
+            id="closure-start"
             type="date"
             value={form.start_date}
             onChange={(e) => set('start_date', e.target.value)}
@@ -203,8 +205,14 @@ export function ClosureEditor({
         </div>
         {!form.isSingleDay && (
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Fin</label>
+            <label
+              htmlFor="closure-end"
+              className="mb-1.5 block text-xs font-medium text-muted-foreground"
+            >
+              Fin
+            </label>
             <input
+              id="closure-end"
               type="date"
               value={form.end_date}
               min={form.start_date}
@@ -216,11 +224,16 @@ export function ClosureEditor({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+        <label
+          htmlFor="closure-reason"
+          className="mb-1.5 block text-xs font-medium text-muted-foreground"
+        >
           Motif (optionnel)
         </label>
         <input
+          id="closure-reason"
           type="text"
+          maxLength={100}
           value={form.reason}
           onChange={(e) => set('reason', e.target.value)}
           placeholder="Ex : Vacances scolaires, Travaux…"
@@ -229,10 +242,14 @@ export function ClosureEditor({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+        <label
+          htmlFor="closure-description"
+          className="mb-1.5 block text-xs font-medium text-muted-foreground"
+        >
           Description (optionnel)
         </label>
         <textarea
+          id="closure-description"
           value={form.description}
           onChange={(e) => set('description', e.target.value)}
           placeholder="Informations complémentaires…"
@@ -241,7 +258,11 @@ export function ClosureEditor({
         />
       </div>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 

@@ -33,7 +33,7 @@ import { TourHost } from '@/features/tour/TourHost';
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
-    matches: false,
+    matches: query === '(min-width: 1024px)',
     media: query,
     onchange: null,
     addEventListener: () => {},

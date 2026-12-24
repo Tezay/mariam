@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { SatisfactionView } from '@/features/analytics/SatisfactionView';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
@@ -10,15 +9,10 @@ export function OrgSatisfactionPage() {
   const orgPage = useOrgPage();
   const { data: orgSites } = useOrgSites();
 
-  const sites = useMemo(
-    () => (orgSites ?? []).map((site) => ({ slug: site.slug, name: site.name })),
-    [orgSites]
-  );
-
   return (
     <Page>
       <SatisfactionView
-        sites={sites}
+        sites={orgSites ?? []}
         onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))}
         onDishClick={(dish) => navigate(orgPage(`/catalog?q=${encodeURIComponent(dish.name)}`))}
       />

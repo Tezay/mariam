@@ -6,6 +6,7 @@ import { useStepUp } from '@/hooks/useStepUp';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { onWrite } from '@/lib/api/session';
 import { userApi, type ConnectedDevice } from '@/lib/api/user';
+import { formatParisDate } from '@/lib/date-utils';
 import { notify } from '@/lib/toast';
 
 const METHODS: Record<ConnectedDevice['method'], string> = {
@@ -17,7 +18,7 @@ const METHODS: Record<ConnectedDevice['method'], string> = {
 };
 
 function day(value: string): string {
-  return new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return formatParisDate(value, { day: 'numeric', month: 'short' });
 }
 
 export function ConnectedDevices() {

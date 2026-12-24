@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {
   DigestPreferences,
   PushPreferences,
@@ -22,7 +23,9 @@ const PREFS: NotifPreferences = {
 };
 
 function switchesFor(...scopes: ('site' | 'org')[]): (string | null)[] {
-  render(<PushPreferences prefs={PREFS} scopes={scopes} onChange={() => {}} pushOn />);
+  render(
+    <PushPreferences prefs={PREFS} scopes={scopes} onChange={() => {}} saveState={null} pushOn />
+  );
   return screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'));
 }
 
@@ -57,7 +60,15 @@ describe('alert switches', () => {
   });
 
   it('waits for a device before any switch can be turned on', () => {
-    render(<PushPreferences prefs={PREFS} scopes={['site']} onChange={() => {}} pushOn={false} />);
+    render(
+      <PushPreferences
+        prefs={PREFS}
+        scopes={['site']}
+        onChange={() => {}}
+        saveState={null}
+        pushOn={false}
+      />
+    );
 
     const switches = screen.getAllByRole('switch');
     expect(switches.every((toggle) => toggle.hasAttribute('disabled'))).toBe(true);
@@ -66,8 +77,29 @@ describe('alert switches', () => {
   });
 
   it('keeps the weekly email apart, whatever the devices', () => {
-    render(<DigestPreferences prefs={PREFS} onChange={() => {}} />);
+    render(<DigestPreferences prefs={PREFS} onChange={() => {}} saveState={null} />);
 
     expect(screen.getByRole('switch', { name: 'Résumé hebdomadaire par email' })).toBeDefined();
+  });
+
+  it('saves the days before a holiday once they are typed', async () => {
+    const onChange = vi.fn();
+    render(
+      <PushPreferences
+        prefs={PREFS}
+        scopes={['site']}
+        onChange={onChange}
+        saveState={null}
+        pushOn
+      />
+    );
+    const field = screen.getByLabelText<HTMLInputElement>('Jours avant le jour férié');
+
+    await userEvent.clear(field);
+    await userEvent.type(field, '12');
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.tab();
+
+    expect(onChange.mock.calls).toEqual([[{ holiday_alert_days_before: 12 }]]);
   });
 });

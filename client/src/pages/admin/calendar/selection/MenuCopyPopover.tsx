@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
+import { longDate } from '@/lib/date-utils';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -113,7 +114,7 @@ export function MenuCopyPopover({
                   key={i}
                   className="max-w-[120px] truncate rounded-full bg-muted px-2 py-0.5 text-xs"
                 >
-                  {item.dish?.name ?? ''}
+                  {item.dish.name}
                 </span>
               ))}
               {sourceItems.length > 6 && (
@@ -136,9 +137,10 @@ export function MenuCopyPopover({
                       key={date}
                       className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary"
                     >
-                      {date}
+                      {longDate(date, { weekday: false })}
                       <button
                         type="button"
+                        aria-label={`Retirer le ${longDate(date, { weekday: false })}`}
                         onClick={() => {
                           const next = new Set(copy.dates);
                           next.delete(date);

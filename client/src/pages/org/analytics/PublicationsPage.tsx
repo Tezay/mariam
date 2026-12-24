@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { PublicationsView } from '@/features/analytics/PublicationsView';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
@@ -10,14 +9,12 @@ export function OrgPublicationsPage() {
   const orgPage = useOrgPage();
   const { data: orgSites } = useOrgSites();
 
-  const sites = useMemo(
-    () => (orgSites ?? []).map((site) => ({ slug: site.slug, name: site.name })),
-    [orgSites]
-  );
-
   return (
     <Page>
-      <PublicationsView sites={sites} onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))} />
+      <PublicationsView
+        sites={orgSites ?? []}
+        onSiteClick={(site) => navigate(orgPage(`/sites/${site}`))}
+      />
     </Page>
   );
 }

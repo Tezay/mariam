@@ -1,126 +1,32 @@
-/** The holiday display is saved with the page; the closures it creates are saved at once. */
-import { useState } from 'react';
-import { parisYear } from '@/lib/date-utils';
-import { useSiteRef } from '@/contexts/SiteContext';
-import { closuresApi } from '@/lib/api/closures';
-import type { CalendarSettings } from '@/lib/api/sites';
-import { holidaysApi, type Holiday, type SchoolHoliday } from '@/lib/api/holidays';
-import { notify } from '@/lib/toast';
-import { Button } from '@/components/ui/button';
+import { Calendar, GraduationCap, Info } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Plus, Info, Calendar, GraduationCap } from 'lucide-react';
+import { holidaysApi, type SchoolHoliday, type SchoolZone } from '@/lib/api/holidays';
+import { parisToday, parisYear } from '@/lib/date-utils';
+import { ClosureProposals } from './ClosureProposals';
 import type { SettingsState } from './useSettingsState';
-import { Spinner } from '@/components/ui/spinner';
+
+const ZONES: SchoolZone[] = ['A', 'B', 'C'];
+
+async function publicHolidays(year: number): Promise<SchoolHoliday[]> {
+  return (await holidaysApi.list(year)).map(({ date, description }) => ({
+    start_date: date,
+    end_date: date,
+    description,
+  }));
+}
+
+/** The API answers two school years: the one starting in `year` is kept. */
+async function schoolYear(year: number, zone: SchoolZone): Promise<SchoolHoliday[]> {
+  return (await holidaysApi.listSchool(year, zone)).filter(
+    ({ start_date }) => start_date >= `${year}-09-01` && start_date < `${year + 1}-09-01`
+  );
+}
 
 export function CalendriersTab({ state }: { state: SettingsState }) {
-  const site = useSiteRef();
-  const { calendarSettings: settings, setCalendarSettings } = state;
-  const currentYear = parisYear();
-
-  const [feriesYear, setFeriesYear] = useState(currentYear);
-  const [feries, setFeries] = useState<Holiday[] | null>(null);
-  const [isLoadingFeries, setIsLoadingFeries] = useState(false);
-  const [selectedFeries, setSelectedFeries] = useState<Set<string>>(new Set());
-
-  const [vacanceYear, setVacanceYear] = useState(currentYear);
-  const [vacances, setVacances] = useState<SchoolHoliday[] | null>(null);
-  const [isLoadingVacances, setIsLoadingVacances] = useState(false);
-  const [selectedVacances, setSelectedVacances] = useState<Set<string>>(new Set());
-
-  const [confirmTarget, setConfirmTarget] = useState<'feries' | 'vacances' | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
-
-  const update = (patch: Partial<CalendarSettings>) => {
-    if (!settings) return;
-    setCalendarSettings({ ...settings, ...patch });
-  };
-
-  const handleLoadFeries = async () => {
-    setIsLoadingFeries(true);
-    setFeries(null);
-    setSelectedFeries(new Set());
-    try {
-      const data = await holidaysApi.list(feriesYear);
-      setFeries(data);
-      setSelectedFeries(new Set(data.map((f) => f.date)));
-    } catch {
-      notify.error('Impossible de charger les jours fériés');
-    } finally {
-      setIsLoadingFeries(false);
-    }
-  };
-
-  const handleLoadVacances = async () => {
-    if (!settings?.school_vacation_zone) return;
-    setIsLoadingVacances(true);
-    setVacances(null);
-    setSelectedVacances(new Set());
-    try {
-      const data = await holidaysApi.listSchool(vacanceYear, settings.school_vacation_zone);
-      setVacances(data);
-      setSelectedVacances(new Set(data.map((v) => v.start_date)));
-    } catch {
-      notify.error('Impossible de charger les vacances scolaires');
-    } finally {
-      setIsLoadingVacances(false);
-    }
-  };
-
-  const handleCreateClosures = async () => {
-    setIsCreating(true);
-    try {
-      if (confirmTarget === 'feries' && feries) {
-        const toCreate = feries.filter((f) => selectedFeries.has(f.date));
-        for (const f of toCreate) {
-          await closuresApi.create(site, {
-            start_date: f.date,
-            end_date: f.date,
-            reason: f.description,
-          });
-        }
-        notify.success(`${toCreate.length} fermeture(s) créée(s)`);
-        setFeries(null);
-      } else if (confirmTarget === 'vacances' && vacances) {
-        const toCreate = vacances.filter((v) => selectedVacances.has(v.start_date));
-        for (const v of toCreate) {
-          await closuresApi.create(site, {
-            start_date: v.start_date,
-            end_date: v.end_date,
-            reason: v.description,
-          });
-        }
-        notify.success(`${toCreate.length} fermeture(s) créée(s)`);
-        setVacances(null);
-      }
-      setConfirmTarget(null);
-    } catch {
-      notify.error('Erreur lors de la création des fermetures');
-    } finally {
-      setIsCreating(false);
-    }
-  };
-
-  if (!settings) {
-    return (
-      <div className="flex justify-center py-8">
-        <Spinner className="size-8 text-primary" />
-      </div>
-    );
-  }
-
-  const feriesToCreate = feries?.filter((f) => selectedFeries.has(f.date)) ?? [];
-  const vacancesToCreate = vacances?.filter((v) => selectedVacances.has(v.start_date)) ?? [];
-  const confirmCount = confirmTarget === 'feries' ? feriesToCreate.length : vacancesToCreate.length;
+  const { calendar, updateCalendar } = state;
+  const zone = calendar.school_vacation_zone ?? 'A';
+  const year = parisYear();
+  const years = [year - 1, year, year + 1];
 
   return (
     <div className="space-y-4">
@@ -134,90 +40,17 @@ export function CalendriersTab({ state }: { state: SettingsState }) {
             </p>
           </div>
           <Switch
-            checked={settings.show_public_holidays}
-            onCheckedChange={(val) => update({ show_public_holidays: val })}
+            checked={calendar.show_public_holidays}
+            onCheckedChange={(checked) => updateCalendar({ show_public_holidays: checked })}
             aria-label="Afficher les jours fériés"
           />
         </div>
-
-        <div className="space-y-3 border-t border-border bg-muted/30 px-4 py-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Créer des fermetures
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={feriesYear}
-              onChange={(e) => {
-                setFeriesYear(parseInt(e.target.value));
-                setFeries(null);
-              }}
-              className="rounded-xl border border-border bg-background px-3 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
-            >
-              {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleLoadFeries}
-              disabled={isLoadingFeries}
-              className="rounded-xl"
-            >
-              {isLoadingFeries ? 'Chargement…' : 'Charger les données'}
-            </Button>
-          </div>
-
-          {feries !== null && feries.length === 0 && (
-            <p className="text-sm italic text-muted-foreground">
-              Aucun jour férié trouvé pour {feriesYear}.
-            </p>
-          )}
-
-          {feries !== null && feries.length > 0 && (
-            <>
-              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-                {feries.map((f) => (
-                  <li
-                    key={f.date}
-                    className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-muted/50"
-                    onClick={() => {
-                      const next = new Set(selectedFeries);
-                      if (next.has(f.date)) next.delete(f.date);
-                      else next.add(f.date);
-                      setSelectedFeries(next);
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedFeries.has(f.date)}
-                      readOnly
-                      className="pointer-events-none rounded border-border accent-primary"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{f.description}</p>
-                      <p className="text-xs text-muted-foreground">{f.date}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex justify-end">
-                <Button
-                  size="sm"
-                  disabled={selectedFeries.size === 0}
-                  onClick={() => setConfirmTarget('feries')}
-                  className="gap-2 rounded-xl"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Créer {selectedFeries.size} fermeture
-                  {selectedFeries.size > 1 ? 's' : ''}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
+        <ClosureProposals
+          years={years}
+          yearLabel={String}
+          initialYear={year}
+          load={publicHolidays}
+        />
       </div>
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -229,152 +62,41 @@ export function CalendriersTab({ state }: { state: SettingsState }) {
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <select
-              value={settings.school_vacation_zone ?? 'A'}
-              onChange={(e) => {
-                update({ school_vacation_zone: e.target.value as 'A' | 'B' | 'C' });
-                setVacances(null);
-              }}
-              disabled={!settings.show_school_vacations}
-              className="rounded-xl border border-border bg-background px-2 py-1 text-base focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40 md:text-sm"
+              aria-label="Zone de vacances scolaires"
+              value={zone}
+              onChange={(e) =>
+                updateCalendar({ school_vacation_zone: e.target.value as SchoolZone })
+              }
+              className="rounded-xl border border-border bg-background px-2 py-1 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
             >
-              <option value="A">Zone A</option>
-              <option value="B">Zone B</option>
-              <option value="C">Zone C</option>
+              {ZONES.map((option) => (
+                <option key={option} value={option}>
+                  Zone {option}
+                </option>
+              ))}
             </select>
             <Switch
-              checked={settings.show_school_vacations}
-              onCheckedChange={(val) => update({ show_school_vacations: val })}
+              checked={calendar.show_school_vacations}
+              onCheckedChange={(checked) =>
+                updateCalendar({ show_school_vacations: checked, school_vacation_zone: zone })
+              }
               aria-label="Afficher les vacances scolaires"
             />
           </div>
         </div>
-
-        <div className="space-y-3 border-t border-border bg-muted/30 px-4 py-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Créer des fermetures
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={vacanceYear}
-              onChange={(e) => {
-                setVacanceYear(parseInt(e.target.value));
-                setVacances(null);
-              }}
-              className="rounded-xl border border-border bg-background px-3 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
-            >
-              {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
-                <option key={y} value={y}>
-                  Année scolaire {y}-{y + 1}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleLoadVacances}
-              disabled={isLoadingVacances || !settings.school_vacation_zone}
-              className="rounded-xl"
-            >
-              {isLoadingVacances ? 'Chargement…' : 'Charger les données'}
-            </Button>
-          </div>
-
-          {vacances !== null && vacances.length === 0 && (
-            <p className="text-sm italic text-muted-foreground">
-              Aucune période trouvée pour cette zone et cette année.
-            </p>
-          )}
-
-          {vacances !== null && vacances.length > 0 && (
-            <>
-              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-                {vacances.map((v) => (
-                  <li
-                    key={v.start_date}
-                    className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-muted/50"
-                    onClick={() => {
-                      const next = new Set(selectedVacances);
-                      if (next.has(v.start_date)) next.delete(v.start_date);
-                      else next.add(v.start_date);
-                      setSelectedVacances(next);
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedVacances.has(v.start_date)}
-                      readOnly
-                      className="pointer-events-none rounded border-border accent-primary"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{v.description}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {v.start_date} → {v.end_date}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex justify-end">
-                <Button
-                  size="sm"
-                  disabled={selectedVacances.size === 0}
-                  onClick={() => setConfirmTarget('vacances')}
-                  className="gap-2 rounded-xl"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Créer {selectedVacances.size} fermeture
-                  {selectedVacances.size > 1 ? 's' : ''}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
+        <ClosureProposals
+          key={zone}
+          years={years}
+          yearLabel={(first) => `Année scolaire ${first}-${first + 1}`}
+          initialYear={parisToday() >= `${year}-09-01` ? year : year - 1}
+          load={(first) => schoolYear(first, zone)}
+        />
       </div>
 
       <div className="flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        Les fermetures créées peuvent être modifiées ou supprimées individuellement depuis le
-        calendrier.
+        Les fermetures créées peuvent être modifiées ou supprimées une à une depuis le calendrier.
       </div>
-
-      <AlertDialog
-        open={confirmTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirmTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Créer {confirmCount} fermeture{confirmCount > 1 ? 's' : ''} ?
-            </AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div>
-                <p>Les fermetures suivantes seront ajoutées au calendrier :</p>
-                <ul className="mt-2 space-y-0.5">
-                  {confirmTarget === 'feries'
-                    ? feriesToCreate.map((f) => (
-                        <li key={f.date} className="text-sm">
-                          · {f.description} ({f.date})
-                        </li>
-                      ))
-                    : vacancesToCreate.map((v) => (
-                        <li key={v.start_date} className="text-sm">
-                          · {v.description} ({v.start_date} → {v.end_date})
-                        </li>
-                      ))}
-                </ul>
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={handleCreateClosures} disabled={isCreating}>
-              {isCreating ? 'Création…' : 'Confirmer'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

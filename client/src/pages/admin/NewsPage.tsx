@@ -19,7 +19,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { InlineError } from '@/components/InlineError';
-import { getErrorType } from '@/lib/api/errors';
+import { getApiErrorMessage, getErrorType } from '@/lib/api/errors';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -95,6 +95,11 @@ export function NewsPage() {
     setError(null);
     try {
       const list = await newsApi.list(site, { ...queryOf(tab), page, per_page: PER_PAGE });
+      const lastPage = Math.max(1, Math.ceil(list.total_count / PER_PAGE));
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setItems(list.items);
       setTotal(list.total_count);
     } catch (err) {
@@ -119,8 +124,8 @@ export function NewsPage() {
       await newsApi.remove(site, item.id);
       await load();
       notify.success('Actualité supprimée');
-    } catch {
-      notify.error("L'actualité n'a pas pu être supprimée.");
+    } catch (err) {
+      notify.error(getApiErrorMessage(err, "L'actualité n'a pas pu être supprimée."));
     }
   };
 
@@ -129,8 +134,8 @@ export function NewsPage() {
       await newsApi.duplicate(site, item.id);
       await load();
       notify.success('Actualité dupliquée, en brouillon');
-    } catch {
-      notify.error("L'actualité n'a pas pu être dupliquée.");
+    } catch (err) {
+      notify.error(getApiErrorMessage(err, "L'actualité n'a pas pu être dupliquée."));
     }
   };
 
@@ -145,8 +150,8 @@ export function NewsPage() {
       }
       await load();
       notify.success(wasPublished ? 'Actualité retirée de la page' : 'Actualité publiée');
-    } catch {
-      notify.error("La publication n'a pas pu être changée.");
+    } catch (err) {
+      notify.error(getApiErrorMessage(err, "La publication n'a pas pu être changée."));
     }
   };
 
@@ -301,7 +306,7 @@ export function NewsPage() {
           title={empty}
           description={
             tab === 'all' &&
-            "Annoncez un repas à thème ou une nouveauté\u00a0: elle paraît sur la page et l'écran TV."
+            "Annoncez un repas à thème ou une nouveauté\u00a0: elle paraît sur votre page, et sur l'écran TV si elle est datée."
           }
           action={
             canEdit &&

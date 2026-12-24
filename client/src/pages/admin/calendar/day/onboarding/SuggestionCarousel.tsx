@@ -10,7 +10,7 @@ interface SuggestionCarouselProps {
   onSelect: (dish: Dish, sourceEl: HTMLElement) => void;
 }
 
-// Pixels per second, deliberately out of sync between rows. Speed, not
+// Pixels per second, deliberately out of sync between rows.
 const ROW_SPEEDS_PX_S = [18, 14, 20, 16];
 
 /** Reserved in the overflow measure too, so that the choice between static and looping holds. */
@@ -93,7 +93,7 @@ function CarouselRow({
   // margins included. The measure ignores the padding applied after it, so a row
   // cannot flip between static and looping.
   const looping = animate && width.content > width.outer - 2 * STATIC_ROW_PADDING_PX;
-  // The animation travels exactly one copy of the row, so this holds the speed
+  // The animation travels one copy of the row: a duration drawn from its width holds the speed.
   const duration = Math.max(width.content, 1) / speed;
 
   return (

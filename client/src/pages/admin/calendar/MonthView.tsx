@@ -1,60 +1,32 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Copy, Plus } from 'lucide-react';
-import { closuresApi } from '@/lib/api/closures';
 import type { News } from '@/lib/api/news';
-import type { Closure } from '@/lib/api/closures';
 import type { MenuCategory } from '@/lib/api/categories';
 import { editorItems, type EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
-import { addDays, parisToday } from '@/lib/date-utils';
+import { addDays, longDate, monthBounds, monthGrid, parisToday } from '@/lib/date-utils';
+import { leafCategories } from '@/features/catalog/categories';
 import { cn } from '@/lib/utils';
 import { getCategoryColor } from '@/lib/category-colors';
 import { generateEventPalette } from '@/lib/color-utils';
 import type { CalendarData } from './useCalendarData';
-import type { DesktopView, MobileView } from './CalendarToolbar';
+import type { DesktopView } from './CalendarToolbar';
 import { CLOSURE_HATCH_STYLE } from './closure/closureStyle';
-import { DragMode, orderDates } from './closure/closureDrag';
-import { ClosureEditor } from './closure/ClosureEditor';
+import { useClosureDrag } from './closure/useClosureDrag';
+import { ClosureEditor, type ClosureTarget } from './closure/ClosureEditor';
 import { MenuCopyPopover } from './selection/MenuCopyPopover';
-import { useSiteRef } from '@/contexts/SiteContext';
 
 const FR_DAYS_SHORT = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-
-function getMondayOfWeekContaining(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00');
-  const back = (d.getDay() + 6) % 7;
-  const m = new Date(d);
-  m.setDate(d.getDate() - back);
-  return m.toISOString().split('T')[0];
-}
 
 function groupItemsByCategory(
   items: EditorItem[],
   categories: MenuCategory[]
 ): Array<{ category: MenuCategory; items: EditorItem[] }> {
-  const map = new Map<number, { category: MenuCategory; items: EditorItem[] }>();
-  for (const cat of categories) {
-    map.set(cat.id, { category: cat, items: [] });
-  }
-  for (const item of items) {
-    const entry = map.get(item.category_id);
-    if (entry) entry.items.push(item);
-  }
-  return Array.from(map.values()).filter((e) => e.items.length > 0);
-}
-
-function getDragPreviewStyle(date: string, drag: DragMode | null): string {
-  if (!drag) return '';
-  if (drag.kind === 'selecting') {
-    const [lo, hi] = orderDates(drag.start, drag.hover);
-    if (date >= lo && date <= hi) return 'bg-primary/20';
-  } else {
-    const { closure, handle, hover } = drag;
-    const newStart = handle === 'start' ? hover : closure.start_date;
-    const newEnd = handle === 'end' ? hover : closure.end_date;
-    const [lo, hi] = orderDates(newStart, newEnd);
-    if (date >= lo && date <= hi) return 'bg-primary/30';
-  }
-  return '';
+  return leafCategories(categories)
+    .map((category) => ({
+      category,
+      items: items.filter((item) => item.category_id === category.id),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 function CompactCategoryBox({ category, items }: { category: MenuCategory; items: EditorItem[] }) {
@@ -76,7 +48,7 @@ function CompactCategoryBox({ category, items }: { category: MenuCategory; items
           className="truncate text-[0.5625rem] leading-tight"
           style={{ color: color.label }}
         >
-          {item.dish?.name ?? ''}
+          {item.dish.name}
         </p>
       ))}
     </div>
@@ -90,7 +62,7 @@ interface MonthViewProps {
   canEdit: boolean;
   serviceDays: number[];
   categories: MenuCategory[];
-  onNavigate: (view: DesktopView | MobileView, date: string) => void;
+  onNavigate: (view: DesktopView, date: string) => void;
   onReload: () => void;
   onEditEvent?: (event: News) => void;
 }
@@ -106,15 +78,19 @@ export function MonthView({
   onReload,
   onEditEvent,
 }: MonthViewProps) {
-  const site = useSiteRef();
   const today = parisToday();
 
-  const [drag, setDrag] = useState<DragMode | null>(null);
-  const [mouseHasMoved, setMouseHasMoved] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingClosure, setEditingClosure] = useState<Closure | null>(null);
-  const [closurePrefill, setClosurePrefill] = useState<{ start: string; end: string } | null>(null);
+  const [editing, setEditing] = useState<ClosureTarget | null>(null);
   const [pendingRange, setPendingRange] = useState<{ start: string; end: string } | null>(null);
+
+  const drag = useClosureDrag({
+    data,
+    canEdit,
+    onDay: (date) => onNavigate('day', date),
+    onClosure: (closure) => setEditing({ closure }),
+    onRange: (start, end) => setPendingRange({ start, end }),
+    onReload,
+  });
 
   const rangeItems = useMemo<EditorItem[]>(() => {
     if (!pendingRange) return [];
@@ -128,92 +104,9 @@ export function MonthView({
     return items;
   }, [pendingRange, data]);
 
-  const mm = String(month + 1).padStart(2, '0');
-  const firstDay = `${year}-${mm}-01`;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const lastDay = `${year}-${mm}-${String(daysInMonth).padStart(2, '0')}`;
-
-  const gridStart = getMondayOfWeekContaining(firstDay);
-  const gridEnd = addDays(getMondayOfWeekContaining(lastDay), 6);
-
-  const gridDays: string[] = [];
-  let cursor = gridStart;
-  while (cursor <= gridEnd) {
-    gridDays.push(cursor);
-    cursor = addDays(cursor, 1);
-  }
+  const [firstDay, lastDay] = monthBounds(year, month);
 
   const serviceColIndices = new Set(serviceDays);
-
-  const handleDayMouseDown = useCallback(
-    (date: string) => {
-      if (!canEdit) return;
-      const closure = data[date]?.closure ?? null;
-      setMouseHasMoved(false);
-      if (closure) {
-        const handle =
-          date === closure.start_date ? 'start' : date === closure.end_date ? 'end' : null;
-        if (handle) {
-          setDrag({ kind: 'handle', closure, handle, hover: date });
-          return;
-        }
-      }
-      setDrag({ kind: 'selecting', start: date, hover: date });
-    },
-    [canEdit, data]
-  );
-
-  const handleDayMouseEnter = useCallback((date: string) => {
-    setDrag((prev) => {
-      if (!prev) return prev;
-      if (prev.hover !== date) setMouseHasMoved(true);
-      return { ...prev, hover: date };
-    });
-  }, []);
-
-  const handleMouseUp = useCallback(async () => {
-    if (!drag) return;
-
-    if (drag.kind === 'selecting') {
-      const [start, end] = orderDates(drag.start, drag.hover);
-      setDrag(null);
-      if (!mouseHasMoved) {
-        const closure = data[drag.start]?.closure ?? null;
-        if (closure && canEdit) {
-          setEditingClosure(closure);
-          setClosurePrefill(null);
-          setEditorOpen(true);
-        } else {
-          onNavigate('day', drag.start);
-        }
-      } else if (start === end) {
-        onNavigate('day', start);
-      } else {
-        setPendingRange({ start, end });
-      }
-    } else {
-      const { closure, handle, hover } = drag;
-      setDrag(null);
-      if (hover === (handle === 'start' ? closure.start_date : closure.end_date)) return;
-      const newStart = handle === 'start' ? hover : closure.start_date;
-      const newEnd = handle === 'end' ? hover : closure.end_date;
-      const [lo, hi] = orderDates(newStart, newEnd);
-      try {
-        await closuresApi.update(site, closure.id, { start_date: lo, end_date: hi });
-        onReload();
-      } catch {
-        /* The closure keeps its dates. */
-      }
-    }
-  }, [site, drag, mouseHasMoved, data, canEdit, onNavigate, onReload]);
-
-  useEffect(() => {
-    const up = () => {
-      if (drag) handleMouseUp();
-    };
-    window.addEventListener('mouseup', up);
-    return () => window.removeEventListener('mouseup', up);
-  }, [drag, handleMouseUp]);
 
   return (
     <div className="flex-1 overflow-auto">
@@ -235,7 +128,7 @@ export function MonthView({
         </div>
 
         <div className="grid grid-cols-7 border-l border-border">
-          {gridDays.map((date, idx) => {
+          {monthGrid(year, month).map((date, idx) => {
             const colIdx = idx % 7;
             const isServiceDay = serviceColIndices.has(colIdx);
             const isCurrentMonth = date >= firstDay && date <= lastDay;
@@ -245,7 +138,6 @@ export function MonthView({
             const closure = dayData?.closure ?? null;
             const isClosureDay = !!closure && isCurrentMonth;
 
-            // Horizontal joining: hide right border between consecutive closure cells in same row
             const nextDate = addDays(date, 1);
             const nextHasClosure = isClosureDay && !!data[nextDate]?.closure && colIdx < 6;
 
@@ -255,7 +147,7 @@ export function MonthView({
                 ? groupItemsByCategory(editorItems(menu), categories)
                 : [];
 
-            const dragStyle = getDragPreviewStyle(date, drag);
+            const dragStyle = drag.shade(date);
 
             const isBoundary =
               isClosureDay &&
@@ -279,12 +171,12 @@ export function MonthView({
                   nextHasClosure ? 'border-r border-r-transparent' : 'border-r border-border',
                   !isCurrentMonth && 'bg-muted/20',
                   !isServiceDay && isCurrentMonth && !isClosureDay && 'bg-muted/10',
-                  dragStyle && dragStyle,
+                  dragStyle,
                   cursorClass
                 )}
                 style={isClosureDay && !dragStyle ? CLOSURE_HATCH_STYLE : undefined}
-                onMouseDown={() => isCurrentMonth && handleDayMouseDown(date)}
-                onMouseEnter={() => handleDayMouseEnter(date)}
+                onMouseDown={() => isCurrentMonth && drag.press(date)}
+                onMouseEnter={() => drag.hover(date)}
               >
                 <div className="mb-1 flex items-center justify-end">
                   <span
@@ -318,6 +210,7 @@ export function MonthView({
                       <button
                         key={event.id}
                         type="button"
+                        onMouseDown={(e) => e.stopPropagation()}
                         onClick={() => onEditEvent?.(event)}
                         className="mb-0.5 w-full px-0.5 text-left"
                       >
@@ -366,19 +259,13 @@ export function MonthView({
       </div>
 
       <ClosureEditor
-        open={editorOpen}
-        closure={editingClosure}
-        prefillStart={closurePrefill?.start}
-        prefillEnd={closurePrefill?.end}
-        onClose={() => {
-          setEditorOpen(false);
-          setEditingClosure(null);
-          setClosurePrefill(null);
-        }}
+        open={editing !== null}
+        closure={editing?.closure}
+        prefillStart={editing?.start}
+        prefillEnd={editing?.end}
+        onClose={() => setEditing(null)}
         onSaved={() => {
-          setEditorOpen(false);
-          setEditingClosure(null);
-          setClosurePrefill(null);
+          setEditing(null);
           onReload();
         }}
       />
@@ -386,7 +273,8 @@ export function MonthView({
       {pendingRange && canEdit && (
         <div className="sticky bottom-0 z-20 flex items-center gap-2 border-t border-border bg-card/95 px-4 py-3 backdrop-blur-sm">
           <span className="flex-1 text-xs text-muted-foreground">
-            {pendingRange.start} → {pendingRange.end}
+            {longDate(pendingRange.start, { weekday: false })} →{' '}
+            {longDate(pendingRange.end, { weekday: false })}
           </span>
           <MenuCopyPopover
             direction="export"
@@ -399,7 +287,8 @@ export function MonthView({
           >
             <button
               type="button"
-              className="flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary/90"
+              disabled={rangeItems.length === 0}
+              className="flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               <Copy className="h-3.5 w-3.5" />
               Dupliquer
@@ -408,9 +297,8 @@ export function MonthView({
           <button
             type="button"
             onClick={() => {
-              setClosurePrefill(pendingRange);
+              setEditing(pendingRange);
               setPendingRange(null);
-              setEditorOpen(true);
             }}
             className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted"
           >
@@ -419,6 +307,7 @@ export function MonthView({
           <button
             type="button"
             onClick={() => setPendingRange(null)}
+            aria-label="Annuler la sélection"
             className="px-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             ✕

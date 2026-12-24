@@ -1,4 +1,12 @@
-import { api, publicAxios, PUBLIC_API_TIMEOUT_MS, sitePath, type SiteRef } from './client';
+import {
+  api,
+  fileForm,
+  publicAxios,
+  PUBLIC_API_TIMEOUT_MS,
+  sitePath,
+  UPLOAD,
+  type SiteRef,
+} from './client';
 import type { components } from './schema.gen';
 
 type Schemas = components['schemas'];
@@ -77,16 +85,8 @@ export const newsApi = {
   duplicate: async (ref: SiteRef, id: number, date?: string): Promise<News> =>
     (await api.post(`${newsPath(ref)}/${id}/duplicate`, date ? { date } : {})).data,
 
-  uploadImage: async (ref: SiteRef, newsId: number, file: File): Promise<NewsImage> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return (
-      await api.post(`${newsPath(ref)}/${newsId}/images`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 30000,
-      })
-    ).data;
-  },
+  uploadImage: async (ref: SiteRef, newsId: number, file: File): Promise<NewsImage> =>
+    (await api.post(`${newsPath(ref)}/${newsId}/images`, fileForm(file), UPLOAD)).data,
 
   deleteImage: async (ref: SiteRef, newsId: number, imageId: number): Promise<void> => {
     await api.delete(`${newsPath(ref)}/${newsId}/images/${imageId}`);

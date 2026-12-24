@@ -1,10 +1,3 @@
-/**
- * The single table used across both dashboards.
- *
- * Built on the shadcn table primitives rather than raw markup so audit logs,
- * users, sites and analytics all render the same way; sorting, loading and
- * empty states live here instead of being re-implemented per page.
- */
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import {
@@ -105,6 +98,7 @@ export function DataTable<T>({
               return (
                 <TableHead
                   key={column.key}
+                  aria-sort={isSorted ? (ascending ? 'ascending' : 'descending') : undefined}
                   className={cn(
                     'text-xs font-semibold uppercase tracking-wide',
                     column.align === 'right' && 'text-right',
@@ -143,7 +137,7 @@ export function DataTable<T>({
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               className={cn(onRowClick && 'cursor-pointer')}
             >
-              {columns.map((column) => (
+              {columns.map((column, index) => (
                 <TableCell
                   key={column.key}
                   className={cn(
@@ -151,7 +145,14 @@ export function DataTable<T>({
                     column.className
                   )}
                 >
-                  {column.render(row)}
+                  {onRowClick && index === 0 ? (
+                    // Its click reaches the row: a keyboard can focus a button, not a row.
+                    <button type="button" className="block w-full text-left">
+                      {column.render(row)}
+                    </button>
+                  ) : (
+                    column.render(row)
+                  )}
                 </TableCell>
               ))}
             </TableRow>

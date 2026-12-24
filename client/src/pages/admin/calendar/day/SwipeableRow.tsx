@@ -25,18 +25,9 @@ interface SwipeableRowProps {
   /** Revealed by swiping left. */
   right?: SwipeAction;
   hint?: boolean;
-  disabled?: boolean;
-  radiusClassName?: string;
 }
 
-export function SwipeableRow({
-  children,
-  left,
-  right,
-  hint,
-  disabled,
-  radiusClassName = 'rounded-2xl',
-}: SwipeableRowProps) {
+export function SwipeableRow({ children, left, right, hint }: SwipeableRowProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
 
@@ -48,7 +39,7 @@ export function SwipeableRow({
   const rightScale = useTransform(x, [0, -COMMIT_THRESHOLD], [0.6, 1]);
 
   useEffect(() => {
-    if (!hint || disabled) return;
+    if (!hint) return;
     const t = setTimeout(() => {
       animate(x, HINT_PEEK, {
         ...SPRING,
@@ -57,7 +48,7 @@ export function SwipeableRow({
       });
     }, HINT_DELAY_MS);
     return () => clearTimeout(t);
-  }, [hint, disabled, x]);
+  }, [hint, x]);
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
     const off = info.offset.x;
@@ -92,8 +83,7 @@ export function SwipeableRow({
           aria-hidden
           style={{ width: leftWidth }}
           className={cn(
-            'absolute inset-y-1 left-1 flex items-center justify-start gap-2 overflow-hidden whitespace-nowrap pl-3 shadow-inner',
-            radiusClassName,
+            'absolute inset-y-1 left-1 flex items-center justify-start gap-2 overflow-hidden whitespace-nowrap rounded-2xl pl-3 shadow-inner',
             left.className
           )}
         >
@@ -112,8 +102,7 @@ export function SwipeableRow({
           aria-hidden
           style={{ width: rightWidth }}
           className={cn(
-            'absolute inset-y-1 right-1 flex items-center justify-end gap-2 overflow-hidden whitespace-nowrap pr-3 shadow-inner',
-            radiusClassName,
+            'absolute inset-y-1 right-1 flex items-center justify-end gap-2 overflow-hidden whitespace-nowrap rounded-2xl pr-3 shadow-inner',
             right.className
           )}
         >
@@ -128,7 +117,7 @@ export function SwipeableRow({
       )}
 
       <motion.div
-        drag={disabled ? false : 'x'}
+        drag="x"
         dragConstraints={{ left: -MAX_REVEAL, right: MAX_REVEAL }}
         dragElastic={0.12}
         dragMomentum={false}

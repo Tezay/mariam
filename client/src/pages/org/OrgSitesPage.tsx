@@ -1,13 +1,11 @@
-/**
- * Director view: the organization's sites as a clean list; each row opens the
- * site detail. Read-only — opening or closing a site goes through Mariam.
- */
 import { Link } from 'react-router';
 import { Building2, ChevronRight } from 'lucide-react';
 import { useOrgSites } from '@/features/analytics/hooks/useAnalyticsQueries';
 import { Page } from '@/components/layout/Page';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AddSiteButton } from './AddSiteButton';
+import { InlineError } from '@/components/InlineError';
+import { getErrorType } from '@/lib/api/errors';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { useOrgPage } from '@/contexts/PlaceContext';
 import { SubscriptionBadge } from '@/features/subscription/SubscriptionBadge';
@@ -15,15 +13,16 @@ import { siteBadge, siteBadgeTitle } from '@/features/subscription/subscription-
 import { useOrgSubscriptions } from '@/features/subscription/useSubscription';
 
 export function OrgSitesPage() {
-  const { data, isError } = useOrgSites();
+  const { data: sites, error, refetch } = useOrgSites();
   const orgPage = useOrgPage();
-  const sites = isError ? [] : (data ?? null);
   const { data: subscriptions } = useOrgSubscriptions();
   const subscriptionOf = new Map(subscriptions?.map((item) => [item.site, item]));
 
   return (
     <Page action={<AddSiteButton />}>
-      {sites === null ? (
+      {error ? (
+        <InlineError type={getErrorType(error)} onRetry={refetch} />
+      ) : !sites ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }, (_, index) => (
             <Skeleton key={index} className="h-16 rounded-xl" />
@@ -33,7 +32,7 @@ export function OrgSitesPage() {
         <EmptyState
           icon={Building2}
           title="Aucun site"
-          description="Créez un site pour lui affecter des gestionnaires et publier ses menus."
+          description="Aucun site n'est encore rattaché à votre organisation."
           action={<AddSiteButton />}
         />
       ) : (

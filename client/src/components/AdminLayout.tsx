@@ -4,11 +4,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { usePlace } from '@/contexts/PlaceContext';
 import { useSiteRef } from '@/contexts/SiteContext';
 import { ACCOUNT_PATH, sitePath } from '@/lib/dashboard-routes';
-import { sitesApi, type ServiceHours } from '@/lib/api/sites';
-import { isInServiceHours } from '@/lib/utils';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { type SidebarNavItem } from '@/components/layout/Sidebar';
 import { type PageTitleMap } from '@/components/layout/Topbar';
+import { useServiceToday } from '@/hooks/useServiceToday';
 import { usePwaOnboarding } from '@/hooks/usePwaOnboarding';
 import { useSecurityOnboarding } from '@/hooks/useSecurityOnboarding';
 import { TourHost } from '@/features/tour/TourHost';
@@ -56,9 +55,8 @@ export function AdminLayout() {
   const steps = useSetupSteps(todo, site, role);
   const [guideOpen, setGuideOpen] = useState(false);
   const base = sitePath(site);
-  const [serviceHours, setServiceHours] = useState<ServiceHours>({});
-  const [duringService, setDuringService] = useState(false);
-  const [siteDisabled, setSiteDisabled] = useState(false);
+  const service = useServiceToday(site);
+  const siteDisabled = service.site?.is_active === false;
   const { data: subscription } = useSiteSubscription(site, role === 'admin');
   const [renewalHidden, setRenewalHidden] = useState(false);
 
@@ -69,24 +67,7 @@ export function AdminLayout() {
     window.umami?.identify({ role });
   }, [role]);
 
-  useEffect(() => {
-    sitesApi
-      .getOwn(site)
-      .then((own) => {
-        setServiceHours(own.service_hours);
-        setSiteDisabled(own.is_active === false);
-      })
-      .catch(() => {});
-  }, [site]);
-
-  useEffect(() => {
-    const check = () => setDuringService(isInServiceHours(serviceHours));
-    check();
-    const id = setInterval(check, 60_000);
-    return () => clearInterval(id);
-  }, [serviceHours]);
-
-  const servicePulse = duringService ? (
+  const servicePulse = service.status?.isOpen ? (
     <span className="relative flex h-2 w-2">
       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
       <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />

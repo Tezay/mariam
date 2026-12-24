@@ -1,3 +1,4 @@
+import { GEOCODING_ORIGIN } from './api/geocoding';
 import type { FooterLinks, MapTiles } from './runtime-config';
 
 type Env = Record<string, string | undefined>;
@@ -70,7 +71,13 @@ export function contentSecurityPolicy(
   const config = publicRuntimeConfig(env);
   const umami = originOf(config.UMAMI_SCRIPT_URL);
   const scripts = ["'self'", `'nonce-${nonce}'`, umami];
-  const connections = ["'self'", originOf(config.API_URL), umami, originOf(config.SENTRY_DSN)];
+  const connections = [
+    "'self'",
+    GEOCODING_ORIGIN,
+    originOf(config.API_URL),
+    umami,
+    originOf(config.SENTRY_DSN),
+  ];
   return [
     "default-src 'self'",
     `script-src ${scripts.filter(Boolean).join(' ')}`,

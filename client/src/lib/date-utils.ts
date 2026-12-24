@@ -18,6 +18,45 @@ export function addDays(dateStr: string, days: number): string {
   return d.toISOString().split('T')[0];
 }
 
+/** 0 is Monday, as in a site's service days. */
+export function weekdayOf(day: string): number {
+  return (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+}
+
+export function getMondayOf(day: string): string {
+  return addDays(day, -weekdayOf(day));
+}
+
+export const MONTH_NAMES = [
+  'Janvier',
+  'Février',
+  'Mars',
+  'Avril',
+  'Mai',
+  'Juin',
+  'Juillet',
+  'Août',
+  'Septembre',
+  'Octobre',
+  'Novembre',
+  'Décembre',
+];
+
+/** First and last day of a month counted from 0, as `Date` counts them. */
+export function monthBounds(year: number, month: number): [string, string] {
+  const first = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  return [first, addDays(first, new Date(year, month + 1, 0).getDate() - 1)];
+}
+
+/** The whole weeks, Monday first, that a month touches. */
+export function monthGrid(year: number, month: number): string[] {
+  const [first, last] = monthBounds(year, month);
+  const end = addDays(getMondayOf(last), 6);
+  const days: string[] = [];
+  for (let day = getMondayOf(first); day <= end; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
 /**
  * Now, as a Date whose *local* getters return Paris wall-clock values.
  *
@@ -55,6 +94,14 @@ export function longDate(day: string, { weekday = true, year = false } = {}): st
     year: year ? 'numeric' : undefined,
   }).formatToParts(new Date(`${day}T12:00:00Z`));
   return parts.map((p) => (p.type === 'day' && p.value === '1' ? '1er' : p.value)).join('');
+}
+
+/** The Paris day, and hour if asked for, of an instant. */
+export function formatParisDate(
+  value: string | Date,
+  options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>
+): string {
+  return new Date(value).toLocaleString('fr-FR', { ...options, timeZone: PARIS_TZ });
 }
 
 export function formatParisTime(value: Date): string {

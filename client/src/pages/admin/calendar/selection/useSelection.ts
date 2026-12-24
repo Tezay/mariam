@@ -2,10 +2,8 @@ import { useState, useCallback } from 'react';
 import type { EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
 
 export interface SelectionEntry {
-  type: 'item';
   itemId: number;
   date: string;
-  categoryId: number;
 }
 
 export type GroupState = 'none' | 'some' | 'all';
@@ -54,21 +52,17 @@ export function useSelection(): UseSelectionReturn {
 
   const getGroupState = useCallback(
     (date: string, items: EditorItem[]): GroupState => {
-      const withId = items.filter((i) => i.id != null);
-      if (withId.length === 0) return 'none';
-      const selected = withId.filter((it) =>
+      const selected = items.filter((it) =>
         selection.some((e) => e.date === date && e.itemId === it.id)
       ).length;
       if (selected === 0) return 'none';
-      return selected === withId.length ? 'all' : 'some';
+      return selected === items.length ? 'all' : 'some';
     },
     [selection]
   );
 
   const toggleGroup = useCallback((date: string, items: EditorItem[]) => {
-    const entries: SelectionEntry[] = items
-      .filter((i) => i.id != null)
-      .map((i) => ({ type: 'item', itemId: i.id!, date, categoryId: i.category_id }));
+    const entries = items.map((item) => ({ itemId: item.id, date }));
     setSelection((prev) => {
       const allSelected =
         entries.length > 0 &&

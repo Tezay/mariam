@@ -60,7 +60,10 @@ export function useBulkActions({
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [certIds, setCertIds] = useState<string[]>([]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['catalogue'] });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['catalogue'] });
+    void queryClient.invalidateQueries({ queryKey: ['dish'] });
+  };
   const leaves = leafCategories(categories);
 
   const remove = useMutation({

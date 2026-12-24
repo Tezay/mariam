@@ -170,6 +170,14 @@ class TestTheBell:
         assert alert['severity'] == 'warning'
         assert 'est arrivé à échéance' in alert['body']
 
+    def test_a_trial_past_its_end_is_not_called_a_subscription(self, app, site):
+        admin = User.query.filter_by(email='admin@mariam.app').one()
+        _period(site, -3, kind='trial')
+
+        (alert,) = [a for a in live_alerts(admin, [site]) if a['key'].startswith('subscription')]
+
+        assert alert['body'].startswith("L'essai gratuit de")
+
     def test_the_weekly_summary_leaves_it_out(self, app, site):
         admin = User.query.filter_by(email='admin@mariam.app').one()
         _period(site, 25)

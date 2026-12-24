@@ -21,14 +21,13 @@ const TONES: Record<Tone, { pill: string; dot: string }> = {
   muted: { pill: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground/50' },
 };
 
-export function SubscriptionBadge({ badge, className }: { badge: Badge; className?: string }) {
+export function SubscriptionBadge({ badge }: { badge: Badge }) {
   const tone = TONES[badge.tone];
   return (
     <span
       className={cn(
         'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-        tone.pill,
-        className
+        tone.pill
       )}
     >
       <span className={cn('h-1.5 w-1.5 rounded-full', tone.dot)} />

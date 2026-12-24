@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useLinkToken } from '@/hooks/useLinkToken';
 import { authApi } from '@/lib/api/auth';
 import { getApiErrorMessage } from '@/lib/api/errors';
+import { missingFromPassword } from '@/lib/password-rules';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -60,17 +61,7 @@ export function ResetPassword() {
     checkLink();
   }, [token]);
 
-  const validatePassword = (pwd: string) => {
-    const errors: string[] = [];
-    if (pwd.length < 12) errors.push('Au moins 12 caractères');
-    if (!/[A-Z]/.test(pwd)) errors.push('Une majuscule');
-    if (!/[a-z]/.test(pwd)) errors.push('Une minuscule');
-    if (!/\d/.test(pwd)) errors.push('Un chiffre');
-    if (!/[!@#$%^&*(),.?":{}|<>_\-+=[\]\\;'`~]/.test(pwd)) errors.push('Un caractère spécial');
-    return errors;
-  };
-
-  const passwordErrors = validatePassword(password);
+  const passwordErrors = missingFromPassword(password);
   const passwordsMatch = password === confirmPassword;
 
   const handleSubmitTotp = async (e: React.FormEvent) => {

@@ -1,45 +1,9 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { addDays, parisToday } from '@/lib/date-utils';
+import { MONTH_NAMES, monthBounds, monthGrid, parisToday } from '@/lib/date-utils';
 import { cn } from '@/lib/utils';
 
-const FR_MONTHS_LONG = [
-  'Janvier',
-  'Février',
-  'Mars',
-  'Avril',
-  'Mai',
-  'Juin',
-  'Juillet',
-  'Août',
-  'Septembre',
-  'Octobre',
-  'Novembre',
-  'Décembre',
-];
 const FR_DAYS_MINI = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-
-function getMondayOf(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00');
-  const back = (d.getDay() + 6) % 7;
-  return addDays(dateStr, -back);
-}
-
-function getMonthGrid(year: number, month: number): string[] {
-  const mm = String(month + 1).padStart(2, '0');
-  const first = `${year}-${mm}-01`;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const last = `${year}-${mm}-${String(daysInMonth).padStart(2, '0')}`;
-  const start = getMondayOf(first);
-  const end = addDays(getMondayOf(last), 6);
-  const days: string[] = [];
-  let c = start;
-  while (c <= end) {
-    days.push(c);
-    c = addDays(c, 1);
-  }
-  return days;
-}
 
 interface MultiDatePickerProps {
   selected: Set<string>;
@@ -52,10 +16,7 @@ export function MultiDatePicker({ selected, onChange }: MultiDatePickerProps) {
   const [year, setYear] = useState(d.getFullYear());
   const [month, setMonth] = useState(d.getMonth());
 
-  const mm = String(month + 1).padStart(2, '0');
-  const firstDay = `${year}-${mm}-01`;
-  const lastDay = `${year}-${mm}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`;
-  const days = getMonthGrid(year, month);
+  const [firstDay, lastDay] = monthBounds(year, month);
 
   const prevMonth = () => {
     if (month === 0) {
@@ -80,13 +41,23 @@ export function MultiDatePicker({ selected, onChange }: MultiDatePickerProps) {
   return (
     <div className="rounded-xl border border-border bg-card p-3">
       <div className="mb-2 flex items-center justify-between">
-        <button type="button" onClick={prevMonth} className="rounded-lg p-1 hover:bg-muted">
+        <button
+          type="button"
+          onClick={prevMonth}
+          aria-label="Mois précédent"
+          className="rounded-lg p-1 hover:bg-muted"
+        >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <span className="text-sm font-semibold">
-          {FR_MONTHS_LONG[month]} {year}
+          {MONTH_NAMES[month]} {year}
         </span>
-        <button type="button" onClick={nextMonth} className="rounded-lg p-1 hover:bg-muted">
+        <button
+          type="button"
+          onClick={nextMonth}
+          aria-label="Mois suivant"
+          className="rounded-lg p-1 hover:bg-muted"
+        >
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
@@ -98,7 +69,7 @@ export function MultiDatePicker({ selected, onChange }: MultiDatePickerProps) {
         ))}
       </div>
       <div className="grid grid-cols-7 gap-0.5">
-        {days.map((date) => {
+        {monthGrid(year, month).map((date) => {
           const isCurrentMonth = date >= firstDay && date <= lastDay;
           const isSelected = selected.has(date);
           const dayNum = parseInt(date.split('-')[2], 10);
@@ -106,6 +77,7 @@ export function MultiDatePicker({ selected, onChange }: MultiDatePickerProps) {
             <button
               key={date}
               type="button"
+              aria-pressed={isSelected}
               disabled={!isCurrentMonth}
               onClick={() => toggle(date)}
               className={cn(

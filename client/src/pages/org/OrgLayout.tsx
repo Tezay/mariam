@@ -1,8 +1,3 @@
-/**
- * Director dashboard (org_admin): a cross-site view of the organization.
- * Shares its shell with the site dashboard so both stay visually identical;
- * only the navigation and the enabled top-bar features differ.
- */
 import {
   LayoutDashboard,
   BookOpen,

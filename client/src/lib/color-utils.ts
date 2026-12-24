@@ -1,13 +1,7 @@
 export interface EventPalette {
   bg: string;
-  card: string;
-  accent: string;
-  accentHover: string;
-  text: string;
-  textMuted: string;
   border: string;
-  button: string;
-  buttonText: string;
+  text: string;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -61,46 +55,13 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
-function relativeLuminance(r: number, g: number, b: number): number {
-  const [rs, gs, bs] = [r, g, b].map((c) => {
-    c /= 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
-}
-
-function contrastRatio(hex1: string, hex2: string): number {
-  const l1 = relativeLuminance(...hexToRgb(hex1));
-  const l2 = relativeLuminance(...hexToRgb(hex2));
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-/** Text colours keep a 4.5:1 contrast with their background (WCAG AA). */
+/** A pale card in the colour's hue; its text keeps a 4.5:1 contrast (WCAG AA). */
 export function generateEventPalette(hex: string): EventPalette {
-  const [h, s, l] = rgbToHsl(...hexToRgb(hex));
-
+  const [h, s] = rgbToHsl(...hexToRgb(hex));
   const bg = hslToHex(h, Math.min(s, 30), 96);
-  const card = hslToHex(h, Math.min(s, 35), 93);
   const border = hslToHex(h, Math.min(s, 40), 85);
-  const accent = hslToHex(h, Math.max(s, 50), Math.min(Math.max(l, 35), 50));
-  const accentHover = hslToHex(h, Math.max(s, 50), Math.min(Math.max(l, 25), 40));
-  const button = accent;
-
-  let text = hslToHex(h, Math.min(s, 30), 15);
-  let textMuted = hslToHex(h, Math.min(s, 20), 40);
-
-  if (contrastRatio(text, bg) < 4.5) {
-    text = hslToHex(h, Math.min(s, 20), 10);
-  }
-  if (contrastRatio(textMuted, bg) < 3) {
-    textMuted = hslToHex(h, Math.min(s, 15), 30);
-  }
-
-  const buttonText = contrastRatio(button, '#ffffff') >= 3 ? '#ffffff' : '#1a1a1a';
-
-  return { bg, card, accent, accentHover, text, textMuted, border, button, buttonText };
+  const text = hslToHex(h, Math.min(s, 30), 15);
+  return { bg, border, text };
 }
 
 export const EVENT_PRESET_COLORS = [

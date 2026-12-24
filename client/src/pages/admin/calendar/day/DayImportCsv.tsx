@@ -101,6 +101,7 @@ export function DayImportCsv({
       });
       const count = result.imported_count + result.replaced_count;
       notify.success(`${count} menu${count > 1 ? 's' : ''} importé${count > 1 ? 's' : ''}`);
+      reset();
       onImported();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Erreur lors de la confirmation.'));

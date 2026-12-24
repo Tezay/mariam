@@ -121,13 +121,14 @@ export function ImageUploader({
                   <button
                     type="button"
                     onClick={() => onServerRemove(img.id)}
-                    className="absolute right-1 top-1 rounded-full bg-destructive p-1 text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                    className="absolute right-1 top-1 rounded-full bg-destructive p-1 text-destructive-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+                    aria-label={`Supprimer l'image ${idx + 1}`}
                     title="Supprimer"
                   >
                     <X className="h-3 w-3" />
                   </button>
                   {onReorder && images.length > 1 && (
-                    <div className="absolute bottom-1 left-1 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="absolute bottom-1 left-1 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                       {idx > 0 && (
                         <button
                           type="button"
@@ -137,6 +138,7 @@ export function ImageUploader({
                             onReorder(ids);
                           }}
                           className="rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                          aria-label={`Déplacer l'image ${idx + 1} avant`}
                           title="Déplacer avant"
                         >
                           <ArrowLeft className="h-3 w-3" />
@@ -151,6 +153,7 @@ export function ImageUploader({
                             onReorder(ids);
                           }}
                           className="rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                          aria-label={`Déplacer l'image ${idx + 1} après`}
                           title="Déplacer après"
                         >
                           <ArrowRight className="h-3 w-3" />
@@ -175,23 +178,28 @@ export function ImageUploader({
       )}
 
       {slotsLeft > 0 && !disabled && (
-        <div
-          onDragOver={onDragOver}
-          onDragLeave={onDragLeave}
-          onDrop={onDrop}
-          onClick={() => inputRef.current?.click()}
-          className={`cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors ${
-            isDragOver
-              ? 'border-primary bg-primary/5'
-              : 'border-border hover:border-primary/50 hover:bg-muted/50'
-          } `}
-        >
-          <Upload className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Glissez-déposez ou cliquez pour ajouter</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            JPG, PNG, GIF, WebP, HEIC — {IMAGE_MAX_MB} Mo au plus — {slotsLeft} emplacement
-            {slotsLeft > 1 ? 's' : ''} restant{slotsLeft > 1 ? 's' : ''}
-          </p>
+        <>
+          <button
+            type="button"
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={onDrop}
+            onClick={() => inputRef.current?.click()}
+            className={`w-full rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
+              isDragOver
+                ? 'border-primary bg-primary/5'
+                : 'border-border hover:border-primary/50 hover:bg-muted/50'
+            }`}
+          >
+            <Upload className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+            <span className="block text-sm text-muted-foreground">
+              Glissez-déposez ou cliquez pour ajouter
+            </span>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              JPG, PNG, GIF, WebP, HEIC — {IMAGE_MAX_MB} Mo au plus — {slotsLeft} emplacement
+              {slotsLeft > 1 ? 's' : ''} restant{slotsLeft > 1 ? 's' : ''}
+            </span>
+          </button>
           <input
             ref={inputRef}
             type="file"
@@ -200,7 +208,7 @@ export function ImageUploader({
             onChange={onFileSelect}
             className="hidden"
           />
-        </div>
+        </>
       )}
 
       <p className="text-right text-xs text-muted-foreground">
@@ -239,7 +247,8 @@ function PendingImagePreview({
         <button
           type="button"
           onClick={onRemove}
-          className="absolute right-1 top-1 rounded-full bg-destructive p-1 text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100"
+          className="absolute right-1 top-1 rounded-full bg-destructive p-1 text-destructive-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          aria-label={`Retirer ${file.name}`}
           title="Retirer"
         >
           <X className="h-3 w-3" />

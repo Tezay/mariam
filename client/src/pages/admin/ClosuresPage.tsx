@@ -1,19 +1,21 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { closuresApi, type Closure } from '@/lib/api/closures';
 import { notify } from '@/lib/toast';
-import { parisNow, parisToday } from '@/lib/date-utils';
+import {
+  longDate,
+  MONTH_NAMES,
+  monthBounds,
+  monthGrid,
+  parisNow,
+  parisToday,
+} from '@/lib/date-utils';
+import { cn } from '@/lib/utils';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { InlineError } from '@/components/InlineError';
-import { getErrorType } from '@/lib/api/errors';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { getApiErrorMessage, getErrorType } from '@/lib/api/errors';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,44 +36,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { ClosuresIllustration } from '@/components/illustrations';
 import { Page } from '@/components/layout/Page';
+import { ClosureEditor, type ClosureTarget } from './calendar/closure/ClosureEditor';
 import { useSitePage, useSiteRef } from '@/contexts/SiteContext';
 import { Link } from 'react-router';
 
-interface ClosureFormData {
-  isSingleDay: boolean;
-  start_date: string;
-  end_date: string;
-  reason: string;
-  description: string;
-}
-
-const EMPTY_FORM: ClosureFormData = {
-  isSingleDay: true,
-  start_date: '',
-  end_date: '',
-  reason: '',
-  description: '',
-};
-
-const FR_MONTHS = [
-  'Janvier',
-  'Février',
-  'Mars',
-  'Avril',
-  'Mai',
-  'Juin',
-  'Juillet',
-  'Août',
-  'Septembre',
-  'Octobre',
-  'Novembre',
-  'Décembre',
-];
 const FR_DAYS_SHORT = ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di'];
 
-function toISO(year: number, month: number, day: number): string {
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
+const NO_CLOSURES: Closure[] = [];
 
 function formatDateShort(d: string): string {
   return new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', {
@@ -93,56 +64,31 @@ export function ClosuresPage() {
   const canEdit = role === 'admin' || role === 'editor';
   const today = parisToday();
 
-  const [closures, setClosures] = useState<Closure[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: ['calendar-closures', site.org, site.site, 'all'],
+    queryFn: () => closuresApi.list(site),
+  });
+  const closures = query.data ?? NO_CLOSURES;
+  // Every view of the site's closures: this page, the calendar and today's status.
+  const reload = () => queryClient.invalidateQueries({ queryKey: ['calendar-closures'] });
 
   const now = parisNow();
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth());
 
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingClosure, setEditingClosure] = useState<Closure | null>(null);
-  const [form, setForm] = useState<ClosureFormData>(EMPTY_FORM);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ClosureTarget | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const loadClosures = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const all = await closuresApi.list(site);
-      setClosures(all);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [site]);
-
-  useEffect(() => {
-    loadClosures();
-  }, [loadClosures]);
-
-  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-  const firstDayJS = new Date(calYear, calMonth, 1).getDay();
-  const startPad = (firstDayJS + 6) % 7;
-
-  const monthStart = toISO(calYear, calMonth, 1);
-  const monthEnd = toISO(calYear, calMonth, daysInMonth);
+  const [monthStart, monthEnd] = monthBounds(calYear, calMonth);
 
   const closuresInMonth = useMemo(
-    () => closures.filter((c) => c.start_date <= monthEnd && c.end_date >= monthStart),
+    () =>
+      closures
+        .filter((c) => c.start_date <= monthEnd && c.end_date >= monthStart)
+        .sort((a, b) => a.start_date.localeCompare(b.start_date)),
     [closures, monthStart, monthEnd]
-  );
-
-  const getClosuresForDay = useCallback(
-    (dayNum: number): Closure[] => {
-      const dateStr = toISO(calYear, calMonth, dayNum);
-      return closures.filter((c) => c.start_date <= dateStr && c.end_date >= dateStr);
-    },
-    [closures, calYear, calMonth]
   );
 
   const prevMonth = () => {
@@ -158,77 +104,15 @@ export function ClosuresPage() {
     } else setCalMonth((m) => m + 1);
   };
 
-  const openCreate = (prefillDate?: string) => {
-    setEditingClosure(null);
-    setForm({ ...EMPTY_FORM, start_date: prefillDate ?? '' });
-    setSaveError(null);
-    setIsDialogOpen(true);
-  };
-
-  const openEdit = (closure: Closure) => {
-    setEditingClosure(closure);
-    setForm({
-      isSingleDay: closure.start_date === closure.end_date,
-      start_date: closure.start_date,
-      end_date: closure.end_date,
-      reason: closure.reason ?? '',
-      description: closure.description ?? '',
-    });
-    setSaveError(null);
-    setIsDialogOpen(true);
-  };
-
-  const closeDialog = () => {
-    setIsDialogOpen(false);
-    setEditingClosure(null);
-    setForm(EMPTY_FORM);
-    setSaveError(null);
-  };
-
-  const validateForm = (): string | null => {
-    if (!form.start_date) return 'La date de début est requise.';
-    if (!form.isSingleDay && !form.end_date) return 'La date de fin est requise.';
-    if (!form.isSingleDay && form.end_date < form.start_date)
-      return 'La date de fin doit être après la date de début.';
-    return null;
-  };
-
-  const handleSave = async () => {
-    const validationError = validateForm();
-    if (validationError) {
-      setSaveError(validationError);
-      return;
-    }
-    setIsSaving(true);
-    setSaveError(null);
-    const payload = {
-      start_date: form.start_date,
-      end_date: form.isSingleDay ? form.start_date : form.end_date,
-      reason: form.reason.trim() || undefined,
-      description: form.description.trim() || undefined,
-    };
-    try {
-      if (editingClosure) {
-        await closuresApi.update(site, editingClosure.id, payload);
-      } else {
-        await closuresApi.create(site, payload);
-      }
-      closeDialog();
-      await loadClosures();
-    } catch {
-      setSaveError('Erreur lors de la sauvegarde. Veuillez réessayer.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   const handleDelete = async (id: number) => {
+    setIsDeleting(true);
     try {
       await closuresApi.remove(site, id);
-      await loadClosures();
-    } catch {
-      notify.error('Impossible de supprimer la fermeture');
+      await reload();
+    } catch (err) {
+      notify.error(getApiErrorMessage(err, 'Impossible de supprimer la fermeture'));
     } finally {
+      setIsDeleting(false);
       setDeletingId(null);
     }
   };
@@ -238,7 +122,7 @@ export function ClosuresPage() {
       description="Les jours où le restaurant ferme, annoncés aux étudiants à l'avance."
       action={
         canEdit && (
-          <Button onClick={() => openCreate()} className="gap-2">
+          <Button onClick={() => setEditing({})} className="gap-2">
             <Plus className="h-4 w-4" />
             Nouvelle fermeture
           </Button>
@@ -253,7 +137,7 @@ export function ClosuresPage() {
         Calendrier
       </Link>
 
-      {isLoading && (
+      {query.isPending && (
         <div className="flex flex-col gap-6 md:flex-row">
           <Skeleton className="h-96 rounded-2xl md:w-80 lg:w-96" />
           <div className="flex-1 space-y-3">
@@ -263,11 +147,11 @@ export function ClosuresPage() {
           </div>
         </div>
       )}
-      {!isLoading && Boolean(error) && (
-        <InlineError type={getErrorType(error)} onRetry={loadClosures} />
+      {query.isLoadingError && (
+        <InlineError type={getErrorType(query.error)} onRetry={() => query.refetch()} />
       )}
 
-      {!isLoading && !error && (
+      {query.data && (
         <div className="flex flex-col gap-6 md:flex-row">
           <div className="shrink-0 md:w-80 lg:w-96">
             <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
@@ -281,7 +165,7 @@ export function ClosuresPage() {
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <span className="text-sm font-semibold text-foreground">
-                  {FR_MONTHS[calMonth]} {calYear}
+                  {MONTH_NAMES[calMonth]} {calYear}
                 </span>
                 <button
                   type="button"
@@ -302,41 +186,40 @@ export function ClosuresPage() {
               </div>
 
               <div className="grid grid-cols-7">
-                {Array.from({ length: startPad }).map((_, i) => (
-                  <div key={`pad-${i}`} />
-                ))}
-                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
-                  const dateStr = toISO(calYear, calMonth, day);
-                  const dayCls = getClosuresForDay(day);
+                {monthGrid(calYear, calMonth).map((dateStr) => {
+                  if (dateStr < monthStart || dateStr > monthEnd) return <div key={dateStr} />;
+                  const closure = closures.find(
+                    (c) => c.start_date <= dateStr && c.end_date >= dateStr
+                  );
                   const isToday = dateStr === today;
-                  const hasClosure = dayCls.length > 0;
-
-                  const firstClosure = dayCls[0];
-                  const isStart = firstClosure?.start_date === dateStr;
-                  const isEnd = firstClosure?.end_date === dateStr;
-                  const isSingle = firstClosure
-                    ? firstClosure.start_date === firstClosure.end_date
-                    : false;
 
                   let roundCls = 'rounded-lg';
-                  if (firstClosure && !isSingle) {
-                    if (isStart) roundCls = 'rounded-l-lg rounded-r-none';
-                    else if (isEnd) roundCls = 'rounded-r-lg rounded-l-none';
-                    else if (hasClosure) roundCls = 'rounded-none';
+                  if (closure && closure.start_date !== closure.end_date) {
+                    if (closure.start_date === dateStr) roundCls = 'rounded-l-lg rounded-r-none';
+                    else if (closure.end_date === dateStr) roundCls = 'rounded-r-lg rounded-l-none';
+                    else roundCls = 'rounded-none';
                   }
 
                   return (
-                    <div key={day} className="aspect-square p-0.5">
+                    <div key={dateStr} className="aspect-square p-0.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          if (hasClosure) openEdit(dayCls[0]);
-                          else if (canEdit) openCreate(dateStr);
-                        }}
-                        disabled={!canEdit && !hasClosure}
-                        className={`flex h-full w-full items-center justify-center text-sm transition-colors ${roundCls} ${hasClosure ? 'bg-red-100 font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300' : 'text-foreground'} ${isToday ? 'ring-2 ring-inset ring-primary' : ''} ${hasClosure ? 'cursor-pointer hover:opacity-80' : canEdit ? 'cursor-pointer hover:bg-muted' : ''} `}
+                        aria-label={longDate(dateStr)}
+                        onClick={() =>
+                          setEditing(closure ? { closure } : { start: dateStr, end: dateStr })
+                        }
+                        disabled={!canEdit}
+                        className={cn(
+                          'flex h-full w-full items-center justify-center text-sm transition-colors',
+                          roundCls,
+                          closure
+                            ? 'bg-red-100 font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300'
+                            : 'text-foreground',
+                          isToday && 'ring-2 ring-inset ring-primary',
+                          canEdit && (closure ? 'hover:opacity-80' : 'hover:bg-muted')
+                        )}
                       >
-                        {day}
+                        {Number(dateStr.slice(-2))}
                       </button>
                     </div>
                   );
@@ -358,17 +241,17 @@ export function ClosuresPage() {
 
           <div className="min-w-0 flex-1">
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              {FR_MONTHS[calMonth]} {calYear}
+              {MONTH_NAMES[calMonth]} {calYear}
             </h2>
 
             {closuresInMonth.length === 0 ? (
               <EmptyState
                 illustration={<ClosuresIllustration />}
-                title={`Aucune fermeture en ${FR_MONTHS[calMonth].toLowerCase()}`}
+                title={`Aucune fermeture en ${MONTH_NAMES[calMonth].toLowerCase()}`}
                 description="Déclarez un jour ou une période, ou créez d'un coup les jours fériés et les vacances."
                 action={
                   canEdit && (
-                    <Button onClick={() => openCreate()} className="gap-2">
+                    <Button onClick={() => setEditing({})} className="gap-2">
                       <Plus className="h-4 w-4" />
                       Nouvelle fermeture
                     </Button>
@@ -377,204 +260,112 @@ export function ClosuresPage() {
               />
             ) : (
               <div className="flex flex-col gap-2">
-                {closuresInMonth
-                  .sort((a, b) => a.start_date.localeCompare(b.start_date))
-                  .map((closure) => {
-                    const isCurrent = closure.start_date <= today && closure.end_date >= today;
-                    const isPast = closure.end_date < today;
-                    const isConfirmingDelete = deletingId === closure.id;
+                {closuresInMonth.map((closure) => {
+                  const isCurrent = closure.start_date <= today && closure.end_date >= today;
+                  const isPast = closure.end_date < today;
+                  const isConfirmingDelete = deletingId === closure.id;
 
-                    return (
-                      <div
-                        key={closure.id}
-                        className={`flex items-start gap-3 rounded-xl border bg-card p-4 ${
-                          isCurrent
-                            ? 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/20'
-                            : isPast
-                              ? 'opacity-60'
-                              : 'border-border'
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-1 flex flex-wrap items-center gap-2">
-                            {isCurrent && (
-                              <Badge className="shrink-0 bg-red-500 text-xs text-white">
-                                EN COURS
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-sm font-semibold text-foreground">
-                            {formatDateRange(closure.start_date, closure.end_date)}
-                          </p>
-                          {closure.reason && (
-                            <p className="mt-0.5 text-sm text-muted-foreground">{closure.reason}</p>
-                          )}
-                          {closure.description && (
-                            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                              {closure.description}
-                            </p>
-                          )}
-
-                          {isConfirmingDelete && (
-                            <div className="mt-3 flex gap-2">
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                onClick={() => handleDelete(closure.id)}
-                              >
-                                Supprimer
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setDeletingId(null)}
-                              >
-                                Annuler
-                              </Button>
-                            </div>
+                  return (
+                    <div
+                      key={closure.id}
+                      className={`flex items-start gap-3 rounded-xl border bg-card p-4 ${
+                        isCurrent
+                          ? 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/20'
+                          : isPast
+                            ? 'opacity-60'
+                            : 'border-border'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1 flex flex-wrap items-center gap-2">
+                          {isCurrent && (
+                            <Badge className="shrink-0 bg-red-500 text-xs text-white">
+                              EN COURS
+                            </Badge>
                           )}
                         </div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {formatDateRange(closure.start_date, closure.end_date)}
+                        </p>
+                        {closure.reason && (
+                          <p className="mt-0.5 text-sm text-muted-foreground">{closure.reason}</p>
+                        )}
+                        {closure.description && (
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                            {closure.description}
+                          </p>
+                        )}
 
-                        {canEdit && !isConfirmingDelete && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => openEdit(closure)}>
-                                <Pencil className="mr-2 h-4 w-4" />
-                                Modifier
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                onClick={() => setDeletingId(closure.id)}
-                                className="text-destructive focus:text-destructive"
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Supprimer
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                        {isConfirmingDelete && (
+                          <div className="mt-3 flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              disabled={isDeleting}
+                              onClick={() => handleDelete(closure.id)}
+                            >
+                              Supprimer
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={isDeleting}
+                              onClick={() => setDeletingId(null)}
+                            >
+                              Annuler
+                            </Button>
+                          </div>
                         )}
                       </div>
-                    );
-                  })}
+
+                      {canEdit && !isConfirmingDelete && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Actions sur la fermeture"
+                              className="h-8 w-8 shrink-0"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setEditing({ closure })}>
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Modifier
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={() => setDeletingId(closure.id)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Supprimer
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       )}
 
-      <Dialog
-        open={isDialogOpen}
-        onOpenChange={(open) => {
-          if (!open) closeDialog();
+      <ClosureEditor
+        open={editing !== null}
+        closure={editing?.closure}
+        prefillStart={editing?.start}
+        prefillEnd={editing?.end}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          void reload();
         }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {editingClosure ? 'Modifier la fermeture' : 'Nouvelle fermeture exceptionnelle'}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="flex overflow-hidden rounded-xl border border-border">
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, isSingleDay: true, end_date: '' }))}
-                className={`flex-1 py-2 text-sm font-medium transition-colors ${
-                  form.isSingleDay
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                }`}
-              >
-                Jour unique
-              </button>
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, isSingleDay: false }))}
-                className={`flex-1 py-2 text-sm font-medium transition-colors ${
-                  !form.isSingleDay
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                }`}
-              >
-                Plage de dates
-              </button>
-            </div>
-
-            <div className={`grid gap-3 ${form.isSingleDay ? '' : 'grid-cols-2'}`}>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-foreground">
-                  {form.isSingleDay ? 'Date' : 'Début'}
-                </label>
-                <input
-                  type="date"
-                  value={form.start_date}
-                  onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value }))}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
-                />
-              </div>
-              {!form.isSingleDay && (
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-foreground">Fin</label>
-                  <input
-                    type="date"
-                    value={form.end_date}
-                    min={form.start_date}
-                    onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value }))}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                Raison <span className="font-normal text-muted-foreground">(optionnelle)</span>
-              </label>
-              <input
-                type="text"
-                maxLength={100}
-                placeholder="Vacances scolaires, Jour férié, Travaux…"
-                value={form.reason}
-                onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
-              />
-              <p className="mt-1 text-right text-xs text-muted-foreground">
-                {form.reason.length}/100
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                Note <span className="font-normal text-muted-foreground">(optionnelle)</span>
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Informations complémentaires…"
-                value={form.description}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                className="w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 md:text-sm"
-              />
-            </div>
-
-            {saveError && <p className="text-sm text-destructive">{saveError}</p>}
-          </div>
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={closeDialog} disabled={isSaving}>
-              Annuler
-            </Button>
-            <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving ? 'Enregistrement…' : 'Enregistrer'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      />
     </Page>
   );
 }

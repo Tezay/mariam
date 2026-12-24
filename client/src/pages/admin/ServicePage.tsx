@@ -1,14 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { useSiteRef, useSitePage } from '@/contexts/SiteContext';
 import { menusApi, type Menu, type MenuItem } from '@/lib/api/menus';
 import { menuItems, withItem } from '@/lib/menu-tree';
-import { categoriesApi, MenuCategory } from '@/lib/api/categories';
-import { closuresApi } from '@/lib/api/closures';
-import { sitesApi, type ServiceHours } from '@/lib/api/sites';
+import type { ServiceHours, SiteTodo } from '@/lib/api/sites';
+import { getApiErrorMessage, getErrorType } from '@/lib/api/errors';
 import { publicPageUrl } from '@/lib/public-page';
-import { backendWeekday, isInServiceHours } from '@/lib/utils';
-import { formatParisTime, longDate, nowInstant, parisNow, parisToday } from '@/lib/date-utils';
+import { addDays, formatParisTime, longDate, parisToday, weekdayOf } from '@/lib/date-utils';
+import { formatTime } from '@/lib/service-utils';
+import { notify } from '@/lib/toast';
+import { useServiceToday } from '@/hooks/useServiceToday';
+import { useSiteTodo } from '@/features/setup/useSiteTodo';
+import { InlineError } from '@/components/InlineError';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/dashboard/EmptyState';
@@ -29,26 +33,17 @@ import {
 } from 'lucide-react';
 import { CapacityCard } from './service/CapacityCard';
 
-const DAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-
-function nextServiceSlot(serviceHours: ServiceHours): string | null {
-  const now = parisNow();
-  const todayIdx = backendWeekday(now);
-  const curMin = now.getHours() * 60 + now.getMinutes();
-
-  for (let offset = 0; offset < 7; offset++) {
-    const dayIdx = (todayIdx + offset) % 7;
-    const slot = serviceHours[String(dayIdx)];
-    if (!slot) continue;
-    const [oh, om] = slot.open.split(':').map(Number);
-    const openMin = oh * 60 + om;
-    if (offset > 0 || curMin < openMin) {
-      const dayLabel =
-        offset === 0 ? "aujourd'hui" : offset === 1 ? 'demain' : DAY_NAMES[(dayIdx + 1) % 7];
-      return `Prochain service\u00a0: ${dayLabel} à ${slot.open}`;
-    }
-  }
-  return null;
+/** When the site next opens, today's service excepted once it has begun. */
+function nextServiceLabel(
+  opensToday: string | null,
+  next: SiteTodo['next_service'],
+  hours: ServiceHours
+): string {
+  if (opensToday) return `Prochain service\u00a0: aujourd'hui à ${formatTime(opensToday)}`;
+  if (!next) return 'Aucun service prévu prochainement.';
+  const day = next.date === addDays(parisToday(), 1) ? 'demain' : longDate(next.date);
+  const slot = hours[String(weekdayOf(next.date))];
+  return `Prochain service\u00a0: ${day}${slot ? ` à ${formatTime(slot.open)}` : ''}`;
 }
 
 interface ItemRowProps {
@@ -58,9 +53,8 @@ interface ItemRowProps {
 }
 
 function ItemRow({ item, isToggling, onToggle }: ItemRowProps) {
-  const isOut = !!item.is_out_of_stock;
-  const dishName = item.dish?.name ?? '';
-  const tags = item.dish?.tags ?? [];
+  const isOut = item.is_out_of_stock;
+  const { name, tags } = item.dish;
 
   return (
     <div
@@ -75,13 +69,13 @@ function ItemRow({ item, isToggling, onToggle }: ItemRowProps) {
         onCheckedChange={onToggle}
         disabled={isToggling}
         className={isOut ? 'mt-0.5 data-[state=unchecked]:bg-amber-400' : 'mt-0.5'}
-        aria-label={isOut ? 'Remettre en stock' : 'Signaler rupture'}
+        aria-label={`${name} : ${isOut ? 'remettre en stock' : 'signaler une rupture'}`}
       />
       <div className="min-w-0 flex-1">
         <p
           className={`text-sm font-medium leading-snug ${isOut ? 'text-muted-foreground line-through' : 'text-foreground'}`}
         >
-          {dishName || <span className="italic text-muted-foreground">Plat sans nom</span>}
+          {name}
         </p>
         {tags.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
@@ -111,9 +105,9 @@ function ItemRow({ item, isToggling, onToggle }: ItemRowProps) {
 }
 
 interface SummaryCardProps {
-  lastUpdated: Date | null;
+  lastUpdated: Date;
   duringService: boolean;
-  serviceHours: ServiceHours;
+  nextService: string;
   outOfStockCount: number;
   totalCount: number;
   hasMenu: boolean;
@@ -122,7 +116,7 @@ interface SummaryCardProps {
 function SummaryCard({
   lastUpdated,
   duringService,
-  serviceHours,
+  nextService,
   outOfStockCount,
   totalCount,
   hasMenu,
@@ -133,11 +127,9 @@ function SummaryCard({
         <p className="text-sm font-semibold text-foreground first-letter:uppercase">
           {longDate(parisToday())}
         </p>
-        {lastUpdated && (
-          <p className="mt-0.5 text-xs text-muted-foreground/70">
-            Mis à jour à {formatParisTime(lastUpdated)}
-          </p>
-        )}
+        <p className="mt-0.5 text-xs text-muted-foreground/70">
+          Mis à jour à {formatParisTime(lastUpdated)}
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -170,9 +162,7 @@ function SummaryCard({
       {!duringService && (
         <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2">
           <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <p className="text-xs text-muted-foreground">
-            {nextServiceSlot(serviceHours) ?? 'Aucun créneau de service configuré.'}
-          </p>
+          <p className="text-xs text-muted-foreground">{nextService}</p>
         </div>
       )}
     </div>
@@ -190,18 +180,22 @@ function ChefNoteCard({ value, saving, onChange, onBlur }: ChefNoteCardProps) {
   return (
     <div className="space-y-2 rounded-xl border border-border bg-card p-4">
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+        <label
+          htmlFor="service-chef-note"
+          className="flex items-center gap-1.5 text-sm font-medium text-foreground"
+        >
           <ChefHat className="h-4 w-4 text-muted-foreground" />
           Note du chef
-        </span>
+        </label>
         {saving && <span className="text-xs text-muted-foreground">Enregistrement…</span>}
       </div>
       <textarea
+        id="service-chef-note"
         rows={3}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
-        placeholder="Message affiché sur l'écran public…"
+        placeholder="Message affiché avec le menu…"
         maxLength={300}
         className="w-full resize-none rounded-lg border border-border bg-background px-2.5 py-2 text-base outline-none transition-shadow focus:ring-2 focus:ring-primary md:text-sm"
       />
@@ -252,72 +246,32 @@ export function ServicePage() {
   const navigate = useNavigate();
   const sitePage = useSitePage();
   const site = useSiteRef();
-  const today = parisToday();
+  const queryClient = useQueryClient();
+  const service = useServiceToday(site);
+  const { today, closure } = service;
+  const nextService = useSiteTodo(site).data?.next_service ?? null;
 
-  const [menu, setMenu] = useState<Menu | null>(null);
-  const [categories, setCategories] = useState<MenuCategory[]>([]);
-  const [serviceHours, setServiceHours] = useState<ServiceHours>({});
-  const [capacity, setCapacity] = useState<number | null>(null);
-  const [closure, setClosure] = useState<{ closed: boolean; reason?: string }>({ closed: false });
-  const [loading, setLoading] = useState(true);
+  const menuKey = ['service-menu', site.org, site.site, today];
+  const menuQuery = useQuery({
+    queryKey: menuKey,
+    queryFn: () => menusApi.get(site, today),
+    staleTime: 0,
+    refetchInterval: 60_000,
+  });
+  const menu = menuQuery.data ?? null;
 
-  const [togglingId, setTogglingId] = useState<number | null>(null);
-  const [chefNote, setChefNote] = useState('');
-  const [chefNoteSaving, setChefNoteSaving] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [togglingIds, setTogglingIds] = useState<number[]>([]);
+  // What is being typed, so that the minute's refresh does not write over it.
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [noteSaving, setNoteSaving] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const duringService = !closure.closed && isInServiceHours(serviceHours);
   const items = menu ? menuItems(menu) : [];
-  const outOfStockCount = items.filter((i) => i.is_out_of_stock).length;
-  const totalCount = items.length;
-  const published = !!menu && menu.status === 'published';
-
-  const loadMenu = useCallback(async () => {
-    try {
-      const menuRes = await menusApi.get(site, today);
-      setMenu(menuRes ?? null);
-      setChefNote((prev) => menuRes?.chef_note ?? prev);
-      setLastUpdated(nowInstant());
-    } catch {
-      /* The next poll tries again. */
-    }
-  }, [site, today]);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [menuRes, catRes, own, closuresRes] = await Promise.all([
-        menusApi.get(site, today).catch(() => null),
-        categoriesApi.list(site).catch(() => []),
-        sitesApi.getOwn(site).catch(() => null),
-        closuresApi.list(site, { from: today, to: today }).catch(() => []),
-      ]);
-      const serviceDays = own?.service_days ?? [0, 1, 2, 3, 4];
-      const current = closuresRes[0];
-      setClosure({
-        closed: !serviceDays.includes(backendWeekday()) || !!current,
-        reason: current?.reason ?? undefined,
-      });
-      setMenu(menuRes ?? null);
-      setChefNote(menuRes?.chef_note ?? '');
-      setCategories(catRes);
-      setServiceHours(own?.service_hours ?? {});
-      setCapacity(own?.service_capacity ?? null);
-      setLastUpdated(nowInstant());
-    } finally {
-      setLoading(false);
-    }
-  }, [site, today]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  useEffect(() => {
-    const id = setInterval(loadMenu, 60_000);
-    return () => clearInterval(id);
-  }, [loadMenu]);
+  const published = menu?.status === 'published';
+  const serviceDay = service.site?.service_days.includes(weekdayOf(today)) ?? false;
+  const hours = service.site?.service_hours ?? {};
+  const opensToday =
+    service.status?.color === 'amber' ? hours[String(weekdayOf(today))].open : null;
 
   useEffect(() => {
     const handler = () => setIsFullscreen(!!document.fullscreenElement);
@@ -331,45 +285,64 @@ export function ServicePage() {
   };
 
   const handleToggleStock = async (item: MenuItem) => {
-    if (!menu || togglingId === item.id) return;
-    setTogglingId(item.id);
+    if (togglingIds.includes(item.id)) return;
+    setTogglingIds((ids) => [...ids, item.id]);
     try {
       const updated = await menusApi.setItemStock(site, today, item.id, !item.is_out_of_stock);
-      setMenu((prev) => (prev ? withItem(prev, updated) : prev));
-    } catch {
-      /* The switch stays as it was. */
+      await queryClient.cancelQueries({ queryKey: menuKey });
+      queryClient.setQueryData<Menu | null>(menuKey, (prev) => prev && withItem(prev, updated));
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, "La rupture n'a pas été enregistrée."));
     } finally {
-      setTogglingId(null);
+      setTogglingIds((ids) => ids.filter((id) => id !== item.id));
     }
   };
 
-  const handleChefNoteBlur = async () => {
-    if (!menu || chefNote === (menu.chef_note ?? '')) return;
-    setChefNoteSaving(true);
+  const handleNoteBlur = async () => {
+    if (!menu || noteDraft === null) return;
+    if (noteDraft === (menu.chef_note ?? '')) {
+      setNoteDraft(null);
+      return;
+    }
+    setNoteSaving(true);
     try {
-      setMenu(await menusApi.setChefNote(site, today, chefNote || null));
+      const updated = await menusApi.setChefNote(site, today, noteDraft || null);
+      await queryClient.cancelQueries({ queryKey: menuKey });
+      queryClient.setQueryData(menuKey, updated);
+      setNoteDraft((draft) => (draft === noteDraft ? null : draft));
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, "La note n'a pas été enregistrée."));
     } finally {
-      setChefNoteSaving(false);
+      setNoteSaving(false);
     }
   };
 
-  const renderLeafItems = (category: MenuCategory) => {
-    const leafItems = items
-      .filter((i) => i.category_id === category.id)
-      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    if (leafItems.length === 0) return null;
-
+  const renderCategory = (category: Menu['categories'][number]) => {
+    const { items: dishes = [], subcategories = [] } = category;
+    if (subcategories.length > 0) {
+      const filled = subcategories.filter((sub) => sub.items?.length);
+      if (filled.length === 0) return null;
+      return (
+        <div key={category.id} className="space-y-4">
+          <h3 className="font-semibold text-foreground">{category.label}</h3>
+          <div className="space-y-4 border-l-2 border-border pl-4">
+            {filled.map(renderCategory)}
+          </div>
+        </div>
+      );
+    }
+    if (dishes.length === 0) return null;
     return (
       <div key={category.id} className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {category.label}
         </p>
         <div className="space-y-1.5">
-          {leafItems.map((item) => (
+          {dishes.map((item) => (
             <ItemRow
               key={item.id}
               item={item}
-              isToggling={togglingId === item.id}
+              isToggling={togglingIds.includes(item.id)}
               onToggle={() => handleToggleStock(item)}
             />
           ))}
@@ -378,25 +351,22 @@ export function ServicePage() {
     );
   };
 
-  const renderCategory = (cat: MenuCategory) => {
-    const hasSubs = (cat.subcategories?.length ?? 0) > 0;
-    if (hasSubs) {
-      const subContent = cat
-        .subcategories!.sort((a, b) => a.order - b.order)
-        .map((sub) => renderLeafItems(sub))
-        .filter(Boolean);
-      if (subContent.length === 0) return null;
-      return (
-        <div key={cat.id} className="space-y-4">
-          <h3 className="font-semibold text-foreground">{cat.label}</h3>
-          <div className="space-y-4 border-l-2 border-border pl-4">{subContent}</div>
-        </div>
-      );
-    }
-    return renderLeafItems(cat);
-  };
+  const loadError = service.error ?? (menuQuery.isLoadingError ? menuQuery.error : null);
+  if (loadError) {
+    return (
+      <Page>
+        <InlineError
+          type={getErrorType(loadError)}
+          onRetry={() => {
+            service.retry();
+            void menuQuery.refetch();
+          }}
+        />
+      </Page>
+    );
+  }
 
-  if (loading) {
+  if (service.isLoading || menuQuery.isPending) {
     return (
       <Page>
         <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
@@ -423,11 +393,11 @@ export function ServicePage() {
     <Page>
       <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
         <div className="order-2 min-w-0 lg:order-1">
-          {closure.closed && !published ? (
+          {closure || (!serviceDay && !published) ? (
             <EmptyState
               illustration={<ClosuresIllustration />}
               title="Restaurant fermé aujourd'hui"
-              description={closure.reason ?? "Aucun service n'est prévu ce jour."}
+              description={closure?.reason ?? "Aucun service n'est prévu ce jour."}
             />
           ) : !published ? (
             <EmptyState
@@ -441,31 +411,28 @@ export function ServicePage() {
               }
             />
           ) : (
-            <div className="space-y-6">
-              {[...categories]
-                .sort((a, b) => a.order - b.order)
-                .map((cat) => renderCategory(cat))
-                .filter(Boolean)}
-            </div>
+            <div className="space-y-6">{menu.categories.map(renderCategory)}</div>
           )}
         </div>
 
         <aside className="order-1 space-y-4 self-start lg:sticky lg:top-6 lg:order-2">
           <SummaryCard
-            lastUpdated={lastUpdated}
-            duringService={duringService}
-            serviceHours={serviceHours}
-            outOfStockCount={outOfStockCount}
-            totalCount={totalCount}
+            lastUpdated={new Date(menuQuery.dataUpdatedAt)}
+            duringService={service.status?.isOpen ?? false}
+            nextService={nextServiceLabel(opensToday, nextService, hours)}
+            outOfStockCount={items.filter((item) => item.is_out_of_stock).length}
+            totalCount={items.length}
             hasMenu={published}
           />
-          {!closure.closed && capacity != null && <CapacityCard capacity={capacity} />}
+          {!closure && (serviceDay || published) && service.site?.service_capacity != null && (
+            <CapacityCard capacity={service.site.service_capacity} />
+          )}
           {published && (
             <ChefNoteCard
-              value={chefNote}
-              saving={chefNoteSaving}
-              onChange={setChefNote}
-              onBlur={handleChefNoteBlur}
+              value={noteDraft ?? menu.chef_note ?? ''}
+              saving={noteSaving}
+              onChange={setNoteDraft}
+              onBlur={handleNoteBlur}
             />
           )}
           <ActionsCard

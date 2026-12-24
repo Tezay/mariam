@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { isAxiosError } from 'axios';
 import { CheckCircle2, Link2Off, MailX } from 'lucide-react';
 import { weeklyEmailsApi } from '@/lib/api/weekly-emails';
-import { getApiErrorMessage } from '@/lib/api/errors';
+import { getApiErrorMessage, getProblemCode } from '@/lib/api/errors';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/Logo';
 import { Spinner } from '@/components/ui/spinner';
@@ -23,7 +22,7 @@ export function Unsubscribe() {
       await weeklyEmailsApi.unsubscribe(token);
       setStep('done');
     } catch (err) {
-      if (isAxiosError(err) && err.response?.status === 404) {
+      if (getProblemCode(err) === 'link_invalid') {
         setStep('invalid');
         return;
       }

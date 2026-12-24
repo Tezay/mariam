@@ -4,18 +4,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Page } from '@/components/layout/Page';
 import { publicPageUrl } from '@/lib/public-page';
 import { MENU_DAYS_MAX, SERVICES, TEXT_MAX } from '@/lib/site-profile';
-import { UnsavedChanges } from './settings/UnsavedChanges';
+import { SettingsForm } from './settings/SettingsForm';
+import type { SettingsState } from './settings/useSettingsState';
 import { CountedField } from './public-page/CountedField';
 import { DeclarationsField } from './public-page/DeclarationsField';
 import { GalleryField } from './public-page/GalleryField';
 import { LinksField } from './public-page/LinksField';
 import { MediaField } from './public-page/MediaField';
-import { usePublicPageState } from './public-page/usePublicPageState';
-import { useSitePage } from '@/contexts/SiteContext';
+import { useSiteImages } from './public-page/useSiteImages';
+import { useSitePage, useSiteRef } from '@/contexts/SiteContext';
 
 function DaysField({
   id,
@@ -57,33 +56,11 @@ function DaysField({
 }
 
 export function PublicPagePage() {
-  const state = usePublicPageState();
+  const site = useSiteRef();
   const sitePage = useSitePage();
-  const { site, form, update, images, busyMedia } = state;
-
-  if (state.isLoading) {
-    return (
-      <Page width="reading">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Skeleton key={index} className="h-64 rounded-xl" />
-        ))}
-      </Page>
-    );
-  }
-
-  if (!form) {
-    return (
-      <Page width="reading">
-        <p className="text-sm text-muted-foreground">
-          La page n'a pas pu être chargée. Rechargez pour réessayer.
-        </p>
-      </Page>
-    );
-  }
 
   return (
-    <Page
-      width="reading"
+    <SettingsForm
       description={
         <>
           Ce que les étudiants découvrent de votre restaurant en ligne. L'adresse, les paiements et
@@ -106,6 +83,17 @@ export function PublicPagePage() {
         </Button>
       }
     >
+      {(state) => <PublicPageFields state={state} />}
+    </SettingsForm>
+  );
+}
+
+function PublicPageFields({ state }: { state: SettingsState }) {
+  const { own, form, update } = state;
+  const images = useSiteImages(state);
+
+  return (
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Présentation</CardTitle>
@@ -141,24 +129,24 @@ export function PublicPagePage() {
           <MediaField
             label="Logo"
             help="Affiché à côté du nom. Un format carré rend le mieux ; un fond transparent est gardé."
-            url={images.logo}
+            url={own.logo_url ?? null}
             shape="square"
-            busy={busyMedia === 'logo'}
+            busy={images.busyMedia === 'logo'}
             removeTitle="Retirer le logo ?"
-            onPick={(file) => state.putMedia('logo', file)}
-            onRemove={() => state.deleteMedia('logo')}
+            onPick={(file) => images.putMedia('logo', file)}
+            onRemove={() => images.deleteMedia('logo')}
           />
           <MediaField
             label="Photo de couverture"
             help="La grande image en haut de votre page, reprise quand le lien est partagé. Choisissez une photo en paysage."
-            url={images.cover}
+            url={own.cover_url}
             shape="wide"
-            busy={busyMedia === 'cover'}
+            busy={images.busyMedia === 'cover'}
             removeTitle="Retirer la photo de couverture ?"
-            onPick={(file) => state.putMedia('cover', file)}
-            onRemove={() => state.deleteMedia('cover')}
+            onPick={(file) => images.putMedia('cover', file)}
+            onRemove={() => images.deleteMedia('cover')}
           />
-          <GalleryField state={state} />
+          <GalleryField photos={own.photos} images={images} />
         </CardContent>
       </Card>
 
@@ -265,8 +253,6 @@ export function PublicPagePage() {
           />
         </CardContent>
       </Card>
-
-      <UnsavedChanges hasChanges={state.hasChanges} isSaving={state.isSaving} onSave={state.save} />
-    </Page>
+    </>
   );
 }

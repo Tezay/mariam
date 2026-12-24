@@ -30,21 +30,19 @@ export function AddDishCombobox({ categoryId, editor, compact }: AddDishCombobox
     if (!open || dishes.length > 0) return;
     setLoading(true);
     dishesApi
-      .listAll(site, { sort: 'name' })
+      .listAll(site, { category_ids: String(categoryId), sort: 'name' })
       .then(setDishes)
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [site, open, dishes.length]);
+  }, [site, categoryId, open, dishes.length]);
 
   const existingDishIds = new Set(
     editor.items.filter((i) => i.category_id === categoryId).map((i) => i.dish_id)
   );
-  const available = dishes.filter(
-    (d) => d.category_id === categoryId && !existingDishIds.has(d.id)
-  );
+  const available = dishes.filter((d) => !existingDishIds.has(d.id));
 
   const handleSelect = (dish: Dish) => {
-    editor.addItem(categoryId, dish.id, dish);
+    editor.addItem(categoryId, dish);
     setOpen(false);
   };
 

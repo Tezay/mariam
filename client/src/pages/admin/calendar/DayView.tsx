@@ -1,19 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CalendarOff, Pencil } from 'lucide-react';
 import type { News } from '@/lib/api/news';
 import type { MenuCategory } from '@/lib/api/categories';
-import { addDays, parisToday } from '@/lib/date-utils';
+import { addDays, getMondayOf, longDate, parisToday, weekdayOf } from '@/lib/date-utils';
 import { cn } from '@/lib/utils';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { AdminDayDisplay } from './day/AdminDayDisplay';
 import type { CalendarData } from './useCalendarData';
@@ -24,21 +14,10 @@ import { ClosureEditor } from './closure/ClosureEditor';
 const FR_DAYS_SHORT = ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di'];
 const FR_DAYS_LONG = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function formatClosureRange(start: string, end: string): string {
-  const fmt = (d: string) =>
-    new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-  return start === end ? `Le ${fmt(start)}` : `Du ${fmt(start)} au ${fmt(end)}`;
+  const [from, to] = [start, end].map((day) => longDate(day, { weekday: false }));
+  return start === end ? `Le ${from}` : `Du ${from} au ${to}`;
 }
-
-function getMondayOfWeek(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00');
-  const back = (d.getDay() + 6) % 7;
-  return addDays(dateStr, -back);
-}
-
-// ─── ClosureScreen ────────────────────────────────────────────────────────────
 
 interface ClosureScreenProps {
   closure: Closure;
@@ -89,8 +68,6 @@ function ClosureScreen({ closure, canEdit, onReload }: ClosureScreenProps) {
   );
 }
 
-// ─── DayDot ───────────────────────────────────────────────────────────────────
-
 function DayDot({ dayData }: { dayData?: CalendarData[string] }) {
   const hasClosure = !!dayData?.closure;
   const hasMenu = !!dayData?.menu;
@@ -104,8 +81,6 @@ function DayDot({ dayData }: { dayData?: CalendarData[string] }) {
     </div>
   );
 }
-
-// ─── DayView ─────────────────────────────────────────────────────────────────
 
 interface DayViewProps {
   selectedDate: string;
@@ -133,57 +108,21 @@ export function DayView({
   onStartOnboarding,
 }: DayViewProps) {
   const today = parisToday();
-  const weekStart = getMondayOfWeek(selectedDate);
-  const serviceDaySet = new Set(serviceDays);
-
-  const [weekOffset, setWeekOffset] = useState(0);
-  const [animKey, setAnimKey] = useState(0);
-  const [editorDirty, setEditorDirty] = useState(false);
-  const [pendingDate, setPendingDate] = useState<string | null>(null);
-
-  useEffect(() => {
-    onDirtyChange?.(editorDirty);
-  }, [editorDirty, onDirtyChange]);
-
-  const currentWeekStart = addDays(weekStart, weekOffset * 7);
-
-  // Only show service days in the strip
-  const allWeekDays = Array.from({ length: 7 }, (_, i) => addDays(currentWeekStart, i));
-  const currentWeekDays = allWeekDays.filter((date) => {
-    const mariamDay = (new Date(date + 'T12:00:00').getDay() + 6) % 7;
-    return serviceDaySet.has(mariamDay);
-  });
-
-  const prevWeek = () => setWeekOffset((o) => o - 1);
-  const nextWeek = () => setWeekOffset((o) => o + 1);
-
-  const handleDateChange = (date: string) => {
-    if (editorDirty) {
-      setPendingDate(date);
-      return;
-    }
-    onDateChange(date);
-    setAnimKey((k) => k + 1);
-  };
-
-  const confirmNavigation = () => {
-    if (!pendingDate) return;
-    onDateChange(pendingDate);
-    setPendingDate(null);
-    setAnimKey((k) => k + 1);
-  };
+  const monday = getMondayOf(selectedDate);
+  const currentWeekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((date) =>
+    serviceDays.includes(weekdayOf(date))
+  );
 
   const dayData = data[selectedDate];
   const closure = dayData?.closure ?? null;
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      {/* ─── Week strip ─── */}
       <div className="shrink-0 border-b border-border bg-card px-2 py-2">
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={prevWeek}
+            onClick={() => onDateChange(addDays(selectedDate, -7))}
             className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted"
             aria-label="Semaine précédente"
           >
@@ -191,7 +130,6 @@ export function DayView({
           </button>
 
           <div className="relative flex flex-1 p-0.5">
-            {/* Animated selection pill (non-closure days only) */}
             {(() => {
               const selectedIdx = currentWeekDays.indexOf(selectedDate);
               const isSelectedClosure = !!data[selectedDate]?.closure;
@@ -212,7 +150,7 @@ export function DayView({
             })()}
             {currentWeekDays.map((date) => {
               const dayNum = parseInt(date.split('-')[2], 10);
-              const mariamDay = (new Date(date + 'T12:00:00').getDay() + 6) % 7;
+              const mariamDay = weekdayOf(date);
               const isToday = date === today;
               const isSelected = date === selectedDate;
               const isClosure = !!data[date]?.closure;
@@ -221,10 +159,9 @@ export function DayView({
                 <button
                   key={date}
                   type="button"
-                  onClick={() => {
-                    handleDateChange(date);
-                    setWeekOffset(0);
-                  }}
+                  aria-pressed={isSelected}
+                  aria-label={longDate(date)}
+                  onClick={() => onDateChange(date)}
                   className={cn(
                     'relative z-10 flex flex-1 flex-col items-center rounded-xl py-1.5 transition-colors',
                     isClosure && !isSelected && 'opacity-70',
@@ -234,7 +171,6 @@ export function DayView({
                   )}
                   style={isClosure ? CLOSURE_HATCH_STYLE : undefined}
                 >
-                  {/* Short label on mobile, full name on md+ */}
                   <span
                     className={cn(
                       'text-[0.625rem] font-semibold uppercase md:hidden',
@@ -252,7 +188,6 @@ export function DayView({
                     {FR_DAYS_LONG[mariamDay]}
                   </span>
 
-                  {/* Day number */}
                   <span
                     className={cn(
                       'mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold',
@@ -273,7 +208,7 @@ export function DayView({
 
           <button
             type="button"
-            onClick={nextWeek}
+            onClick={() => onDateChange(addDays(selectedDate, 7))}
             className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted"
             aria-label="Semaine suivante"
           >
@@ -282,12 +217,11 @@ export function DayView({
         </div>
       </div>
 
-      {/* ─── Day content ─── */}
       {closure ? (
         <ClosureScreen closure={closure} canEdit={canEdit} onReload={onReload} />
       ) : (
         <div
-          key={animKey}
+          key={selectedDate}
           className="flex flex-1 flex-col overflow-hidden duration-150 animate-in fade-in"
         >
           <AdminDayDisplay
@@ -298,38 +232,11 @@ export function DayView({
             events={dayData?.events ?? []}
             onEditEvent={onEditEvent}
             onReload={onReload}
-            onDirtyChange={setEditorDirty}
+            onDirtyChange={onDirtyChange}
             onStartOnboarding={onStartOnboarding}
           />
         </div>
       )}
-
-      {/* ─── Dirty guard dialog ─── */}
-      <AlertDialog
-        open={pendingDate !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDate(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Modifications non sauvegardées</AlertDialogTitle>
-            <AlertDialogDescription>
-              Vous avez des modifications non enregistrées sur ce menu. Si vous changez de jour,
-              elles seront perdues.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPendingDate(null)}>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmNavigation}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Continuer sans sauvegarder
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

@@ -9,14 +9,18 @@ export type ConflictMode = 'replace' | 'ignore' | 'add';
 export type CopyDirection = 'export' | 'import';
 
 export const CONFLICT_OPTIONS: { value: ConflictMode; label: string; desc: string }[] = [
-  { value: 'add', label: 'Ajouter', desc: 'Ajoute aux items existants' },
+  { value: 'add', label: 'Ajouter', desc: 'Ajoute aux plats déjà prévus' },
   { value: 'replace', label: 'Remplacer', desc: 'Écrase les catégories concernées' },
   { value: 'ignore', label: 'Ignorer', desc: 'Saute les jours déjà remplis' },
 ];
 
-/** Without the id of a saved item, so that it can be saved elsewhere. */
-function asNewItem({ category_id, dish_id, order, is_out_of_stock }: EditorItem): MenuItemInput {
-  return { category_id, dish_id, order, is_out_of_stock };
+/** A dish stands once in its category: the first one is kept. */
+function withoutRepeats(items: MenuItemInput[]): MenuItemInput[] {
+  const seen = new Set<string>();
+  return items.filter(({ category_id, dish_id }) => {
+    const place = `${category_id}:${dish_id}`;
+    return !seen.has(place) && seen.add(place);
+  });
 }
 
 /** True when the menu was written, false when it was left alone. */
@@ -29,20 +33,15 @@ async function applyItemsToDate(
   const existing = await menusApi.get(site, date);
   if (mode === 'ignore' && existing) return false;
 
-  const base = editorItems(existing).map(asNewItem);
-  const clean = sourceItems.map(asNewItem);
+  // Neither id nor stock: those belong to the day the dish comes from.
+  const copies = sourceItems.map(({ category_id, dish_id }) => ({ category_id, dish_id }));
+  // Only the categories the source brings are replaced.
+  const replaced = new Set(mode === 'replace' ? copies.map((item) => item.category_id) : []);
+  const kept = editorItems(existing)
+    .filter((item) => !replaced.has(item.category_id))
+    .map(({ id, category_id, dish_id }) => ({ id, category_id, dish_id }));
 
-  let items: MenuItemInput[];
-  if (mode === 'replace') {
-    // Only the categories the source brings are replaced.
-    const cats = new Set(clean.map((i) => i.category_id));
-    items = [...base.filter((i) => !cats.has(i.category_id)), ...clean];
-  } else if (mode === 'add') {
-    items = [...base, ...clean];
-  } else {
-    items = clean;
-  }
-
+  const items = withoutRepeats([...kept, ...copies]);
   await menusApi.put(site, date, items, existing?.chef_note ?? null);
   return true;
 }
@@ -86,6 +85,10 @@ export function useMenuCopy({
       );
       return;
     }
+    if (direction === 'export' && sourceItems.length === 0) {
+      setError('Aucun plat à copier.');
+      return;
+    }
     setIsSaving(true);
     setError(null);
 
@@ -115,7 +118,6 @@ export function useMenuCopy({
         }
         if (merged.length === 0) {
           setError('Aucun plat trouvé sur les dates choisies.');
-          setIsSaving(false);
           return;
         }
         await applyItemsToDate(site, targetDate!, merged, conflictMode);

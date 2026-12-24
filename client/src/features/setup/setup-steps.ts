@@ -77,8 +77,8 @@ export const SETUP: Record<SetupKey, StepInfo> = {
   },
   capacity: {
     group: 'Fiche du restaurant',
-    label: "Capacité d'accueil",
-    description: 'Le nombre de places, pour signaler en direct quand la salle est pleine.',
+    label: 'Capacité maximale',
+    description: 'Le nombre de repas par service, pour signaler en direct quand il est atteint.',
     action: 'Indiquer',
     icon: Gauge,
     page: '/settings/hours',

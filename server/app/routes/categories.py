@@ -1,7 +1,7 @@
 from flask_smorest import Blueprint
 
 from ..extensions import db
-from ..models import CategorySubstitution, DishCatalog, MenuItem, Restaurant
+from ..models import AuditLog, CategorySubstitution, DishCatalog, MenuItem, Restaurant
 from ..models.category import MenuCategory
 from ..problems import Problem
 from ..schemas.categories import (
@@ -133,7 +133,7 @@ def create_category(body, org: str, site: str):
             )
         move_menu_dishes(parent_id, category.id)
     audit(
-        'category_create', restaurant,
+        AuditLog.ACTION_CATEGORY_CREATE, restaurant,
         target_type='menu_category', target_id=category.id,
         details={'label': label, 'parent_id': parent_id},
     )
@@ -182,7 +182,7 @@ def patch_category(body, org: str, site: str, category_id: int):
         if field in body:
             setattr(category, field, body[field])
     audit(
-        'category_update', restaurant,
+        AuditLog.ACTION_CATEGORY_UPDATE, restaurant,
         target_type='menu_category', target_id=category.id,
         details={'updated_fields': sorted(body)},
     )
@@ -205,7 +205,7 @@ def delete_category(org: str, site: str, category_id: int):
         raise refusal
     _release_menus(subtree)
     audit(
-        'category_delete', restaurant,
+        AuditLog.ACTION_CATEGORY_DELETE, restaurant,
         target_type='menu_category', target_id=category.id, details={'label': category.label},
     )
     db.session.delete(category)

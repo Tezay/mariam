@@ -5,7 +5,7 @@ from datetime import timedelta
 from flask_smorest import Blueprint
 
 from ..extensions import db
-from ..models import DishCatalog, ImportSession, Menu, MenuItem, Restaurant
+from ..models import AuditLog, DishCatalog, ImportSession, Menu, MenuItem, Restaurant
 from ..models.category import MenuCategory
 from ..problems import Problem
 from ..schemas.common import FileUploadSchema
@@ -334,7 +334,7 @@ def confirm_menu_import(body, org: str, site: str, import_id: str):
                 ))
 
     audit(
-        'csv_import', restaurant,
+        AuditLog.ACTION_MENU_IMPORT, restaurant,
         details={
             'filename': session.filename,
             'imported_count': imported,
@@ -442,7 +442,7 @@ def confirm_dish_import(body, org: str, site: str, import_id: str):
     skipped = len(dishes) - created
 
     audit(
-        'catalog_import', restaurant,
+        AuditLog.ACTION_DISH_IMPORT, restaurant,
         details={
             'filename': session.filename,
             'category_id': body['category_id'],

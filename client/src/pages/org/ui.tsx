@@ -1,6 +1,3 @@
-/**
- * Small presentational primitives shared across the director dashboard.
- */
 import type { ComponentType, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -12,12 +9,10 @@ type Icon = ComponentType<IconProps>;
 export function StatTile({
   label,
   value,
-  hint,
   icon: IconComp,
 }: {
   label: string;
   value: ReactNode;
-  hint?: string;
   icon?: Icon;
 }) {
   return (
@@ -31,7 +26,6 @@ export function StatTile({
       <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
         {value}
       </div>
-      {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
 }
@@ -54,26 +48,5 @@ export function StatusPill({ active }: { active: boolean }) {
       />
       {active ? 'Actif' : 'Inactif'}
     </span>
-  );
-}
-
-export const inputClass =
-  'w-full rounded-lg border border-input bg-background px-3 py-2 text-base md:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-export function PrimaryButton({
-  children,
-  className,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      className={cn(
-        'inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50',
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </button>
   );
 }

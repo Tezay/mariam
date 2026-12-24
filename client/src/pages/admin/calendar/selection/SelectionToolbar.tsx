@@ -23,13 +23,14 @@ export function SelectionToolbar({
 }: SelectionToolbarProps) {
   const count = selection.selectedItemCount;
   const single = count === 1;
-  const singleOos = single && (selectedItems[0]?.is_out_of_stock ?? false);
+  const singleOos = single && selectedItems[0]?.is_out_of_stock;
 
   return (
     <>
       <button
         type="button"
         onClick={selection.clearSelection}
+        aria-label="Annuler la sélection"
         className="shrink-0 rounded-lg p-1 text-muted-foreground hover:bg-muted"
       >
         <X className="h-4 w-4" />
@@ -48,7 +49,7 @@ export function SelectionToolbar({
             onClick={onMarkInStock}
           >
             <Package className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Remettre en stock</span>
+            <span className="sr-only sm:not-sr-only">Remettre en stock</span>
           </Button>
         ) : (
           <Button
@@ -58,7 +59,7 @@ export function SelectionToolbar({
             onClick={onMarkOos}
           >
             <PackageX className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Marquer épuisé</span>
+            <span className="sr-only sm:not-sr-only">Marquer épuisé</span>
           </Button>
         )
       ) : (
@@ -70,7 +71,7 @@ export function SelectionToolbar({
             onClick={onMarkOos}
           >
             <PackageX className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Marquer tout épuisé</span>
+            <span className="sr-only sm:not-sr-only">Marquer tout épuisé</span>
           </Button>
           <Button
             size="sm"
@@ -79,7 +80,7 @@ export function SelectionToolbar({
             onClick={onMarkInStock}
           >
             <Package className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Tout remettre en stock</span>
+            <span className="sr-only sm:not-sr-only">Tout remettre en stock</span>
           </Button>
         </>
       )}
@@ -92,7 +93,7 @@ export function SelectionToolbar({
       >
         <Button size="sm" variant="ghost" className="h-7 gap-1.5 rounded-xl text-xs">
           <Copy className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Dupliquer</span>
+          <span className="sr-only sm:not-sr-only">Dupliquer</span>
         </Button>
       </MenuCopyPopover>
 
@@ -103,7 +104,7 @@ export function SelectionToolbar({
         onClick={onRemove}
       >
         <Trash2 className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">
+        <span className="sr-only sm:not-sr-only">
           {single ? 'Retirer du menu' : `Tout retirer du menu (${count})`}
         </span>
       </Button>

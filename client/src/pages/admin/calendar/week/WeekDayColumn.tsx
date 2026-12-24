@@ -1,29 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { CalendarOff, Pencil } from 'lucide-react';
-import type { MenuDish } from '@/lib/api/menus';
 import type { News } from '@/lib/api/news';
 import type { MenuCategory } from '@/lib/api/categories';
-import type { EditorItem } from '@/pages/admin/calendar/day/useMenuEditor';
 import type { DayData } from '../useCalendarData';
 import { EventCard } from '../EventCard';
-import { useMenuEditor } from '../day/useMenuEditor';
+import { useMenuEditor, type UseMenuEditorReturn } from '../day/useMenuEditor';
 import { WeekCategoryBox } from './WeekCategoryBox';
 import { AddMenuCTA } from './AddMenuCTA';
 import { DayImportCsv } from '../day/DayImportCsv';
+import { weekdayOf } from '@/lib/date-utils';
+import { mariamDayLabel } from '@/lib/service-utils';
 import { cn } from '@/lib/utils';
 import { SelectionCheckbox } from '../selection/SelectionCheckbox';
 import { ChefNotePopover } from '../day/ChefNotePopover';
 import type { UseSelectionReturn } from '../selection/useSelection';
 import { CLOSURE_HATCH_STYLE } from '../closure/closureStyle';
 import { ClosureEditor } from '../closure/ClosureEditor';
-
-const FR_DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-
-function getDayOfWeekLabel(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00');
-  return FR_DAYS[(d.getDay() + 6) % 7];
-}
 
 interface WeekDayColumnProps {
   date: string;
@@ -34,16 +27,9 @@ interface WeekDayColumnProps {
   selection: UseSelectionReturn;
   onStartOnboarding: (date: string) => void;
   onReload: () => void;
-  onDirtyChange: (
-    date: string,
-    dirty: boolean,
-    save: () => Promise<void>,
-    reset: () => void
-  ) => void;
-  onRegisterDrop?: (fn: (categoryId: number, dishId: number, dish?: MenuDish) => void) => void;
-  onRegisterRemove?: (fn: (itemId: number) => void) => void;
-  onRegisterUpdateItem?: (fn: (itemId: number, changes: Partial<EditorItem>) => void) => void;
-  onRegisterGetItems?: (fn: () => EditorItem[]) => void;
+  onDirtyChange: (date: string, dirty: boolean) => void;
+  /** Hands over the day's editor, read afresh at each use. */
+  onRegister: (date: string, editor: () => UseMenuEditorReturn) => void;
   onEditEvent?: (event: News) => void;
 }
 
@@ -57,13 +43,11 @@ export function WeekDayColumn({
   onStartOnboarding,
   onReload,
   onDirtyChange,
-  onRegisterDrop,
-  onRegisterRemove,
-  onRegisterUpdateItem,
-  onRegisterGetItems,
+  onRegister,
   onEditEvent,
 }: WeekDayColumnProps) {
   const dayNum = parseInt(date.split('-')[2], 10);
+  const dayLabel = mariamDayLabel(weekdayOf(date));
   const closure = dayData?.closure ?? null;
   const menu = dayData?.menu ?? null;
   const [closureEditorOpen, setClosureEditorOpen] = useState(false);
@@ -76,50 +60,13 @@ export function WeekDayColumn({
     data: { date },
   });
 
-  // Keep latest save/reset in refs so the effect closure stays stable
-  const saveRef = useRef(editor.save);
-  const resetRef = useRef(editor.reset);
-  useEffect(() => {
-    saveRef.current = editor.save;
-  }, [editor.save]);
-  useEffect(() => {
-    resetRef.current = editor.reset;
-  }, [editor.reset]);
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+  useEffect(() => onRegister(date, () => editorRef.current), [date, onRegister]);
 
-  // Expose addItem/removeItem to WeekView for cross-day drops (MOVE semantics)
-  useEffect(() => {
-    onRegisterDrop?.((categoryId, dishId, dish) => editor.addItem(categoryId, dishId, dish));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onRegisterDrop]);
-
-  useEffect(() => {
-    onRegisterRemove?.((itemId) => editor.removeItem(itemId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onRegisterRemove]);
-
-  useEffect(() => {
-    onRegisterUpdateItem?.((itemId, changes) => editor.updateItem(itemId, changes));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onRegisterUpdateItem]);
-
-  // The editor's current items, not those of the last render.
-  const itemsRef = useRef(editor.items);
-  itemsRef.current = editor.items;
-  useEffect(() => {
-    onRegisterGetItems?.(() => itemsRef.current);
-  }, [onRegisterGetItems]);
-
-  useEffect(() => {
-    onDirtyChange(
-      date,
-      editor.isDirty,
-      () => saveRef.current(),
-      () => resetRef.current()
-    );
-  }, [editor.isDirty, date, onDirtyChange]);
+  useEffect(() => onDirtyChange(date, editor.isDirty), [date, editor.isDirty, onDirtyChange]);
 
   const categoriesWithItems = categories
-    .filter((cat) => cat.parent_id === null)
     .map((cat) => {
       const subIds = new Set((cat.subcategories ?? []).map((s) => s.id).concat([cat.id]));
       return {
@@ -150,7 +97,7 @@ export function WeekDayColumn({
             <SelectionCheckbox
               state={selection.getGroupState(date, editor.items)}
               onToggle={() => selection.toggleGroup(date, editor.items)}
-              aria-label={`Sélectionner ${getDayOfWeekLabel(date)} ${dayNum}`}
+              aria-label={`Sélectionner ${dayLabel} ${dayNum}`}
             />
           </div>
         )}
@@ -171,7 +118,7 @@ export function WeekDayColumn({
                 : 'text-foreground'
           )}
         >
-          {getDayOfWeekLabel(date).toUpperCase()} {dayNum}
+          {dayLabel.toUpperCase()} {dayNum}
         </p>
 
         {canEdit &&
@@ -201,7 +148,9 @@ export function WeekDayColumn({
                   type="button"
                   data-tour="calendar-publish"
                   disabled={locked}
-                  onClick={showPublished ? editor.unpublishMenu : editor.publishMenu}
+                  onClick={() =>
+                    void (showPublished ? editor.unpublishMenu() : editor.publishMenu())
+                  }
                   title={title}
                   className={cn(
                     'rounded-lg px-1.5 py-0.5 text-[0.625rem] font-semibold transition-colors',

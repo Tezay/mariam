@@ -1,7 +1,3 @@
-/**
- * Generic error boundary. Catches render/lifecycle errors in its subtree and
- * shows a fallback instead of a white screen; the fallback reports the error.
- */
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { isRouteErrorResponse } from 'react-router';
 import * as Sentry from '@sentry/react';

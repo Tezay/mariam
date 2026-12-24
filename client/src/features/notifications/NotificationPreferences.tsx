@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import type { NotifPreferences } from '@/lib/api/user';
 import { Switch } from '@/components/ui/switch';
@@ -111,16 +112,44 @@ function Row({
   );
 }
 
+const DAYS_BEFORE_MAX = 30;
+
+/** Saved on leaving the field: a number half typed is not a choice. */
+function DaysBefore({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+
+  const commit = () => {
+    const typed = Math.round(Number(text));
+    const days = typed >= 1 ? Math.min(DAYS_BEFORE_MAX, typed) : value;
+    setText(String(days));
+    if (days !== value) onChange(days);
+  };
+
+  return (
+    <input
+      type="number"
+      min={1}
+      max={DAYS_BEFORE_MAX}
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => event.key === 'Enter' && commit()}
+      aria-label="Jours avant le jour férié"
+      className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-center text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
+    />
+  );
+}
+
 const GROUP_TITLE = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
 
 interface PreferencesProps {
   prefs: NotifPreferences;
   onChange: (patch: Partial<NotifPreferences>) => void;
-  /** Set where preferences save on change, which is the account page. */
-  saveState?: SaveState;
+  saveState: SaveState;
 }
 
-function statusReader(saveState?: SaveState) {
+function statusReader(saveState: SaveState) {
   return (key: keyof NotifPreferences) => (saveState?.key === key ? saveState.state : undefined);
 }
 
@@ -177,21 +206,9 @@ export function PushPreferences({
             onChange={(value) => onChange({ notify_holiday_approaching: value })}
           >
             <div className="flex shrink-0 items-center gap-2">
-              <input
-                type="number"
-                min={1}
-                max={30}
+              <DaysBefore
                 value={prefs.holiday_alert_days_before}
-                onChange={(event) =>
-                  onChange({
-                    holiday_alert_days_before: Math.max(
-                      1,
-                      Math.min(30, parseInt(event.target.value) || 5)
-                    ),
-                  })
-                }
-                aria-label="Jours avant le jour férié"
-                className="w-16 rounded-lg border border-border bg-background px-2 py-1 text-center text-base focus:outline-none focus:ring-2 focus:ring-primary md:text-sm"
+                onChange={(days) => onChange({ holiday_alert_days_before: days })}
               />
               <span className="whitespace-nowrap text-xs text-muted-foreground">jours avant</span>
             </div>

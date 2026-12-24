@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/members';
 import { getApiErrorMessage } from '@/lib/api/errors';
 import { EMAIL_RULE, canonicalEmail } from '@/lib/email-address';
+import { formatParisDate } from '@/lib/date-utils';
 import { notify } from '@/lib/toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
@@ -50,7 +51,6 @@ import {
   RefreshCw,
   Copy,
   Check,
-  X,
   Users as UsersIcon,
   MoreHorizontal,
   SlidersHorizontal,
@@ -61,6 +61,13 @@ import {
   Link as LinkIcon,
   LogOut,
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Page } from '@/components/layout/Page';
 import { TeamIllustration } from '@/components/illustrations';
@@ -81,7 +88,7 @@ function DeliveryIcon({ emailed }: { emailed: boolean }) {
 }
 
 const expiryDate = (expiresAt: string) =>
-  new Date(expiresAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  formatParisDate(expiresAt, { day: 'numeric', month: 'long' });
 
 const SHARED_ACCOUNT =
   "Ce compte a aussi accès à des restaurants que vous ne gérez pas : vous pouvez le retirer d'ici, pas le suspendre.";
@@ -451,7 +458,7 @@ export function UsersPage() {
             <h2 className="text-sm font-semibold text-foreground">
               {isOrgScope
                 ? `Comptes des sites (${siteUsers.length})`
-                : `Comptes actifs (${siteUsers.length})`}
+                : `Comptes (${siteUsers.length})`}
             </h2>
             <DataTable
               rows={siteUsers}
@@ -702,17 +709,16 @@ function InviteModal({
   };
 
   return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/50" onClick={close} />
-      <div className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
             {isOrgScope ? 'Inviter un superviseur' : 'Inviter un utilisateur'}
-          </h2>
-          <button onClick={close} className="text-muted-foreground hover:text-foreground">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            L'invitation part par e-mail, ou par un lien que vous transmettez.
+          </DialogDescription>
+        </DialogHeader>
 
         {result ? (
           <div className="space-y-4">
@@ -811,6 +817,7 @@ function InviteModal({
                       key={key}
                       type="button"
                       onClick={() => setRole(key)}
+                      aria-pressed={role === key}
                       className={`rounded-lg border p-3 text-left transition-all ${
                         role === key
                           ? 'border-primary ring-2 ring-primary/20'
@@ -845,8 +852,8 @@ function InviteModal({
             </div>
           </form>
         )}
-      </div>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -886,17 +893,12 @@ function EditUserModal({
   };
 
   return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/50" onClick={onClose} />
-      <div className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">
-            Rôle et accès — {user.username || user.email}
-          </h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Rôle et accès</DialogTitle>
+          <DialogDescription>{user.username || user.email}</DialogDescription>
+        </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {user.role === 'org_admin' ? (
@@ -915,6 +917,7 @@ function EditUserModal({
                     key={key}
                     type="button"
                     onClick={() => setRole(key)}
+                    aria-pressed={role === key}
                     className={`rounded-lg border p-3 text-center transition-all ${
                       role === key
                         ? 'border-primary ring-2 ring-primary/20'
@@ -933,7 +936,7 @@ function EditUserModal({
 
           <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3">
             <div>
-              <p className="text-sm font-medium text-foreground">Connexion autorisée</p>
+              <Label htmlFor="isActive">Connexion autorisée</Label>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {user.shared
                   ? SHARED_ACCOUNT
@@ -959,7 +962,7 @@ function EditUserModal({
             </Button>
           </div>
         </form>
-      </div>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }

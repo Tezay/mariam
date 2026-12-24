@@ -14,7 +14,6 @@ type WithPeriods<T> = Omit<T, 'current' | 'next'> & {
 export type Subscription = WithPeriods<Schemas['Subscription']>;
 export type SiteSubscription = WithPeriods<Schemas['OrgSiteSubscription']>;
 export type SubscriptionSummary = Omit<Subscription, 'past'>;
-export type SubscriptionState = Subscription['state'];
 
 export const subscriptionsApi = {
   /** The site's periods, for its admins and its supervisors. */

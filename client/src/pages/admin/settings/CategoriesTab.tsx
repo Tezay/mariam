@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { isAxiosError } from 'axios';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSiteRef } from '@/contexts/SiteContext';
 import { categoriesApi, type MenuCategory } from '@/lib/api/categories';
+import { getApiErrorMessage, getErrorType, getProblemCode } from '@/lib/api/errors';
+import { InlineError } from '@/components/InlineError';
 import { notify } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -24,8 +27,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 /** The dishes the server counted when it refused to leave them without a category. */
 function dishCount(error: unknown): number | null {
-  if (!isAxiosError(error) || error.response?.status !== 409) return null;
-  const count = (error.response.data as Record<string, unknown> | undefined)?.dish_count;
+  if (!isAxiosError(error) || getProblemCode(error) !== 'category_has_dishes') return null;
+  const count = (error.response?.data as Record<string, unknown> | undefined)?.dish_count;
   return typeof count === 'number' ? count : null;
 }
 
@@ -33,15 +36,17 @@ export function CategoriesTab() {
   const site = useSiteRef();
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [catLoading, setCatLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const queryClient = useQueryClient();
   const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null);
   const [stranded, setStranded] = useState<{ parent: MenuCategory; dishes: number } | null>(null);
 
   const loadCategories = useCallback(async () => {
-    setCatLoading(true);
     try {
       setCategories(await categoriesApi.list(site));
-    } catch {
-      // The tab then shows no categories.
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(error);
     } finally {
       setCatLoading(false);
     }
@@ -51,23 +56,20 @@ export function CategoriesTab() {
     loadCategories();
   }, [loadCategories]);
 
+  const refresh = async () => {
+    void queryClient.invalidateQueries({ queryKey: ['catalogue-meta'] });
+    void queryClient.invalidateQueries({ queryKey: ['site-categories'] });
+    await loadCategories();
+  };
+
   const handleCategoryUpdate = async (id: number, data: CategoryPatch) => {
     try {
-      const updated = await categoriesApi.update(site, id, data);
-      setCategories((prev) =>
-        prev.map((c) => {
-          if (c.id === id) return { ...c, ...updated };
-          if (c.subcategories?.some((s) => s.id === id)) {
-            return {
-              ...c,
-              subcategories: c.subcategories.map((s) => (s.id === id ? { ...s, ...updated } : s)),
-            };
-          }
-          return c;
-        })
-      );
-    } catch {
-      notify.error('Erreur lors de la mise à jour de la catégorie');
+      await categoriesApi.update(site, id, data);
+      await refresh();
+      return true;
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, "La catégorie n'a pas pu être modifiée."));
+      return false;
     }
   };
 
@@ -75,7 +77,7 @@ export function CategoriesTab() {
     if (!deletingCategoryId) return;
     try {
       await categoriesApi.remove(site, deletingCategoryId);
-      await loadCategories();
+      await refresh();
     } catch (error) {
       const attached = dishCount(error);
       if (attached) {
@@ -84,28 +86,32 @@ export function CategoriesTab() {
           'Déplacez-les vers une autre catégorie avant de la supprimer.'
         );
       } else {
-        notify.error('Impossible de supprimer cette catégorie');
+        notify.error(getApiErrorMessage(error, "La catégorie n'a pas pu être supprimée."));
       }
     } finally {
       setDeletingCategoryId(null);
     }
   };
 
-  const handleSubcategoryReorder = async (reordered: MenuCategory[]) => {
-    await categoriesApi.order(
-      site,
-      reordered.map((c) => c.id)
-    );
-    await loadCategories();
-    notify.success('Ordre mis à jour');
+  const saveOrder = async (reordered: MenuCategory[]) => {
+    try {
+      await categoriesApi.order(
+        site,
+        reordered.map((c) => c.id)
+      );
+      notify.success('Ordre mis à jour');
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, "L'ordre n'a pas pu être enregistré."));
+    }
+    await refresh();
   };
 
   const handleAddCategory = async () => {
     try {
       await categoriesApi.create(site, { label: 'Nouvelle catégorie', order: categories.length });
-      await loadCategories();
-    } catch {
-      notify.error('Erreur lors de la création de la catégorie');
+      await refresh();
+    } catch (error) {
+      notify.error(getApiErrorMessage(error, "La catégorie n'a pas pu être créée."));
     }
   };
 
@@ -119,11 +125,11 @@ export function CategoriesTab() {
         move_dishes: moveDishes || undefined,
       });
       setStranded(null);
-      await loadCategories();
+      await refresh();
     } catch (error) {
       const dishes = dishCount(error);
       if (dishes && parent) setStranded({ parent, dishes });
-      else notify.error('Erreur lors de la création de la sous-catégorie');
+      else notify.error(getApiErrorMessage(error, "La sous-catégorie n'a pas pu être créée."));
     }
   };
 
@@ -144,11 +150,13 @@ export function CategoriesTab() {
               <Skeleton key={row} className="h-12 rounded-lg" />
             ))}
           </div>
+        ) : loadError ? (
+          <InlineError type={getErrorType(loadError)} onRetry={loadCategories} />
         ) : (
           <div className="space-y-3">
             <DndContext
               collisionDetection={closestCenter}
-              onDragEnd={async (event: DragEndEvent) => {
+              onDragEnd={(event: DragEndEvent) => {
                 const { active, over } = event;
                 if (!over || active.id === over.id) return;
                 const topLevel = categories.filter((c) => c.parent_id === null);
@@ -160,12 +168,7 @@ export function CategoriesTab() {
                   const rest = prev.filter((c) => c.parent_id !== null);
                   return [...reordered, ...rest];
                 });
-                await categoriesApi.order(
-                  site,
-                  reordered.map((c) => c.id)
-                );
-                await loadCategories();
-                notify.success('Ordre mis à jour');
+                void saveOrder(reordered);
               }}
             >
               <SortableContext
@@ -187,7 +190,7 @@ export function CategoriesTab() {
                             items={cat.subcategories}
                             onUpdate={handleCategoryUpdate}
                             onDelete={setDeletingCategoryId}
-                            onReorderDone={handleSubcategoryReorder}
+                            onReorderDone={saveOrder}
                             indent
                           />
                           <button

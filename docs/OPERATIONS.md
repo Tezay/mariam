@@ -321,7 +321,7 @@ values: those are in the server's logs. In the projects' settings:
 `Database connection failed` points at the `db` service or its credentials.
 
 **A Content-Security-Policy violation in the browser.** The policy allows the origins the deployment
-configures. One that names an extension's script (`content.js`, `installHook.js`) comes from the
+configures, and the address search of the settings (`data.geopf.fr`). One that names an extension's script (`content.js`, `installHook.js`) comes from the
 browser, not from the application.
 
 **Starting over**, which destroys all data: `docker compose down`, then

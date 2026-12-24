@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSiteRef } from '@/contexts/SiteContext';
 import { menusApi } from '@/lib/api/menus';
@@ -16,13 +16,25 @@ export interface EditorItem {
   id: number;
   category_id: number;
   dish_id: number;
-  dish?: MenuDish;
-  order: number;
+  dish: MenuDish;
   is_out_of_stock: boolean;
 }
 
-// substitutions: categoryId (number) -> ordered list of dishes
+/** By category id, in order of preference. */
 export type SubstitutionMap = Record<number, MenuDish[]>;
+
+interface Draft {
+  items: EditorItem[];
+  chefNote: string;
+  substitutions: SubstitutionMap;
+}
+
+interface EditorState {
+  draft: Draft;
+  saved: Draft;
+  /** Null until the day has a menu. */
+  status: 'draft' | 'published' | null;
+}
 
 export interface UseMenuEditorReturn {
   items: EditorItem[];
@@ -33,187 +45,222 @@ export interface UseMenuEditorReturn {
   isPublishing: boolean;
   saveError: string | null;
   menuStatus: 'draft' | 'published' | null;
-  updateItem(localId: number, patch: Partial<EditorItem>): void;
-  addItem(categoryId: number, dishId: number, dish?: MenuDish): void;
+  updateItem(localId: number, patch: Partial<Pick<EditorItem, 'dish' | 'is_out_of_stock'>>): void;
+  /** Does nothing when the category already has the dish. */
+  addItem(categoryId: number, dish: MenuDish): void;
   removeItem(localId: number): void;
-  reorderItems(categoryId: number, fromIdx: number, toIdx: number): void;
   setChefNote(note: string): void;
   updateSubstitutions(categoryId: number, dishes: MenuDish[]): void;
+  /** Rejects once the user has been told. */
   save(options?: { silent?: boolean }): Promise<void>;
-  publishMenu(): Promise<void>;
+  /** True once the menu is published; a failure has been told to the user. */
+  publishMenu(): Promise<boolean>;
   unpublishMenu(): Promise<void>;
   reset(): void;
 }
 
 let tempIdCounter = -1;
-function nextTempId(): number {
-  return tempIdCounter--;
-}
 
 export function editorItems(menu: Menu | null): EditorItem[] {
-  return (menu ? menuItems(menu) : []).map((item) => ({ ...item, dish_id: item.dish.id }));
+  return (menu ? menuItems(menu) : []).map(({ id, category_id, dish, is_out_of_stock }) => ({
+    id,
+    category_id,
+    dish_id: dish.id,
+    dish,
+    is_out_of_stock,
+  }));
 }
 
-function subsFromMenu(menu: Menu | null): SubstitutionMap {
-  const raw = menu?.substitutions ?? {};
-  const result: SubstitutionMap = {};
-  for (const [catId, entries] of Object.entries(raw)) {
-    result[Number(catId)] = entries.map((e) => e.dish);
+function stateOf(menu: Menu | null): EditorState {
+  const loaded: Draft = {
+    items: editorItems(menu),
+    chefNote: menu?.chef_note ?? '',
+    substitutions: Object.fromEntries(
+      Object.entries(menu?.substitutions ?? {}).map(([id, entries]) => [
+        id,
+        entries.map((entry) => entry.dish),
+      ])
+    ),
+  };
+  return { draft: loaded, saved: loaded, status: menu?.status ?? null };
+}
+
+function dishIds(dishes: MenuDish[] = []): string {
+  return dishes.map((dish) => dish.id).join();
+}
+
+/** What a save would send: two drafts that share it are the same menu. */
+function signature({ items, chefNote, substitutions }: Draft): string {
+  return JSON.stringify([
+    chefNote,
+    items.map((item) => [item.id, item.category_id, item.dish_id, item.is_out_of_stock]),
+    Object.entries(substitutions).flatMap(([id, dishes]) =>
+      dishes.length > 0 ? [[id, dishIds(dishes)]] : []
+    ),
+  ]);
+}
+
+function hasChanges({ draft, saved }: EditorState): boolean {
+  return draft !== saved && signature(draft) !== signature(saved);
+}
+
+/** The items on screen once `sent` came back as `saved`: what changed meanwhile stays. */
+function rebaseItems(current: EditorItem[], sent: EditorItem[], saved: EditorItem[]): EditorItem[] {
+  if (current === sent) return saved;
+  const known = new Set(sent.map((item) => item.id));
+  const created = saved.filter((item) => !known.has(item.id));
+  const savedIds = new Map<number, number>();
+  for (const item of sent.filter(({ id }) => id < 0)) {
+    const index = created.findIndex(
+      (each) => each.category_id === item.category_id && each.dish_id === item.dish_id
+    );
+    if (index >= 0) savedIds.set(item.id, created.splice(index, 1)[0].id);
   }
-  return result;
+  return current.map((item) => ({ ...item, id: savedIds.get(item.id) ?? item.id }));
 }
 
-function serializeItem(item: EditorItem): string {
-  return JSON.stringify({
-    id: item.id,
-    dish_id: item.dish_id,
-    category_id: item.category_id,
-    is_out_of_stock: item.is_out_of_stock ?? false,
+/** The changes of `draft` since `base`, made again on `loaded`, which others may have written. */
+function rebaseDraft({ draft, saved: base }: EditorState, loaded: Draft): Draft {
+  const before = new Map(base.items.map((item) => [item.id, item]));
+  const mine = new Map(draft.items.map((item) => [item.id, item]));
+  const kept = loaded.items.flatMap((item) => {
+    const was = before.get(item.id);
+    const is = mine.get(item.id);
+    if (!was) return [item];
+    if (!is) return [];
+    const unchanged = is.is_out_of_stock === was.is_out_of_stock;
+    return [unchanged ? item : { ...item, is_out_of_stock: is.is_out_of_stock }];
   });
+  const added = draft.items.filter(
+    ({ id, category_id, dish_id }) =>
+      id < 0 && !kept.some((item) => item.category_id === category_id && item.dish_id === dish_id)
+  );
+  const changedSubstitutions = Object.entries(draft.substitutions).filter(
+    ([id, dishes]) => dishIds(dishes) !== dishIds(base.substitutions[Number(id)])
+  );
+  return {
+    items: [...kept, ...added],
+    chefNote: draft.chefNote === base.chefNote ? loaded.chefNote : draft.chefNote,
+    substitutions: { ...loaded.substitutions, ...Object.fromEntries(changedSubstitutions) },
+  };
 }
 
 export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEditorReturn {
   const site = useSiteRef();
   const queryClient = useQueryClient();
-  // Marked stale only: refetching now would reset the editor under the user's hands.
-  const markStale = useCallback(
-    () => void queryClient.invalidateQueries({ queryKey: ['calendar-week'], refetchType: 'none' }),
-    [queryClient]
-  );
-  const [items, setItems] = useState<EditorItem[]>(() => editorItems(menu));
-  const [chefNote, setChefNoteState] = useState<string>(menu?.chef_note ?? '');
-  const [originalItems, setOriginalItems] = useState<EditorItem[]>(() => editorItems(menu));
-  const [originalChefNote, setOriginalChefNote] = useState<string>(menu?.chef_note ?? '');
+  const [state, setState] = useState(() => stateOf(menu));
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [menuStatus, setMenuStatus] = useState<'draft' | 'published' | null>(menu?.status ?? null);
-  const [substitutions, setSubstitutions] = useState<SubstitutionMap>(() => subsFromMenu(menu));
-  const [originalSubstitutions, setOriginalSubstitutions] = useState<SubstitutionMap>(() =>
-    subsFromMenu(menu)
+
+  // Ahead of the render: a save that waited for another one starts from its answer.
+  const latest = useRef(state);
+  const update = useCallback((change: (now: EditorState) => Partial<EditorState>) => {
+    latest.current = { ...latest.current, ...change(latest.current) };
+    setState(latest.current);
+  }, []);
+  const edit = useCallback(
+    (change: (draft: Draft) => Partial<Draft>) =>
+      update(({ draft }) => ({ draft: { ...draft, ...change(draft) } })),
+    [update]
   );
-  // Set by the first save() of a day without a menu; the ref keeps closures current.
-  const savedRef = useRef(menu !== null);
-  const isDirty = useMemo(() => {
-    if (chefNote !== originalChefNote) return true;
-    if (items.length !== originalItems.length) return true;
-    if (items.some((item, i) => serializeItem(item) !== serializeItem(originalItems[i])))
-      return true;
-    const allCatIds = new Set([
-      ...Object.keys(substitutions).map(Number),
-      ...Object.keys(originalSubstitutions).map(Number),
-    ]);
-    for (const catId of allCatIds) {
-      const curr = (substitutions[catId] ?? [])
-        .map((d) => d.id)
-        .sort()
-        .join(',');
-      const orig = (originalSubstitutions[catId] ?? [])
-        .map((d) => d.id)
-        .sort()
-        .join(',');
-      if (curr !== orig) return true;
-    }
-    return false;
-  }, [items, originalItems, chefNote, originalChefNote, substitutions, originalSubstitutions]);
 
-  // Reset when menu changes from outside (e.g. after reload)
+  const reloadWeeks = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: ['calendar-week'] }),
+    [queryClient]
+  );
+
   useEffect(() => {
-    const loaded = editorItems(menu);
-    const subs = subsFromMenu(menu);
-    setItems(loaded);
-    setChefNoteState(menu?.chef_note ?? '');
-    setOriginalItems(loaded);
-    setOriginalChefNote(menu?.chef_note ?? '');
-    setMenuStatus(menu?.status ?? null);
-    setSubstitutions(subs);
-    setOriginalSubstitutions(subs);
-    savedRef.current = menu !== null;
+    const loaded = stateOf(menu);
+    const now = latest.current;
+    const deleted = loaded.status === null && now.status !== null;
+    if (hasChanges(now) && !deleted) {
+      update(() => ({ ...loaded, draft: rebaseDraft(now, loaded.saved) }));
+      return;
+    }
+    update(() => loaded);
     setSaveError(null);
-  }, [menu]);
+  }, [menu, update]);
 
-  const updateItem = useCallback((localId: number, patch: Partial<EditorItem>) => {
-    setItems((prev) => prev.map((it) => (it.id === localId ? { ...it, ...patch } : it)));
-  }, []);
+  const updateItem = useCallback(
+    (localId: number, patch: Partial<Pick<EditorItem, 'dish' | 'is_out_of_stock'>>) =>
+      edit(({ items }) => ({
+        items: items.map((item) => (item.id === localId ? { ...item, ...patch } : item)),
+      })),
+    [edit]
+  );
 
-  const addItem = useCallback((categoryId: number, dishId: number, dish?: MenuDish) => {
-    const newItem: EditorItem = {
-      id: nextTempId(),
-      category_id: categoryId,
-      dish_id: dishId,
-      order: 999,
-      is_out_of_stock: false,
-      dish: dish,
-    };
-    setItems((prev) => [...prev, newItem]);
-  }, []);
+  const addItem = useCallback(
+    (categoryId: number, dish: MenuDish) =>
+      edit(({ items }) => {
+        if (items.some((it) => it.category_id === categoryId && it.dish_id === dish.id)) return {};
+        const item: EditorItem = {
+          id: tempIdCounter--,
+          category_id: categoryId,
+          dish_id: dish.id,
+          dish,
+          is_out_of_stock: false,
+        };
+        return { items: [...items, item] };
+      }),
+    [edit]
+  );
 
-  const removeItem = useCallback((localId: number) => {
-    setItems((prev) => prev.filter((it) => it.id !== localId));
-  }, []);
+  const removeItem = useCallback(
+    (localId: number) =>
+      edit(({ items }) => ({ items: items.filter((item) => item.id !== localId) })),
+    [edit]
+  );
 
-  const reorderItems = useCallback((categoryId: number, fromIdx: number, toIdx: number) => {
-    setItems((prev) => {
-      const catItems = prev.filter((it) => it.category_id === categoryId);
-      const others = prev.filter((it) => it.category_id !== categoryId);
-      const reordered = [...catItems];
-      const [moved] = reordered.splice(fromIdx, 1);
-      reordered.splice(toIdx, 0, moved);
-      return [...others, ...reordered];
-    });
-  }, []);
+  const setChefNote = useCallback((note: string) => edit(() => ({ chefNote: note })), [edit]);
 
-  const setChefNote = useCallback((note: string) => {
-    setChefNoteState(note);
-  }, []);
-
-  const updateSubstitutions = useCallback((categoryId: number, dishes: MenuDish[]) => {
-    setSubstitutions((prev) => ({ ...prev, [categoryId]: dishes }));
-  }, []);
-
-  const buildSaveItems = (currentItems: EditorItem[]) =>
-    currentItems.map(({ id, category_id, dish_id, order, is_out_of_stock }) => ({
-      ...(id > 0 ? { id } : {}),
-      category_id,
-      dish_id,
-      order,
-      is_out_of_stock,
-    }));
+  const updateSubstitutions = useCallback(
+    (categoryId: number, dishes: MenuDish[]) =>
+      edit(({ substitutions }) => ({ substitutions: { ...substitutions, [categoryId]: dishes } })),
+    [edit]
+  );
 
   const save = useCallback(
-    async (options?: { silent?: boolean }) => {
+    async ({ silent = false }: { silent?: boolean } = {}) => {
+      if (!hasChanges(latest.current)) return;
+      const { draft: sent, saved } = latest.current;
       setIsSaving(true);
       setSaveError(null);
       try {
-        const savedMenu = await menusApi.put(site, date, buildSaveItems(items), chefNote || null);
-        savedRef.current = true;
-        markStale();
-        for (const [catId, dishes] of Object.entries(substitutions)) {
-          const catIdNum = Number(catId);
-          const origIds = (originalSubstitutions[catIdNum] ?? [])
-            .map((d) => d.id)
-            .sort()
-            .join(',');
-          const currIds = dishes
-            .map((d) => d.id)
-            .sort()
-            .join(',');
-          if (origIds !== currIds) {
-            await menusApi.setSubstitutes(
-              site,
-              date,
-              catIdNum,
-              dishes.map((d) => d.id)
-            );
-          }
+        const answer = await menusApi.put(
+          site,
+          date,
+          sent.items.map(({ id, category_id, dish_id, is_out_of_stock }) => ({
+            ...(id > 0 && { id }),
+            category_id,
+            dish_id,
+            is_out_of_stock,
+          })),
+          sent.chefNote || null
+        );
+        for (const [key, dishes] of Object.entries(sent.substitutions)) {
+          const categoryId = Number(key);
+          if (dishIds(dishes) === dishIds(saved.substitutions[categoryId])) continue;
+          await menusApi.setSubstitutes(
+            site,
+            date,
+            categoryId,
+            dishes.map((dish) => dish.id)
+          );
         }
-        const savedItems = editorItems(savedMenu);
-        setItems(savedItems);
-        setOriginalItems(savedItems);
-        setOriginalChefNote(savedMenu?.chef_note ?? chefNote);
-        setOriginalSubstitutions({ ...substitutions });
-        if (savedMenu?.status) setMenuStatus(savedMenu.status);
-        if (!options?.silent) notify.success('Menu sauvegardé');
+        const items = editorItems(answer);
+        const chefNote = answer.chef_note ?? '';
+        update(({ draft }) => ({
+          draft: {
+            ...draft,
+            items: rebaseItems(draft.items, sent.items, items),
+            chefNote: draft.chefNote === sent.chefNote ? chefNote : draft.chefNote,
+          },
+          saved: { items, chefNote, substitutions: sent.substitutions },
+          status: answer.status,
+        }));
+        reloadWeeks();
+        if (!silent) notify.success('Menu sauvegardé');
       } catch (err) {
         setSaveError('Erreur lors de la sauvegarde.');
         notify.error('Erreur lors de la sauvegarde');
@@ -222,34 +269,37 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
         setIsSaving(false);
       }
     },
-    [site, date, items, chefNote, substitutions, originalSubstitutions, markStale]
+    [site, date, update, reloadWeeks]
   );
 
   const publishMenu = useCallback(async () => {
-    if (!savedRef.current || items.length === 0) return;
+    const { draft, status } = latest.current;
+    if (status === null || draft.items.length === 0) return false;
     setIsPublishing(true);
     setSaveError(null);
     try {
       await menusApi.publish(site, date);
-      markStale();
-      setMenuStatus('published');
+      update(() => ({ status: 'published' }));
+      reloadWeeks();
       notify.success('Menu publié');
+      return true;
     } catch {
       setSaveError('Erreur lors de la publication.');
       notify.error('Erreur lors de la publication');
+      return false;
     } finally {
       setIsPublishing(false);
     }
-  }, [site, date, items.length, markStale]);
+  }, [site, date, update, reloadWeeks]);
 
   const unpublishMenu = useCallback(async () => {
-    if (!savedRef.current) return;
+    if (latest.current.status === null) return;
     setIsPublishing(true);
     setSaveError(null);
     try {
       await menusApi.unpublish(site, date);
-      markStale();
-      setMenuStatus('draft');
+      update(() => ({ status: 'draft' }));
+      reloadWeeks();
       notify.success('Menu dépublié');
     } catch {
       setSaveError('Erreur lors du retrait de publication.');
@@ -257,28 +307,25 @@ export function useMenuEditor({ date, menu }: UseMenuEditorOptions): UseMenuEdit
     } finally {
       setIsPublishing(false);
     }
-  }, [site, date, markStale]);
+  }, [site, date, update, reloadWeeks]);
 
   const reset = useCallback(() => {
-    setItems([...originalItems]);
-    setChefNoteState(originalChefNote);
-    setSubstitutions({ ...originalSubstitutions });
+    update(({ saved }) => ({ draft: saved }));
     setSaveError(null);
-  }, [originalItems, originalChefNote, originalSubstitutions]);
+  }, [update]);
+
+  const isDirty = useMemo(() => hasChanges(state), [state]);
 
   return {
-    items,
-    chefNote,
-    substitutions,
+    ...state.draft,
     isDirty,
     isSaving,
     isPublishing,
     saveError,
-    menuStatus,
+    menuStatus: state.status,
     updateItem,
     addItem,
     removeItem,
-    reorderItems,
     setChefNote,
     updateSubstitutions,
     save,

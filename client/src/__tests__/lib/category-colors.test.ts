@@ -42,8 +42,6 @@ describe('getCategoryColor', () => {
       'sectionBorder',
       'sectionLabelDark',
       'sectionBorderDark',
-      'addBg',
-      'addLabel',
     ];
     for (const key of Object.keys(COLOR_KEY_MAP)) {
       const color = getCategoryColor(key, 0);

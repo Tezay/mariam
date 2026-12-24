@@ -1,9 +1,3 @@
-/**
- * Site-level statistics. Renders the same analytics views as the supervision
- * dashboard; the API scopes them to the caller's own site, so nothing here
- * needs to know whether the organization has one site or thirty.
- */
-import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AnalyticsTabs, type AnalyticsTab } from '@/features/analytics/ui/AnalyticsTabs';
 import { PublicationsView } from '@/features/analytics/PublicationsView';
@@ -13,13 +7,25 @@ import { TourHost } from '@/features/tour/TourHost';
 import { useSitePage } from '@/contexts/SiteContext';
 import { Page } from '@/components/layout/Page';
 
+/** The names of the tabs in the address; traffic, the first one, has none. */
+const TABS: Record<string, AnalyticsTab> = { avis: 'satisfaction', publications: 'publications' };
+
 export function StatsPage() {
   const navigate = useNavigate();
   const sitePage = useSitePage();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<AnalyticsTab>(
-    params.get('tab') === 'avis' ? 'satisfaction' : 'traffic'
-  );
+  const [params, setParams] = useSearchParams();
+  const tab = TABS[params.get('tab') ?? ''] ?? 'traffic';
+  const setTab = (next: AnalyticsTab) => {
+    const name = Object.keys(TABS).find((key) => TABS[key] === next);
+    setParams(
+      (current) => {
+        if (name) current.set('tab', name);
+        else current.delete('tab');
+        return current;
+      },
+      { replace: true }
+    );
+  };
 
   return (
     <Page>

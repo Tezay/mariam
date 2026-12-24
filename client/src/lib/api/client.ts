@@ -52,7 +52,7 @@ api.interceptors.response.use(
   }
 );
 
-// No session and no refresh: a public page must neither read as a member, drafts
+// No session: a public page must neither read as a member, drafts
 // included, nor send a visitor to the login. Only `fetch` can leave out the cookies
 // of a request to the same origin.
 export const publicAxios = axios.create({
@@ -61,6 +61,15 @@ export const publicAxios = axios.create({
   adapter: 'fetch',
   withCredentials: false,
 });
+
+export const UPLOAD = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 30_000 };
+
+export function fileForm(file: File, fields: Record<string, string> = {}): FormData {
+  const form = new FormData();
+  form.append('file', file);
+  for (const [name, value] of Object.entries(fields)) form.append(name, value);
+  return form;
+}
 
 export interface OrgRef {
   org: string;

@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { auditApi, type AuditLog, type AuditScope } from '@/lib/api/audit';
-import { getProblemCode } from '@/lib/api/errors';
+import { getApiErrorMessage, getErrorType, getProblemCode } from '@/lib/api/errors';
+import { formatParisDate } from '@/lib/date-utils';
+import { normalize } from '@/lib/fuzzy';
 import { notify } from '@/lib/toast';
 import { useOptionalPlace } from '@/contexts/PlaceContext';
 import { useOptionalSiteRef } from '@/contexts/SiteContext';
@@ -22,15 +24,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Shield, Download, ChevronLeft, ChevronRight, AlertTriangle, Search } from 'lucide-react';
 import {
-  Shield,
-  Download,
-  ChevronLeft,
-  ChevronRight,
-  AlertTriangle,
-  Search,
-  X,
-} from 'lucide-react';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { InlineError } from '@/components/InlineError';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/dashboard/EmptyState';
 import { Page } from '@/components/layout/Page';
@@ -56,6 +58,16 @@ const ACTION_LABELS: Record<string, string> = {
   event_create: 'Création actualité',
   event_update: 'Modif. actualité',
   event_delete: 'Suppr. actualité',
+  event_image_upload: 'Upload photo actualité',
+  event_image_delete: 'Suppr. photo actualité',
+  closure_create: 'Création fermeture',
+  closure_update: 'Modif. fermeture',
+  closure_delete: 'Suppr. fermeture',
+  category_create: 'Création catégorie',
+  category_update: 'Modif. catégorie',
+  category_delete: 'Suppr. catégorie',
+  csv_import: 'Import de menus',
+  catalog_import: 'Import de plats',
   activation_link_create: 'Création lien activation',
   activation_link_renew: 'Nouveau lien activation',
   activation_link_revoke: 'Révocation lien activation',
@@ -63,6 +75,7 @@ const ACTION_LABELS: Record<string, string> = {
   audit_logs_access: 'Accès logs',
   audit_logs_export: 'Export logs',
   settings_update: 'Modif. paramètres',
+  calendar_settings_update: 'Modif. jours fériés et vacances',
   password_change: 'Changement mot de passe',
   email_change: 'Changement adresse e-mail',
   password_reset_request: 'Demande réinit. mot de passe',
@@ -106,7 +119,7 @@ export function AuditLogsPage() {
 
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [mfaRequired, setMfaRequired] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const [siteFilter, setSiteFilter] = useState('');
   const isOrgScope = useOptionalPlace()?.place.kind === 'org';
   const orgSlug = useOrgRef()?.org;
@@ -130,6 +143,7 @@ export function AuditLogsPage() {
   const loadLogs = async () => {
     if (!scope) return;
     setIsLoading(true);
+    setError(null);
     try {
       const response = await auditApi.list(scope, {
         page,
@@ -141,11 +155,8 @@ export function AuditLogsPage() {
       setLogs(response.items);
       setTotal(response.total_count);
       setTotalPages(Math.max(1, Math.ceil(response.total_count / PER_PAGE)));
-      setMfaRequired(false);
-    } catch (error) {
-      if (getProblemCode(error) === 'second_factor_required') {
-        setMfaRequired(true);
-      }
+    } catch (err) {
+      setError(err);
     } finally {
       setIsLoading(false);
     }
@@ -172,22 +183,20 @@ export function AuditLogsPage() {
         action: actionFilter || undefined,
         site: siteFilter || undefined,
       });
-    } catch {
-      notify.error("Erreur lors de l'export CSV");
+    } catch (err) {
+      notify.error(getApiErrorMessage(err, "Erreur lors de l'export CSV"));
     } finally {
       setIsExporting(false);
     }
   };
 
-  const filteredLogs = logs.filter(
-    (log) =>
-      !searchTerm ||
-      log.user_email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.ip_address?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredLogs = logs.filter((log) =>
+    normalize(
+      `${log.user_email ?? ''} ${ACTION_LABELS[log.action] ?? log.action} ${log.ip_address ?? ''}`
+    ).includes(normalize(searchTerm))
   );
 
-  if (mfaRequired) {
+  if (getProblemCode(error) === 'second_factor_required') {
     return (
       <Page width="reading">
         <Card className="border-amber-500/30 bg-amber-500/5">
@@ -297,75 +306,85 @@ export function AuditLogsPage() {
             <Skeleton key={index} className="h-11 rounded-lg" />
           ))}
         </div>
+      ) : error ? (
+        <InlineError type={getErrorType(error)} onRetry={loadLogs} />
       ) : logs.length === 0 ? (
         <EmptyState icon={AlertTriangle} title="Aucune action enregistrée" />
       ) : (
         <>
-          <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[180px]">Date</TableHead>
-                  <TableHead>Utilisateur</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Cible</TableHead>
-                  <TableHead>IP</TableHead>
-                  <TableHead className="w-[100px]">Détails</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredLogs.map((log) => (
-                  <TableRow key={log.id}>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {new Date(log.created_at).toLocaleString('fr-FR', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {log.user_email || (
-                        <span className="italic text-muted-foreground">Système</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={getActionBadgeVariant(log.action)}>
-                        {ACTION_LABELS[log.action] || log.action}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {log.target_type ? (
-                        <span>
-                          {log.target_type}:{log.target_id}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground/50">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-sm text-muted-foreground">
-                      {log.ip_address || <span className="text-muted-foreground/50">—</span>}
-                    </TableCell>
-                    <TableCell>
-                      {log.details && (
-                        <button
-                          className="text-xs text-primary hover:underline"
-                          onClick={() => setSelectedDetails(log.details)}
-                        >
-                          Voir
-                        </button>
-                      )}
-                    </TableCell>
+          {filteredLogs.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="Aucun résultat sur cette page"
+              description="La recherche porte sur les actions affichées. Changez de page, ou filtrez par action."
+            />
+          ) : (
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[180px]">Date</TableHead>
+                    <TableHead>Utilisateur</TableHead>
+                    <TableHead>Action</TableHead>
+                    <TableHead>Cible</TableHead>
+                    <TableHead>IP</TableHead>
+                    <TableHead className="w-[100px]">Détails</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+                </TableHeader>
+                <TableBody>
+                  {filteredLogs.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {formatParisDate(log.created_at, {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        {log.user_email || (
+                          <span className="italic text-muted-foreground">Système</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={getActionBadgeVariant(log.action)}>
+                          {ACTION_LABELS[log.action] || log.action}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {log.target_type ? (
+                          <span>
+                            {log.target_type}:{log.target_id}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground/50">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-mono text-sm text-muted-foreground">
+                        {log.ip_address || <span className="text-muted-foreground/50">—</span>}
+                      </TableCell>
+                      <TableCell>
+                        {log.details && (
+                          <button
+                            className="text-xs text-primary hover:underline"
+                            onClick={() => setSelectedDetails(log.details)}
+                          >
+                            Voir
+                          </button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              {total} log{total > 1 ? 's' : ''} au total
+              {total} action{total > 1 ? 's' : ''} au total
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -394,30 +413,22 @@ export function AuditLogsPage() {
         </>
       )}
 
-      {selectedDetails && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setSelectedDetails(null)}
-        >
-          <div
-            className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-lg border border-border bg-card p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex shrink-0 items-center justify-between">
-              <h3 className="font-semibold text-foreground">Détails du log</h3>
-              <button
-                onClick={() => setSelectedDetails(null)}
-                className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <pre className="flex-1 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs text-foreground">
-              {JSON.stringify(selectedDetails, null, 2)}
-            </pre>
-          </div>
-        </div>
-      )}
+      <Dialog
+        open={selectedDetails !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedDetails(null);
+        }}
+      >
+        <DialogContent className="flex max-h-[80vh] max-w-lg flex-col">
+          <DialogHeader>
+            <DialogTitle>Détails de l'action</DialogTitle>
+            <DialogDescription className="sr-only">Les valeurs enregistrées.</DialogDescription>
+          </DialogHeader>
+          <pre className="flex-1 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs text-foreground">
+            {JSON.stringify(selectedDetails, null, 2)}
+          </pre>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }
